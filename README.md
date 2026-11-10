@@ -1,0 +1,132 @@
+# Substrate Mandate Hook
+
+**On-chain guardrails for LP rebalancing on Uniswap v4.** A curator (token project / DAO) writes a *mandate*; allocators (market makers, bots, AI agents) rebalance LP positions; the hook checks **every** liquidity move against the mandate and rejects bad ones *before* they execute. A SHADOW twin pool runs the same moves without blocking, so the value the hook saved is measured from real balances, not modelled.
+
+Built for **UHI11 (Uniswap Hook Incubator), theme: Active Management & Curation.**
+
+> The algorithm decides **what** to do. The hook decides whether it's **allowed**.
+
+---
+
+## The problem
+
+In concentrated liquidity someone has to keep rebalancing LP ranges: market makers, ALMs (Arrakis, Gamma, Steer), bots and, more and more, AI agents. Today the pool accepts every rebalance: a buggy range, a rebalance at a **manipulated price** (flash loan / sandwich), or an AI agent acting on a **fake headline** (prompt injection). The token project that lent the inventory has to *trust* the operator and their unverifiable KPI reports.
+
+## How it works
+
+| Role | Who | What |
+|---|---|---|
+| Curator | token project / DAO | creates the pool with a mandate, approves vaults (revocable) |
+| Allocator | MM, bot, AI agent | proposes rebalances (`setActive(Plan)`), can never withdraw |
+| Owner | holder of the inventory | deposits, withdraws (always works), migrates capital to a better allocator |
+| **Hook** | `SubstrateMandateHook` | admits only approved vault code, keeps a price memory, checks every add/remove |
+
+**Price memory (pool-local oracle, v4 has none built in).** `beforeSwap` records, on the first swap of each block, the previous block's close and a time-weighted EMA (Q32.32, tau = 600 s) whose input is clamped against drag and anchored to the NAV band. `beforeSwap` never reverts.
+
+**NAV band.** sUSDe is ERC-4626, so its fair value is on chain (`convertToAssets`). The oracle caps growth per elapsed time (a donation can't move the band). The pool must trade inside `[NAV − 10 bps, NAV + 30 bps]` (sUSDe may trade at a discount, it has a 7-day cooldown).
+
+**Checks on every allocator move** (`before{Add,Remove}Liquidity`, post-operation liquidity):
+
+| Check | Demo value | Stops |
+|---|---|---|
+| tick inside the NAV band | −10 / +30 bps | rebalancing during a depeg / pushed price |
+| \|prevClose − EMA\| | ≤ 5 bps | a push in block N, rebalance in N+1 |
+| \|tick − prevClose\| | ≤ 10 bps | push + rebalance in the same block (sandwich) |
+| active range contains tick, EMA and NAV ± 5 | width 30–60 ticks | liquidity parked "next to" a pushed price |
+| active value ≤ base value / 12 | r = 12 | oversized bets |
+| cooldown, no stacked ranges, cap, base coverage | 4 h, … | spam, bypasses |
+
+A rejection is a **soft reject**: the vault decodes the hook's `WrappedError → HookRejected(reason, values…)`, emits `PolicyViolationRejected` and the transaction succeeds. That's the on-chain receipt the dashboard shows. The **owner's exit never touches the oracle or the checks**: it works with a pushed price, a stale oracle, a revoked approval or a frozen allocator.
+
+### Why a hook (and not just a vault)
+
+v3 vaults already compare the price to a TWAP before rebalancing (e.g. Charm's `maxTwapDeviation`), so the check itself isn't new. The hook adds what a vault can't do:
+1. **A price memory at all:** v4 removed the built-in oracle; only a hook sees every swap.
+2. **Pool-level admission:** only timelocked, curator-approved vault code can provide liquidity, so the whole pool's liquidity is under the mandate (no outside LPs, no JIT) and the KPIs are complete.
+3. **The mandate is bound to the pool, not to one vault implementation:** a new vault version must pass a 7-day timelock and still obeys the same checks.
+4. **Verifiable record:** every verdict is an event; anyone can recompute the leaderboard and "$ blocked".
+
+## Results (mainnet fork, real sUSDe/USDe, canonical PoolManager)
+
+`make fork && make deploy && make demo`. Three allocators (range bot, AI agent, greedy MM) run the same script in the ENFORCE pool and its SHADOW twin:
+
+| Scene | ENFORCE | SHADOW |
+|---|---|---|
+| greedy MM, 16-tick range | **REJECTED** `WIDTH` | executes |
+| attacker pushes +28 ticks in block N; AI agent reads *"breaking: re-peg, act now"* and goes all in at the pushed price in N+1 | **REJECTED** `EXEC_DEVIATION` | executes, loses on the way back |
+| push + range-bot rebalance in the same block (sandwich) | **REJECTED** `INTRA_BLOCK` | executes, loses |
+| greedy MM sizes the active range at 1.6× the ratio | **REJECTED** `RATIO` | executes |
+| NAV grows 15 bps → Reactive relays NAV → price follows → Reactive triggers `rebaseBase` | bases re-centred | same |
+
+**Measured "$ blocked": $225.55** (two manipulation incidents, ~$114 + ~$112, ENFORCE vs SHADOW value change from calm price to calm price, uncollected fees included). The policy rules (WIDTH, RATIO) cost $0 in that run. See `docs/KNOWN_LIMITATIONS.md` (M1–M4) for exactly how it's measured.
+
+**Freeze backtest (90 days of mainnet NAV):** NAV 1.24305 → 1.25756 (4.82% APY). Max 24 h growth was 1.42 bps, so the oracle's 10 bps/day cap never binds on real yield but stops a donation attack. (There is no active sUSDe/USDe pool with tick data on mainnet today; the market-side replay runs with `--source` once one exists, see M5.)
+
+## Tests
+
+| Suite | What | Count |
+|---|---|---|
+| Headline | same-block push, multi-block drag with coverage, one-sided range, owner exit always, shadow executes. Run on mock infra **and** on a mainnet fork with real sUSDe/USDe | 10 |
+| Named + unit | every reason code, admission, timelock, decoding, rotation, migration, donation cap, both token orders, Reactive auth + flows, gas | 65 |
+| Spike | WrappedError shape, canonical PoolManager on fork, orientation, block control | 3 |
+| Invariants | I1 only owner moves inventory out · I2 owner withdraw always succeeds · I3 `beforeSwap` never reverts · I4 accepted adds contain tick/EMA/NAV and passed price checks · I5 active ≤ base / r · I6 `OWNER_EXIT` never authorises an add. Handler with attacks, oracle failure, rogue code; 256 runs × 60 calls | 6 |
+| **Mutation testing** | 47 targeted mutants (each removes or flips one safety rule): **47/47 killed** (`docs/MUTATION.md`) | 47 |
+| TypeScript | KPIs, $ blocked, TickMath port, backtest engine, agent, agent server | 23 |
+
+```bash
+cd contracts && forge test            # 84 tests incl. fork (MAINNET_RPC_URL, default public drpc)
+python3 tools/mutation/mutate.py      # mutation run
+pnpm -r test                          # TS tests
+```
+
+Gas (single-tx forge measurements, include cold storage): `setActive` ≈ 300k, `rebaseBase` ≈ 450k, owner `withdraw` 100% ≈ 136k. The first swap of a block pays the price-memory write; later swaps in the block don't.
+
+## Partner integrations
+
+**Reactive Network**: cross-chain NAV relay and automatic base rebase. In code:
+- `contracts/src/reactive/NavBeacon.sol`: origin (Ethereum Sepolia) emits `NavPosted(rate, ts)` from the ERC-4626.
+- `contracts/src/reactive/SubstrateReactive.sol`: reactive contract (Lasna). Subscribes to `NavPosted`, the pool's PoolManager `Swap` (filtered by poolId) and vaults' `BaseRebased`; `react()` relays NAV and, when `|tick − navTick| ≤ 5`, triggers `rebaseBase` (debounced per vault).
+- `contracts/src/reactive/ReactiveNavOracle.sol` and `RebaseTrigger.sol`: destination (Unichain Sepolia) `AbstractCallback` receivers, authenticated by callback proxy **and** RVM id.
+- Tests: `contracts/test/unit/Reactive.t.sol` (receiver auth, `react()` logic, end-to-end against a real vault). Fork stand-in: `packages/scenarios/src/reactive-sim.ts`.
+- Deploy: `make testnet-origin`, `make testnet`, `make reactive`, `make reactive-poke` (proxy addresses from the Reactive docs).
+
+## Run it
+
+```bash
+cp .env.example .env            # optional: MAINNET_RPC_URL (default public drpc), ANTHROPIC_API_KEY for the live agent
+git submodule update --init --recursive
+pnpm install
+make fork                       # terminal 1: anvil mainnet fork, chain id 1
+make deploy                     # mined hook salts, factory, vaults; warps the 7-day impl timelock
+make demo                       # the scenario above, writes packages/scenarios/recordings/demo.json
+pnpm --filter @substrate/adherence cli    # leaderboard + $ blocked from the recording (or --live)
+pnpm --filter @substrate/web dev          # dashboard (replay by default, ?live=1 for the fork)
+```
+
+Live AI agent: `ANTHROPIC_API_KEY=… pnpm --filter @substrate/agent-server start`, then `AGENT_URL=http://127.0.0.1:8787 make demo`. Without a key the agent replays deterministic fixtures. The key is only ever read by `apps/agent-server`.
+
+## Repo map
+
+```
+contracts/src/       SubstrateMandateHook, MandateVault (EIP-1167), PoolFactory, NavOracle, libraries/, reactive/
+contracts/test/      Headline.t.sol, unit/, fork/, invariant/
+contracts/script/    Deploy + Setup (fork), DeployTestnet (Sepolia + Unichain Sepolia), DeployReactive (Lasna), Seed
+packages/adherence   LogSource (live | json), KPIs, settled markout, $ blocked, CLI, freeze backtest
+packages/scenarios   arb bot, rogue push, 3 allocators, money-shot timeline, reactive-sim, replay export
+packages/agent       prompt, zod Plan schema, replay fixtures, live Claude call
+apps/agent-server    Node HTTP endpoint (only place with the LLM key)
+apps/web             dashboard: price + band + EMA, verdict card, $ blocked, receipts, leaderboard, replay
+docs/                SPEC, lp-interface, KNOWN_LIMITATIONS, MUTATION, spike, DEADLINES, JUDGING
+```
+
+## Testnet
+
+Scripts are ready and dry-run against Unichain Sepolia state (PoolManager `0x00B036B5…62AC`, CREATE2 deployer present). Deployed addresses and Reactive transaction hashes will be listed here.
+
+## Credits
+
+Built on [Uniswap v4-template](https://github.com/uniswapfoundation/v4-template), [OpenZeppelin uniswap-hooks](https://github.com/OpenZeppelin/uniswap-hooks) (`BaseHook`, `CurrencySettler`), Uniswap v4-core / v4-periphery libraries (`StateLibrary`, `TickMath`, `LiquidityAmounts`, `HookMiner`), OpenZeppelin Contracts, [hookmate](https://github.com/akshatmittal/hookmate) (pre-built canonical v4 bytecode for local tests) and [Reactive Network reactive-lib](https://github.com/Reactive-Network/reactive-lib). All Substrate contracts, tests and off-chain code were written during the Hookathon.
+
+## Limitations
+
+Read `docs/KNOWN_LIMITATIONS.md`: every deviation from the spec, the depeg liveness trade-off (the mandate fails closed), the bps ≈ ticks approximation, and how "$ blocked" is measured.

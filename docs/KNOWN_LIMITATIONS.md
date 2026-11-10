@@ -26,6 +26,18 @@ Every deviation from `docs/SPEC.md` is listed here with the reason. All of them 
 | C10 | `beforeSwap` anchors the EMA to the band only when the oracle read succeeds **and is fresh**. A stale or reverting oracle → unanchored step. | The lazy view in `before*Liquidity` uses the same rule, so view == write (tested). |
 | C11 | The vault caps the oracle `update()` call at 300k gas and emits `OracleUpdateFailed` / `CooldownResetFailed` instead of swallowing silently. | A hostile or broken oracle can't block `withdraw`/`migrateTo` (I2). |
 | C12 | `withdraw(bps)` collects **all** accrued fees of both positions (v4 pays all fees owed on any modify), not `bps` of them. | v4 behaviour; owner gets slightly more on a partial exit. |
+| C13 | Hook constructor takes an optional **`genesisCodehash`**: the vault implementation known at deployment is active immediately; every later implementation still goes through the 7-day queue. The fork deploy passes 0 and queues + warps as SPEC §8 says; the testnet deploy uses genesis. | A testnet can't warp 7 days, and nobody can have deposited before the hook exists, so the timelock protects nothing at genesis. |
+| C14 | Reactive receivers: `ReactiveNavOracle.receiveRate` ignores non-increasing timestamps and clamps future ones to `block.timestamp`; `RebaseTrigger` ignores non-factory vaults. Both revert only on auth (proxy + RVM id). | Monotonic NAV, and a bad trigger only costs gas. |
+
+## Off-chain measurement
+
+| # | Item |
+|---|---|
+| M1 | Vault holdings in recordings include **uncollected fees** (ported `getFeeGrowthInside` + position fee accounting). Without them a vault that rebalances "earns" fees it merely collected, which made the first "$ blocked" negative. |
+| M2 | All money KPIs are **USD at NAV** (USDe 1:1, sUSDe × NAV). PnL is chained frame to frame and **skips steps with a deposit, withdrawal or migration** of that vault. |
+| M3 | **"$ blocked" is per incident**: for each ENFORCE rejection, the same allocator's ENFORCE vs SHADOW value change from the last calm frame before it (price within 2 ticks of NAV) to the first calm frame after it. Only price/oracle reasons (manipulation) count; WIDTH/RATIO/COOLDOWN/CAP are reported separately as "policy cost". The whole-run difference is reported too. |
+| M4 | In the demo the gullible agent and the fooled range bot put a **tight, all-in** range on the pushed price. With a plan that still covered the old range (same liquidity), the measured harm was ~$0: the LP gains on the push what it gives back on the way down. The harm comes from concentrating at the manipulated price, which is what the scene shows. |
+| M5 | Freeze backtest: mainnet has **no active sUSDe/USDe pool with tick data** (Uniswap v3 pools at 1/5/30 bp have zero liquidity; no Curve NG pool). The backtest reports the NAV series (APY, whether the oracle growth cap ever binds) and runs the full rule replay when a market source is found (`--discover` for v4 pools, or `--source`). Block timestamps are approximated as 12 s/block. |
 
 ## Economic / design limits (documented, not bugs)
 
