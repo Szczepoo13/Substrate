@@ -2,7 +2,7 @@
 -include .env
 export
 
-MAINNET_RPC_URL ?= https://ethereum-rpc.publicnode.com
+MAINNET_RPC_URL ?= https://eth.drpc.org
 FORK_BLOCK ?= 26385000
 ANVIL_RPC := http://127.0.0.1:8545
 # anvil default key #0 (local fork only)

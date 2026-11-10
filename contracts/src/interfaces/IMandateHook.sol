@@ -12,9 +12,7 @@ interface IMandateHook {
         SHADOW
     }
 
-    error HookRejected(
-        uint8 reason, int24 tick, int24 prevClose, int24 ema, int24 navTick, int24 bandLo, int24 bandHi
-    );
+    error HookRejected(uint8 reason, int24 tick, int24 prevClose, int24 ema, int24 navTick, int24 bandLo, int24 bandHi);
     error NotAdmitted();
     error BadSalt();
     error OnlyFactory();
@@ -34,7 +32,9 @@ interface IMandateHook {
         int24 ema,
         int24 navTick
     );
-    event PoolRegistered(PoolId indexed id, address curator, address oracle, bytes32 mandateHash, bool yieldIsCurrency1);
+    event PoolRegistered(
+        PoolId indexed id, address curator, address oracle, bytes32 mandateHash, bool yieldIsCurrency1
+    );
     event VaultApproval(PoolId indexed id, address indexed vault, bool approved);
     event ImplementationQueued(bytes32 codehash, uint64 activeAt);
     event ImplementationRemoved(bytes32 codehash);
@@ -43,8 +43,13 @@ interface IMandateHook {
     function mode() external view returns (Mode);
     function factory() external view returns (address);
 
-    function registerPool(PoolKey calldata key, Mandate calldata m, address curator, INavOracle oracle, bool yieldIsCurrency1)
-        external;
+    function registerPool(
+        PoolKey calldata key,
+        Mandate calldata m,
+        address curator,
+        INavOracle oracle,
+        bool yieldIsCurrency1
+    ) external;
     function setVaultApproval(PoolId id, address vault, bool approved) external;
     function queueImplementation(bytes32 codehash) external;
     function removeImplementation(bytes32 codehash) external;

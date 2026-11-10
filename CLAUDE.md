@@ -1,7 +1,7 @@
 # Substrate Mandate Hook
 
 Source of truth: docs/SPEC.md (coding spec) and docs/design-v3.8.md (frozen design; wins on conflict).
-Deadlines: docs/DEADLINES.md (official submission 03.12 11:59pm PST).
+Deadlines: docs/DEADLINES.md (official submission 03.12 11:59pm PST). Judging rubric: docs/JUDGING.md.
 
 ## Commands
 - forge build | forge test | forge test --gas-report | forge fmt --check   (run inside contracts/)
