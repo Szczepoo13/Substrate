@@ -25,10 +25,15 @@ fmt:
 
 # Mainnet fork. Chain id stays 1 (never 31337) so the canonical PoolManager is used.
 fork:
-	anvil --fork-url $(MAINNET_RPC_URL) --fork-block-number $(FORK_BLOCK) --chain-id 1 --block-time 0
+	anvil --fork-url $(MAINNET_RPC_URL) --fork-block-number $(FORK_BLOCK) --chain-id 1
 
+# Phase 1 deploy, warp past the 7-day implementation timelock (fork only), phase 2 setup.
 deploy:
 	cd contracts && forge script script/Deploy.s.sol --rpc-url $(ANVIL_RPC) --private-key $(LOCAL_PK) --broadcast --slow
+	cast rpc evm_increaseTime 604900 --rpc-url $(ANVIL_RPC) >/dev/null
+	cast rpc evm_mine --rpc-url $(ANVIL_RPC) >/dev/null
+	cd contracts && forge script script/Setup.s.sol --rpc-url $(ANVIL_RPC) --private-key $(LOCAL_PK) --broadcast --slow
+	@echo "addresses: contracts/deployments/local.json"
 
 demo:
 	pnpm --filter @substrate/scenarios demo
