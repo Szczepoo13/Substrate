@@ -58,6 +58,9 @@ export interface Deployments {
   usde: Address;
   susde: Address;
   deployer: Address;
+  /** testnet deployments only (DeployTestnet.s.sol) */
+  rebaseTrigger?: Address;
+  callbackProxy?: Address;
   setup: {
     enforcePoolId: Hex;
     shadowPoolId: Hex;

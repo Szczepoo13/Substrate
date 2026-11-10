@@ -7,8 +7,10 @@ FORK_BLOCK ?= 26385000
 ANVIL_RPC := http://127.0.0.1:8545
 # anvil default key #0 (local fork only)
 LOCAL_PK := 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
+# testnet deployer = address of PRIVATE_KEY (empty if unset)
+DEPLOYER = $(shell [ -n "$(PRIVATE_KEY)" ] && cast wallet address --private-key $(PRIVATE_KEY) 2>/dev/null)
 
-.PHONY: build test fmt fork deploy demo all backtest replay-export testnet testnet-origin reactive reactive-poke gas mutate
+.PHONY: build test fmt fork deploy demo all backtest replay-export testnet testnet-origin testnet-smoke testnet-fork reactive reactive-poke gas mutate
 
 build:
 	cd contracts && forge build
@@ -54,8 +56,23 @@ testnet-origin:
 # 2) destination: hooks, factory, Reactive receivers on Unichain Sepolia; then pools/vaults and seeding
 testnet:
 	cd contracts && forge script script/DeployTestnet.s.sol:DeployTestnet --rpc-url $(UNICHAIN_SEPOLIA_RPC_URL) --private-key $(PRIVATE_KEY) --broadcast --slow
-	cd contracts && DEPLOYMENTS=./deployments/unichain-sepolia.json forge script script/Setup.s.sol --rpc-url $(UNICHAIN_SEPOLIA_RPC_URL) --private-key $(PRIVATE_KEY) --broadcast --slow
+	cd contracts && DEPLOYMENTS=./deployments/unichain-sepolia.json ALLOCATOR_BOT=$(DEPLOYER) ALLOCATOR_AGENT=$(DEPLOYER) ALLOCATOR_GREEDY=$(DEPLOYER) forge script script/Setup.s.sol --rpc-url $(UNICHAIN_SEPOLIA_RPC_URL) --private-key $(PRIVATE_KEY) --broadcast --slow
 	cd contracts && DEPLOYMENTS=./deployments/unichain-sepolia.json forge script script/Seed.s.sol --rpc-url $(UNICHAIN_SEPOLIA_RPC_URL) --private-key $(PRIVATE_KEY) --broadcast --slow
+
+# smoke test on the real testnet (after `make testnet`)
+testnet-smoke:
+	cd packages/scenarios && RPC_URL=$(UNICHAIN_SEPOLIA_RPC_URL) CHAIN_ID=1301 DEPLOYMENTS=../../contracts/deployments/unichain-sepolia.json npx tsx src/testnet-smoke.ts
+
+# rehearsal: the same testnet scripts + smoke test on an anvil fork of Unichain Sepolia (no faucet needed)
+UNI_FORK_RPC := http://127.0.0.1:8546
+testnet-fork:
+	@cast chain-id --rpc-url $(UNI_FORK_RPC) | grep -q 1301 || (echo "start it first: anvil --fork-url $(UNICHAIN_SEPOLIA_RPC_URL) --chain-id 1301 --port 8546" && exit 1)
+	cast rpc anvil_setBalance $(DEPLOYER) 0x56BC75E2D63100000 --rpc-url $(UNI_FORK_RPC) >/dev/null
+	cd contracts && forge script script/DeployTestnet.s.sol:DeployTestnet --rpc-url $(UNI_FORK_RPC) --private-key $(PRIVATE_KEY) --broadcast --slow
+	mv contracts/deployments/unichain-sepolia.json contracts/deployments/local-unichain-fork.json
+	cd contracts && DEPLOYMENTS=./deployments/local-unichain-fork.json ALLOCATOR_BOT=$(DEPLOYER) ALLOCATOR_AGENT=$(DEPLOYER) ALLOCATOR_GREEDY=$(DEPLOYER) forge script script/Setup.s.sol --rpc-url $(UNI_FORK_RPC) --private-key $(PRIVATE_KEY) --broadcast --slow
+	cd contracts && DEPLOYMENTS=./deployments/local-unichain-fork.json forge script script/Seed.s.sol --rpc-url $(UNI_FORK_RPC) --private-key $(PRIVATE_KEY) --broadcast --slow
+	cd packages/scenarios && FORK=1 RPC_URL=$(UNI_FORK_RPC) CHAIN_ID=1301 DEPLOYMENTS=../../contracts/deployments/local-unichain-fork.json npx tsx src/testnet-smoke.ts
 
 # 3) reactive contract on Lasna (same key as step 2: the receivers check the RVM id = deployer)
 reactive:

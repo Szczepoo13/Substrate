@@ -121,7 +121,15 @@ docs/                SPEC, lp-interface, KNOWN_LIMITATIONS, MUTATION, spike, DEA
 
 ## Testnet
 
-Scripts are ready and dry-run against Unichain Sepolia state (PoolManager `0x00B036B5…62AC`, CREATE2 deployer present). Deployed addresses and Reactive transaction hashes will be listed here.
+Rehearsed on anvil forks of the real chains (no faucet needed; `make testnet-fork`):
+
+| Leg | Chain (fork) | Result |
+|---|---|---|
+| Destination | Unichain Sepolia (1301): canonical PoolManager `0x00B036B5…62AC`, CREATE2 deployer, Reactive callback proxy `0x775c9B99…66C1` | deploy + setup + seed, then `testnet-smoke` **8/8**: approved move; soft reject `EXEC_DEVIATION` after a push; stranger refused by `ReactiveNavOracle`; the real proxy address with our RVM id passes auth (`NavCheckpoint`, `Triggered`); owner withdraw |
+| Origin | Ethereum Sepolia (11155111) | mock sUSDe (ERC-4626, NAV 1.2575) + `NavBeacon` |
+| Reactive | Lasna (5318007), real system contract | `SubstrateReactive` deployed, constructor subscriptions succeed, 3 vaults watched |
+
+Not exercised by the rehearsal: Reactive Network actually executing `react()` in the RVM and delivering callbacks. That needs the real deploy: `make testnet-origin && make testnet && make reactive && make reactive-poke`, then `make testnet-smoke` (wallet needs Sepolia ETH, Unichain Sepolia ETH, lREACT). Deployed addresses and Reactive transaction hashes go here.
 
 ## Credits
 
