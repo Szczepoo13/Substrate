@@ -105,9 +105,13 @@ abstract contract MandateFixture is Test {
     }
 
     function _deploySystem(Mandate memory m) internal {
+        _deploySystemAt(m, 0xE0, 0x5A);
+    }
+
+    function _deploySystemAt(Mandate memory m, uint8 prefixE, uint8 prefixS) internal {
         factory = new PoolFactory(pm, address(this));
-        enforceHook = _deployHook(IMandateHook.Mode.ENFORCE, 0xE0);
-        shadowHook = _deployHook(IMandateHook.Mode.SHADOW, 0x5A);
+        enforceHook = _deployHook(IMandateHook.Mode.ENFORCE, prefixE);
+        shadowHook = _deployHook(IMandateHook.Mode.SHADOW, prefixS);
         vaultImpl = new MandateVault(pm, address(factory));
         factory.wire(IMandateHook(address(enforceHook)), IMandateHook(address(shadowHook)), address(vaultImpl));
         oracle = new NavOracle(IERC4626(address(susde)), ORACLE_CAP_PER_DAY);
@@ -166,8 +170,8 @@ abstract contract MandateFixture is Test {
 
     function _deposit(MandateVault v, address owner_, uint256 a0, uint256 a1) internal {
         vm.startPrank(owner_);
-        usde.approve(address(v), a0);
-        susde.approve(address(v), a1);
+        IERC20(Currency.unwrap(v.poolKey().currency0)).approve(address(v), a0);
+        IERC20(Currency.unwrap(v.poolKey().currency1)).approve(address(v), a1);
         v.deposit(a0, a1);
         vm.stopPrank();
     }
@@ -251,8 +255,8 @@ abstract contract MandateFixture is Test {
         (uint160 sqrtP,,,) = pm.getSlot0(v.poolId());
         (uint128 bLiq, uint128 aLiq) = v.positions();
         (uint256 b0, uint256 b1) = PolicyLib.amounts(sqrtP, bLiq, v.baseL(), v.baseU());
-        t0 = usde.balanceOf(address(v)) + b0;
-        t1 = susde.balanceOf(address(v)) + b1;
+        t0 = IERC20(Currency.unwrap(v.poolKey().currency0)).balanceOf(address(v)) + b0;
+        t1 = IERC20(Currency.unwrap(v.poolKey().currency1)).balanceOf(address(v)) + b1;
         (b0, b1) = PolicyLib.amounts(sqrtP, aLiq, v.activeL(), v.activeU());
         t0 += b0;
         t1 += b1;
