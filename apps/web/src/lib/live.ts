@@ -105,6 +105,21 @@ async function readVault(c: PublicClient, meta: RunMeta, v: Address, pool: PoolS
   };
 }
 
+/** Where to start reading logs: VITE_FROM_BLOCK, else the anvil fork block (logs before it would be fetched from the
+ *  remote RPC, which is slow), else the last 2000 blocks. */
+async function firstBlock(c: PublicClient, bn: bigint): Promise<bigint> {
+  const env = import.meta.env.VITE_FROM_BLOCK;
+  if (env) return BigInt(env);
+  try {
+    const info = (await c.request({ method: "anvil_nodeInfo" } as never)) as { forkConfig?: { forkBlockNumber?: number } };
+    const fb = info?.forkConfig?.forkBlockNumber;
+    if (fb !== undefined && fb !== null) return BigInt(fb) + 1n;
+  } catch {
+    // not anvil
+  }
+  return bn > 2000n ? bn - 2000n : 0n;
+}
+
 /** Polls the node every block and grows a Recording in place, so live mode reuses every replay component. */
 export function useLiveRecording(enabled: boolean) {
   const state = useRef<{ rec?: Recording; client?: PublicClient; lastBlock?: bigint; fromBlock?: bigint }>({});
@@ -120,10 +135,7 @@ export function useLiveRecording(enabled: boolean) {
       const rec = st.rec;
       const bn = await c.getBlockNumber();
       if (st.lastBlock === bn && rec.frames.length) return { ...rec };
-      if (st.fromBlock === undefined) {
-        const env = import.meta.env.VITE_FROM_BLOCK;
-        st.fromBlock = env ? BigInt(env) : bn > 5000n ? bn - 5000n : 0n;
-      }
+      if (st.fromBlock === undefined) st.fromBlock = await firstBlock(c, bn);
       const block = await c.getBlock({ blockNumber: bn });
       const m = rec.meta;
       const [enforce, shadow, rate] = await Promise.all([

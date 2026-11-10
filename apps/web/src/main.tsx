@@ -6,7 +6,8 @@ import "./index.css";
 
 // apply the theme before first paint to avoid a flash
 try {
-  const s = localStorage.getItem("substrate-theme");
+  const q = new URLSearchParams(window.location.search).get("theme");
+  const s = q === "light" || q === "dark" ? q : localStorage.getItem("substrate-theme");
   const dark = s ? s === "dark" : window.matchMedia?.("(prefers-color-scheme: dark)").matches;
   document.documentElement.classList.toggle("dark", !!dark);
 } catch {

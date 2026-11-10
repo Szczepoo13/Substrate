@@ -48,12 +48,11 @@ export function BlockedCounter({ model, idx }: { model: Model; idx: number }) {
                   <span className="inline-block h-2 w-2 rounded-full" style={{ background: tag?.color }} />
                   {p.label}
                 </span>
-                <span className="tabular font-mono text-xs">{last ? fmtUsd(p.savedUsd) : "…"}</span>
+                <span className="tabular font-mono text-xs">{fmtUsd(last ? p.savedUsd : (so.per.find((x) => x.vault === p.enforceVault)?.usd ?? 0))}</span>
               </li>
             );
           })}
         </ul>
-        {!last && <p className="mt-2 text-[11px] text-muted">Per-allocator split appears at the end of the run.</p>}
       </CardContent>
     </Card>
   );

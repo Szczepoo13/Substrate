@@ -34,7 +34,7 @@ export function Receipts({ model, idx }: { model: Model; idx: number }) {
                 return (
                   <tr key={`${v.txHash}-${v.vault}`} className="border-b border-border last:border-0">
                     <td className="tabular px-4 py-2 font-mono text-xs">{v.blockNumber}</td>
-                    <td className="px-2 py-2">
+                    <td className="whitespace-nowrap px-2 py-2">
                       <span className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ background: tagOf(model, v.vault)?.color }} />
                       {v.allocatorLabel}
                     </td>
@@ -48,7 +48,7 @@ export function Receipts({ model, idx }: { model: Model; idx: number }) {
                         <Badge tone="bad">REJECTED · {v.reason}</Badge>
                       )}
                     </td>
-                    <td className="tabular px-2 py-2 font-mono text-xs">
+                    <td className="tabular whitespace-nowrap px-2 py-2 font-mono text-xs">
                       {v.tick} / {v.prevClose} / {v.ema} / {v.navTick}
                     </td>
                     <td className="px-4 py-2 font-mono text-xs">

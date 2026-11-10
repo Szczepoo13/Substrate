@@ -24,6 +24,8 @@ type Theme = "light" | "dark";
 function useTheme(): [Theme, () => void] {
   const initial = (): Theme => {
     try {
+      const q = new URLSearchParams(window.location.search).get("theme");
+      if (q === "light" || q === "dark") return q;
       const s = localStorage.getItem("substrate-theme");
       if (s === "light" || s === "dark") return s;
     } catch {
@@ -62,13 +64,18 @@ export default function App() {
 
   const model = useMemo(() => (rec && reportQ.data ? buildModel(rec, reportQ.data) : undefined), [rec, reportQ.data]);
 
-  const [idx, setIdx] = useState(0);
+  // ?step=N (or ?step=end) opens the replay at a given frame, handy for screenshots and the video
+  const [idx, setIdx] = useState(() => {
+    const p = new URLSearchParams(window.location.search).get("step");
+    return p === "end" ? Number.MAX_SAFE_INTEGER : Math.max(0, Number(p ?? 0) || 0);
+  });
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   const n = rec?.frames.length ?? 0;
   useEffect(() => {
     if (live && n) setIdx(n - 1);
-  }, [live, n]);
+    else if (n && idx > n - 1) setIdx(n - 1);
+  }, [live, n, idx]);
   const at = Math.min(idx, Math.max(0, n - 1));
 
   const error = (live ? liveQ.error : replayQ.error) ?? reportQ.error;
@@ -120,28 +127,30 @@ export default function App() {
           <main className="space-y-4">
             <ReplayControls frames={model.rec.frames} idx={at} setIdx={setIdx} playing={playing} setPlaying={setPlaying} speed={speed} setSpeed={setSpeed} live={live} />
             <div className="grid gap-4 lg:grid-cols-3">
-              <div className="lg:col-span-2">
+              <div className="min-w-0 lg:col-span-2">
                 <PriceChart model={model} idx={at} />
               </div>
-              <div className="space-y-4">
+              <div className="min-w-0 space-y-4">
                 <VerdictCard model={model} idx={at} />
                 <BlockedCounter model={model} idx={at} />
               </div>
             </div>
             <div className="grid gap-4 lg:grid-cols-3">
-              <div className="lg:col-span-2">
+              <div className="min-w-0 lg:col-span-2">
                 <Leaderboard model={model} live={live} />
               </div>
-              <div className="space-y-4">
+              <div className="min-w-0 space-y-4">
                 <AgentPanel model={model} idx={at} />
                 <MigratePanel model={model} idx={at} live={live} />
               </div>
             </div>
             <div className="grid gap-4 lg:grid-cols-3">
-              <div className="lg:col-span-2">
+              <div className="min-w-0 lg:col-span-2">
                 <Receipts model={model} idx={at} />
               </div>
-              <ReactivePanel model={model} idx={at} />
+              <div className="min-w-0">
+                <ReactivePanel model={model} idx={at} />
+              </div>
             </div>
             <footer className="pb-6 pt-2 text-center text-xs text-muted">
               Every number on this page is recomputed from on-chain logs and recorded holdings. Pool {model.rec.meta.enforcePoolId.slice(0, 10)}… · twin{" "}

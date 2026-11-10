@@ -197,7 +197,7 @@ function Dot({ color }: { color: string }) {
 
 function VerdictDot(props: { cx?: number; cy?: number; color: string; cross?: boolean }) {
   const { cx, cy, color, cross } = props;
-  if (cx === undefined || cy === undefined || Number.isNaN(cy)) return null;
+  if (cx == null || cy == null || !Number.isFinite(cx) || !Number.isFinite(cy)) return null;
   return (
     <g>
       <circle cx={cx} cy={cy} r={7} fill={color} stroke="var(--card)" strokeWidth={2} />

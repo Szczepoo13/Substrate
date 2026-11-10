@@ -68,20 +68,23 @@ export function eventsUpTo(m: Model, idx: number, name?: string): DecodedEvent[]
   return m.events.filter((e) => e.blockNumber <= b && (!name || e.name === name));
 }
 
-/** "$ blocked so far" from recorded holdings: sum over allocators of (ENFORCE pnl - SHADOW pnl) since frame 0. */
-export function blockedAt(m: Model, idx: number): { sUSDe: number; usd: number } {
+/** "$ blocked so far" from recorded holdings: per allocator, (ENFORCE pnl - SHADOW pnl) since frame 0. */
+export function blockedAt(m: Model, idx: number): { sUSDe: number; usd: number; per: { label: string; vault: string; usd: number }[] } {
   const frames = m.rec.frames;
-  if (!frames.length) return { sUSDe: 0, usd: 0 };
+  if (!frames.length) return { sUSDe: 0, usd: 0, per: [] };
   const val = (f: Frame, v: string) => {
     const h = f.vaults.find((x) => x.vault.toLowerCase() === v.toLowerCase());
     return h ? BigInt(h.valueAtNav) : 0n;
   };
   const f0 = frames[0];
   const fi = frames[Math.min(idx, frames.length - 1)];
+  const nav = weiToNumber(fi.navRate);
   let saved = 0n;
-  for (const a of m.rec.meta.allocators) {
-    saved += val(fi, a.enforceVault) - val(f0, a.enforceVault) - (val(fi, a.shadowVault) - val(f0, a.shadowVault));
-  }
+  const per = m.rec.meta.allocators.map((a) => {
+    const s = val(fi, a.enforceVault) - val(f0, a.enforceVault) - (val(fi, a.shadowVault) - val(f0, a.shadowVault));
+    saved += s;
+    return { label: a.label, vault: a.enforceVault, usd: weiToNumber(s) * nav };
+  });
   const s = weiToNumber(saved);
-  return { sUSDe: s, usd: s * weiToNumber(fi.navRate) };
+  return { sUSDe: s, usd: s * nav, per };
 }
