@@ -52,11 +52,20 @@ export async function computeReport(source: LogSource, meta: RunMeta, frames: Fr
     if (!a.approved && !shadowFails.has(k)) shadowFails.set(k, REASONS[Number(a.reason)] ?? "BAD_ACTION");
   }
 
-  // one batched timestamp lookup for every block we'll need (verdicts, swaps, rebalances)
+  // timestamps only for blocks we read them for (vault events and our pools' swaps), at most 16 requests at a time
   const tsCache = new Map<bigint, number>();
-  const blocksNeeded = [...new Set(logs.map((l) => l.blockNumber))];
-  const tsList = await Promise.all(blocksNeeded.map((b) => source.getBlockTimestamp(b)));
-  blocksNeeded.forEach((b, i) => tsCache.set(b, tsList[i]));
+  const blocksNeeded = [
+    ...new Set(
+      logs
+        .filter((l) => byVault.has(lc(l.address)) || (lc(l.address) === lc(meta.poolManager) && ourPools.has((l.topics[1] ?? "").toLowerCase())))
+        .map((l) => l.blockNumber),
+    ),
+  ];
+  for (let i = 0; i < blocksNeeded.length; i += 16) {
+    const chunk = blocksNeeded.slice(i, i + 16);
+    const got = await Promise.all(chunk.map((b) => source.getBlockTimestamp(b)));
+    chunk.forEach((b, j) => tsCache.set(b, got[j]));
+  }
   const base = (l: ChainLog, v: VaultRef) => ({
     blockNumber: l.blockNumber.toString(),
     timestamp: tsCache.get(l.blockNumber) ?? 0,
@@ -129,11 +138,10 @@ export async function computeReport(source: LogSource, meta: RunMeta, frames: Fr
     }
   }
 
-  const timestamps = tsCache;
 
   const assetIs0 = meta.usde.toLowerCase() < meta.susde.toLowerCase();
   const kpis = vaults.map((v) =>
-    kpiFor(v, frames, accepted, rejections, flowBlocks, activeSets, swaps, timestamps, horizon, assetIs0),
+    kpiFor(v, frames, accepted, rejections, flowBlocks, activeSets, swaps, tsCache, horizon, assetIs0),
   );
   const leaderboard = rank(kpis.filter((k) => k.mode === "ENFORCE"));
   const shadow = rank(kpis.filter((k) => k.mode === "SHADOW"));
@@ -314,8 +322,7 @@ function blockedSummary(
     const window = frames.slice(s, e + 1);
     const eS = seriesFor(window, lc(a.enforceVault), assetIs0);
     const sS = seriesFor(window, lc(a.shadowVault), assetIs0);
-    const saved =
-      chainedPnl(eS, flowBlocks.get(lc(a.enforceVault)) ?? []) - chainedPnl(sS, flowBlocks.get(lc(a.shadowVault)) ?? []);
+    const saved = chainedPnl(eS, []) - chainedPnl(sS, []); // windows with flows were skipped above
     const reason = v.reason ?? "BAD_ACTION";
     incidents.push({
       label: a.label,

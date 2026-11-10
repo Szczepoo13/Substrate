@@ -172,6 +172,7 @@ export async function mandate(ctx: Ctx, hook: Address, poolId: Hex) {
     activeCooldown: number;
     maxExecDeviationBps: number;
     maxIntraBlockBps: number;
+    maxPublicRebaseNavBps: number;
   };
 }
 

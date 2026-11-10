@@ -137,7 +137,8 @@ contract SubstrateMandateHook is BaseHook, IMandateHook {
         emit ImplementationRemoved(codehash);
     }
 
-    /// @notice Allocator rotation: the vault clears its own active cooldown, at most once per activeCooldown.
+    /// @notice Allocator rotation: the vault clears its own active cooldown, at most once per activeCooldown
+    ///         (so rotation can add at most one extra active change per cooldown window).
     function resetCooldown(PoolId id) external {
         if (!_admitted(id, msg.sender)) revert OnlyVault();
         VaultState storage vs = vaultState[id][msg.sender];

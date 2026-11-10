@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader } from "./ui/card";
 import { Badge } from "./ui/badge";
-import { type Model, verdictsUpTo } from "@/lib/view";
+import { type Model, movesUpTo } from "@/lib/view";
 
 interface PlanLike {
   tickLower?: number | string;
@@ -15,7 +15,7 @@ export function AgentPanel({ model, idx }: { model: Model; idx: number }) {
   const cur = entries[entries.length - 1];
   const agentLabel = model.rec.meta.allocators.find((a) => /agent|ai/i.test(a.label))?.label ?? "AI agent";
   const block = cur ? model.rec.frames[cur.step]?.blockNumber : undefined;
-  const outcome = block ? verdictsUpTo(model, idx).filter((v) => v.allocatorLabel === agentLabel && v.blockNumber === block) : [];
+  const outcome = block ? movesUpTo(model, idx).filter((v) => v.allocatorLabel === agentLabel && v.blockNumber === block) : [];
   const plan = (cur?.plan ?? {}) as PlanLike;
 
   return (

@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader } from "./ui/card";
 import { Badge } from "./ui/badge";
 import { REASON_TEXT, type MandateView } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import { type Model, tagOf, verdictsUpTo } from "@/lib/view";
+import { type Model, tagOf, movesUpTo } from "@/lib/view";
 
 /** Spells out the comparison the hook made, with the values it used. */
 export function explain(v: Verdict, m: MandateView): { line: string; ok: boolean }[] {
@@ -44,7 +44,7 @@ export function explain(v: Verdict, m: MandateView): { line: string; ok: boolean
 }
 
 export function VerdictCard({ model, idx }: { model: Model; idx: number }) {
-  const all = verdictsUpTo(model, idx);
+  const all = movesUpTo(model, idx);
   const latest = [...all].reverse().find((v) => v.mode === "ENFORCE");
   const twin = latest && [...all].reverse().find((v) => v.mode === "SHADOW" && v.blockNumber === latest.blockNumber && v.allocatorLabel === latest.allocatorLabel);
 

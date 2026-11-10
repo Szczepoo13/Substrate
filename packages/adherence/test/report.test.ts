@@ -174,3 +174,12 @@ test("a refused REBASE is a verdict but not a blocked incident", async () => {
   assert.equal(r.blocked.incidents.length, 0);
   assert.equal(r.blocked.totalUsd, 0);
 });
+
+test("navTickExact matches MandateLib on the fork NAV", async () => {
+  const { navTickExact, isqrt } = await import("../src/math.ts");
+  assert.equal(navTickExact(1257536184241584765n, true), -2292);
+  assert.equal(navTickExact(10n ** 18n, true), 0);
+  assert.equal(isqrt(10n ** 36n), 10n ** 18n);
+  assert.equal(isqrt(99n), 9n);
+  assert.ok(navTickExact(1257536184241584765n, false) === 2291);
+});

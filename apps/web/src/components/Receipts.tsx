@@ -44,6 +44,8 @@ export function Receipts({ model, idx }: { model: Model; idx: number }) {
                         <Badge tone="ok">APPROVED</Badge>
                       ) : v.mode === "SHADOW" ? (
                         <Badge tone="warn">EXECUTED · would reject {v.reason}</Badge>
+                      ) : v.action === "REBASE" ? (
+                        <Badge tone="warn">REBASE refused · {v.reason}</Badge>
                       ) : (
                         <Badge tone="bad">REJECTED · {v.reason}</Badge>
                       )}

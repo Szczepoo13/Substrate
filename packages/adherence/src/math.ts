@@ -76,3 +76,33 @@ export function liquidityForAmounts(sp: bigint, l: number, u: number, a0: bigint
 export function toToken0(sp: bigint, a1: bigint): bigint {
   return (((a1 * Q96) / sp) * Q96) / sp;
 }
+
+/** floor(sqrt(n)) for bigint (OZ Math.sqrt). */
+export function isqrt(n: bigint): bigint {
+  if (n < 2n) return n;
+  let x = 1n << BigInt(Math.ceil(n.toString(2).length / 2) + 1);
+  for (;;) {
+    const y = (x + n / x) >> 1n;
+    if (y >= x) return x;
+    x = y;
+  }
+}
+
+/** Largest tick t with getSqrtPriceAtTick(t) <= sqrtP (TickMath.getTickAtSqrtPrice). */
+export function tickAtSqrtPrice(sqrtP: bigint): number {
+  let lo = -887272;
+  let hi = 887272;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi + 1) / 2);
+    if (sqrtPriceAtTick(mid) <= sqrtP) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
+/** Exact port of MandateLib.navTicks(rate, yieldIsCurrency1).navFloor (rate = asset per 1e18 yield token, wei). */
+export function navTickExact(rate: bigint, yieldIsCurrency1: boolean): number {
+  const ONE = 10n ** 18n;
+  const priceX192 = yieldIsCurrency1 ? (ONE << 192n) / rate : (rate << 192n) / ONE;
+  return tickAtSqrtPrice(isqrt(priceX192));
+}

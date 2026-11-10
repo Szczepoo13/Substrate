@@ -27,7 +27,8 @@ const source = flag("--live")
   : new JsonLogSource(rec);
 
 // live: read logs from the run's first frame, never from genesis (the fork's PoolManager has all of mainnet)
-const fromBlock = flag("--live") && rec.frames.length ? BigInt(rec.frames[0].blockNumber) - 1n : undefined;
+const start = rec.startBlock ?? rec.logs.reduce<string | undefined>((m, l) => (m === undefined || BigInt(l.blockNumber) < BigInt(m) ? l.blockNumber : m), undefined);
+const fromBlock = flag("--live") && start !== undefined ? BigInt(start) : undefined;
 const report = await computeReport(source, rec.meta, rec.frames, { fromBlock });
 if (flag("--json")) console.log(JSON.stringify(report, null, 2));
 else console.log(formatReport(report));

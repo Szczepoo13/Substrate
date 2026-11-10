@@ -54,6 +54,15 @@ export function buildModel(rec: Recording, report: Report): Model {
 
 export const tagOf = (m: Model, vault: string): VaultTag | undefined => m.vaults.get(vault.toLowerCase());
 
+/** Allocator moves only: a refused rebaseBase (e.g. a public / Reactive trigger) is not the allocator's move. */
+export function isAllocatorMove(v: Verdict): boolean {
+  return v.action !== "REBASE";
+}
+
+export function movesUpTo(m: Model, idx: number): Verdict[] {
+  return verdictsUpTo(m, idx).filter(isAllocatorMove);
+}
+
 export function verdictsUpTo(m: Model, idx: number): Verdict[] {
   const f = m.rec.frames[idx];
   if (!f) return [];

@@ -147,7 +147,7 @@ export function useLiveRecording(enabled: boolean) {
       const c = st.client;
       if (!st.rec) st.rec = { version: 1, meta: await loadMeta(), frames: [], logs: [], blocks: [], agent: [] };
       const rec = st.rec;
-      const bn = await c.getBlockNumber();
+      const bn = await c.getBlockNumber({ cacheTime: 0 });
       if (st.lastBlock === bn && rec.frames.length) return { ...rec };
       if (st.fromBlock === undefined) st.fromBlock = await firstBlock(c, bn);
       const block = await c.getBlock({ blockNumber: bn });

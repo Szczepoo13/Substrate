@@ -188,13 +188,13 @@ contract MandateVault is IMandateVault, IUnlockCallback, Initializable, Reentran
         emit Migrated(newVault);
     }
 
-    /// @dev A real rotation resets the active cooldown (the new allocator may act at once). Re-setting the same
-    ///      address does not, and the hook rate-limits resets to one per activeCooldown, so rotation can't be used
-    ///      to bypass the curator's cooldown.
+    /// @dev A real rotation resets the active cooldown, so the new allocator may act at once. Re-setting the same
+    ///      address is a no-op, and the hook allows one reset per activeCooldown: rotation can add at most ONE extra
+    ///      active change per cooldown window (documented in KNOWN_LIMITATIONS C15).
     function setAllocator(address a) external onlyOwner {
         address old = allocator;
-        emit AllocatorRotated(old, a);
         if (a == old) return;
+        emit AllocatorRotated(old, a);
         allocator = a;
         try hook.resetCooldown(poolId) {}
         catch (bytes memory r) {

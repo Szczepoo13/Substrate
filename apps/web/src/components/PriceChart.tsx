@@ -49,7 +49,7 @@ export function PriceChart({ model, idx }: { model: Model; idx: number }) {
       };
     });
     for (const v of model.report.verdicts) {
-      if (v.mode !== mode) continue;
+      if (v.mode !== mode || v.action === "REBASE") continue;
       const i = model.frameIndexOfBlock(v.blockNumber);
       if (i > idx || !r[i]) continue;
       if (v.approved) r[i].ok = rel(v.tick);

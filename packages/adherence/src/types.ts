@@ -98,6 +98,8 @@ export interface Frame {
 /** A whole recorded run: replayable without a node. bigints are serialised as decimal strings. */
 export interface Recording {
   version: 1;
+  /** first block of the run (logs are read from here); older recordings fall back to the first log's block */
+  startBlock?: string;
   meta: RunMeta;
   frames: Frame[];
   logs: SerializedLog[];

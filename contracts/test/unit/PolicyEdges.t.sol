@@ -211,8 +211,15 @@ contract CooldownBypassTest is LocalInfra {
         _nextBlock();
         _setActive(eVault, _containingPlan(eVault, 40));
         _nextBlock();
+        vm.recordLogs();
         vm.prank(lpOwner);
-        eVault.setAllocator(allocator); // same address: no reset
+        eVault.setAllocator(allocator); // same address: no reset, no rotation event
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        for (uint256 i; i < logs.length; ++i) {
+            assertTrue(
+                logs[i].topics[0] != IMandateVault.AllocatorRotated.selector, "no-op rotation must not be logged"
+            );
+        }
         _expectRejected(eVault, Reason.COOLDOWN);
         _setActive(eVault, _containingPlan(eVault, 44));
     }

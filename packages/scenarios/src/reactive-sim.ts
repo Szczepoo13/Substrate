@@ -12,7 +12,7 @@ import type { Ctx } from "./env.ts";
 import { accounts, setBalance } from "./env.ts";
 import { mandate, mine, poolState, sameBlock, send } from "./chain.ts";
 import { pushReq, type World } from "./actors.ts";
-import { navTick as navTickOf } from "@substrate/adherence";
+import { navTickExact } from "@substrate/adherence";
 import type { Recorder } from "./recorder.ts";
 
 /** A fixed address we impersonate as the Reactive callback proxy on the fork. */
@@ -55,9 +55,8 @@ export class ReactiveSim {
     this.navReceiver = await deploy(ctx, "ReactiveNavOracle", reactiveNavOracleAbi, [FAKE_PROXY, rate, 10n ** 15n]);
     this.trigger = await deploy(ctx, "RebaseTrigger", rebaseTriggerAbi, [FAKE_PROXY, ctx.d.factory]);
     this.lastRate = rate;
-    this.maxPublicRebaseNavBps = Number(
-      ((await mandate(ctx, ctx.d.enforceHook, ctx.d.setup.enforcePoolId)) as unknown as { maxPublicRebaseNavBps: number }).maxPublicRebaseNavBps,
-    );
+    this.maxPublicRebaseNavBps = Number((await mandate(ctx, ctx.d.enforceHook, ctx.d.setup.enforcePoolId)).maxPublicRebaseNavBps);
+    if (!Number.isFinite(this.maxPublicRebaseNavBps)) throw new Error("mandate.maxPublicRebaseNavBps unreadable");
     ctx.d.reactive = { navBeacon: this.beacon, reactiveOracle: this.navReceiver, rebaseTrigger: this.trigger, callbackProxy: FAKE_PROXY };
     await ctx.test.impersonateAccount({ address: FAKE_PROXY });
     await ctx.test.setBalance({ address: FAKE_PROXY, value: 10n ** 20n });
@@ -125,13 +124,13 @@ export class ReactiveSim {
     ]);
     const assetIs0 = ctx.d.usde.toLowerCase() < ctx.d.susde.toLowerCase();
     // the RVM only knows the NAV it relayed, not the destination oracle
-    let navTick = navTickOf(Number(this.lastRate) / 1e18, assetIs0);
+    let navTick = navTickExact(this.lastRate, assetIs0); // yield is currency1 iff the asset is currency0; integer port of MandateLib.navTicks, as react() does
     if (process.env.SIM_DEBUG) console.log("events", evs.length, "from", from, "to", to);
 
     for (const e of evs) {
       if (e.kind === "nav") {
         this.lastRate = e.rate;
-        navTick = navTickOf(Number(e.rate) / 1e18, assetIs0);
+        navTick = navTickExact(e.rate, assetIs0);
         await this.callback(
           this.navReceiver,
           encodeFunctionData({ abi: reactiveNavOracleAbi, functionName: "receiveRate", args: [accounts.owner.address, e.rate, e.ts] }),
@@ -177,8 +176,6 @@ export async function reactiveSim(w: World, rec: Recorder) {
   await rec.frame("sUSDe yield accrues (+15 bps NAV); NavBeacon posts it, Reactive relays NAV to the pool chain");
 
   // the market follows NAV; every swap near NAV is seen by Reactive, which triggers rebases (debounced)
-  // the market follows NAV, then trades around it; Reactive sees every swap near NAV and triggers (debounced).
-  // Early triggers are soft-rejected while the price memory catches up; later ones re-base.
   const startBlock = await ctx.pub.getBlockNumber({ cacheTime: 0 });
   for (let i = 0; i < 14; i++) {
     const e = await poolState(ctx, ctx.d.enforceHook, ctx.d.setup.enforcePoolId);
@@ -194,7 +191,10 @@ export async function reactiveSim(w: World, rec: Recorder) {
     event: parseAbiItem("event BaseRebased(int24 L, int24 U, uint128 liq, address caller)"),
     fromBlock: startBlock,
   });
-  const byTrigger = rebased.filter((l) => l.args.caller?.toLowerCase() === sim.trigger.toLowerCase()).length;
-  await rec.frame(`price follows NAV; Reactive triggers on swaps near NAV: ${byTrigger}/6 bases re-centred by RebaseTrigger`);
+  const total = w.allocators.length * 2;
+  const byTrigger = new Set(
+    rebased.filter((l) => l.args.caller?.toLowerCase() === sim.trigger.toLowerCase()).map((l) => l.address.toLowerCase()),
+  ).size;
+  await rec.frame(`price follows NAV; Reactive triggers on swaps near NAV: ${byTrigger}/${total} vault bases re-centred by RebaseTrigger`);
   return sim;
 }

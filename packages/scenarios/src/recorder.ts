@@ -89,7 +89,7 @@ export class Recorder {
     const nums = new Set<bigint>([...logs.map((l) => l.blockNumber), ...this.frames.map((f) => BigInt(f.blockNumber))]);
     const blocks = [];
     for (const n of [...nums].sort((a, b) => (a < b ? -1 : 1))) blocks.push({ number: n.toString(), timestamp: await src.getBlockTimestamp(n) });
-    return { version: 1, meta: this.meta(), frames: this.frames, logs: serialized, blocks, agent: this.agent };
+    return { version: 1, startBlock: this.startBlock.toString(), meta: this.meta(), frames: this.frames, logs: serialized, blocks, agent: this.agent };
   }
 
   async save(path: string) {
