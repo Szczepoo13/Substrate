@@ -240,17 +240,22 @@ abstract contract MandateFixture is Test {
     }
 
     /// @notice Vault value in token1 at NAV: idle + both positions.
-    function _vaultValueAtNav(MandateVault v) internal view returns (uint256 val) {
-        PoolId id = v.poolId();
-        (,, int24 navTick,) = v.hook().bandOf(id);
-        uint160 sqrtNav = TickMath.getSqrtPriceAtTick(navTick);
-        (uint160 sqrtP,,,) = pm.getSlot0(id);
+    function _vaultValueAtNav(MandateVault v) internal view returns (uint256) {
+        (uint256 t0, uint256 t1) = _vaultTokens(v);
+        (,, int24 navTick,) = v.hook().bandOf(v.poolId());
+        return t1 + PolicyLib.toToken1(TickMath.getSqrtPriceAtTick(navTick), t0);
+    }
+
+    /// @notice Total tokens a vault controls right now (idle + positions at the current price).
+    function _vaultTokens(MandateVault v) internal view returns (uint256 t0, uint256 t1) {
+        (uint160 sqrtP,,,) = pm.getSlot0(v.poolId());
         (uint128 bLiq, uint128 aLiq) = v.positions();
         (uint256 b0, uint256 b1) = PolicyLib.amounts(sqrtP, bLiq, v.baseL(), v.baseU());
-        (uint256 x0, uint256 x1) = PolicyLib.amounts(sqrtP, aLiq, v.activeL(), v.activeU());
-        uint256 t0 = usde.balanceOf(address(v)) + b0 + x0;
-        uint256 t1 = susde.balanceOf(address(v)) + b1 + x1;
-        val = t1 + PolicyLib.toToken1(sqrtNav, t0);
+        t0 = usde.balanceOf(address(v)) + b0;
+        t1 = susde.balanceOf(address(v)) + b1;
+        (b0, b1) = PolicyLib.amounts(sqrtP, aLiq, v.activeL(), v.activeU());
+        t0 += b0;
+        t1 += b1;
     }
 
     function _expectRejected(MandateVault v, Reason r) internal {
