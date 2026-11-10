@@ -1,0 +1,40 @@
+# Known limitations and spec deviations
+
+Every deviation from `docs/SPEC.md` is listed here with the reason. All of them are conservative (they reject more, never less) unless noted.
+
+## Process
+
+| # | Item | Why |
+|---|---|---|
+| P1 | `docs/design-v3.8.md` is **not in the repo**. The implementation follows `docs/SPEC.md` only. | File wasn't provided. If v3.8 conflicts with anything below, v3.8 wins and the code must change. |
+| P2 | Node 23.11 in the dev environment (spec says Node 24). | Installed version. `engines` is set to `>=23`. |
+| P3 | Local unit tests (chain 31337) use hookmate's **pre-built canonical PoolManager bytecode** (`V4PoolManagerDeployer`). | Fast tests without an RPC. We never compile `PoolManager.sol`. Fork tests and `make deploy` use the canonical `0x0000…4444c5` on chain id 1. |
+
+## Contracts
+
+| # | Deviation | Reason / effect |
+|---|---|---|
+| C1 | `createMandatePool(assetToken, yieldToken, m, oracle)`: the factory takes the tokens **by role** and sorts them; `registerPool` gets an extra `yieldIsCurrency1` flag. | The spec signature `(c0, c1, …)` doesn't say which token is the yield token, and on the testnet the destination sUSDe isn't an ERC-4626 (NAV comes via Reactive), so orientation can't be inferred from the token. |
+| C2 | **Base stacking check** (`RANGE_STACKED` on salt 0): a new base range is rejected while the old base still has liquidity. | Spec only lists it for the active range. Without it the hook would value only the newest base, so the cap and ratio could be bypassed with stacked bases. |
+| C3 | `BadSalt` is also enforced on **remove** (non-zero delta, non-owner-exit). | Consistency; admitted code only uses salts 0/1. |
+| C4 | `registerPool` validates the mandate (`BadMandate`): r > 0, tau > 0, 0 < minWidth ≤ maxWidth ≤ bandWidth + 2·drift, drift ≥ 0, margin ≥ 0. | Matches the constraint written in the `Mandate` struct comment. |
+| C5 | REBASE funds the new base with **r/(r+1)** of the idle (unreserved) tokens, not all of it. | Otherwise the base swallows every token and the allocator can never fund an active range (found by the first smoke test). |
+| C6 | REBASE **skips the active re-add** (tokens stay idle) when the old active range no longer contains tick, EMA and NAV ± margin. | The hook would reject the re-add and fail the whole rebase, blocking the Reactive auto-rebase forever because of one stale active range. |
+| C7 | REBASE keeps 10 bps headroom under the ratio and under the cap (`r/(r+1)·maxLpValue`). | Rounding between vault and hook valuation can't then fail the hook's exact check. |
+| C8 | Base **remove** has no price checks (as in SPEC §6). It's only reachable with `REBASE`, which then re-adds a base that IS price-checked in the same unlock. | As specified. |
+| C9 | The EMA is valued as `floor(ema)` → `getSqrtPriceAtTick` for ratio/cap values; containment uses `floor(ema)` for the low side and `ceil(ema)` for the high side; the exec-deviation check compares in Q32.32. | Rounding never favours the allocator. |
+| C10 | `beforeSwap` anchors the EMA to the band only when the oracle read succeeds **and is fresh**. A stale or reverting oracle → unanchored step. | The lazy view in `before*Liquidity` uses the same rule, so view == write (tested). |
+| C11 | The vault caps the oracle `update()` call at 300k gas and emits `OracleUpdateFailed` / `CooldownResetFailed` instead of swallowing silently. | A hostile or broken oracle can't block `withdraw`/`migrateTo` (I2). |
+| C12 | `withdraw(bps)` collects **all** accrued fees of both positions (v4 pays all fees owed on any modify), not `bps` of them. | v4 behaviour; owner gets slightly more on a partial exit. |
+
+## Economic / design limits (documented, not bugs)
+
+| # | Limit |
+|---|---|
+| E1 | **Liveness under a real depeg.** If the market price sits outside the NAV band for a long time (for example sUSDe −60 bps during a redemption run), no active range and no new base can satisfy the mandate. Allocator moves fail closed; only the owner's exit works. This is intentional (the MM can't buy into a run). A curator who wants liquidity in that regime must change the mandate (new pool). |
+| E2 | **bps ≈ ticks.** All bps thresholds are applied as tick deltas (1.0001^1 ≈ 1 bp). The error is < 0.5% of the threshold for the values used. |
+| E3 | **Slow drag.** A drag slower than the EMA can follow (about 1 tick per 2 minutes with tau = 600 s) eventually passes the price checks. Containment still forces the active range to cover NAV, and the attacker pays for every tick without arbitrage (`test_DragWithCoverage` prints cost per bps). |
+| E4 | **NAV growth cap** is `capPerDay · min(elapsed, 1 day)` per update, so after a long gap without updates the oracle lags a fast NAV increase until it catches up (≤ capPerDay per day). A falling NAV is accepted immediately. |
+| E5 | **$ blocked** comes from a SHADOW twin pool that gets the **same scripted flow** as the ENFORCE pool. It's real token deltas, but under a constructed scenario. In production, SHADOW is a calibration/onboarding mode, not a funded twin. |
+| E6 | **Trust assumption:** `OWNER_EXIT` is honoured on remove only because the admitted vault code (timelocked codehash) sets it exclusively in `withdraw`/`migrateTo`. See `docs/lp-interface.md`. |
+| E7 | Gas numbers in the README are measured inside single-tx forge tests, so the "first swap in block" number includes cold-storage costs. |

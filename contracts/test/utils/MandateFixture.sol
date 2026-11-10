@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
-import {Test} from "forge-std/Test.sol";
+import {Test, Vm} from "forge-std/Test.sol";
 import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {PoolId, PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
@@ -238,9 +238,32 @@ abstract contract MandateFixture is Test {
         return uint128(baseVal * 1e18 / unitVal / m.maxActiveRatio * 95 / 100);
     }
 
+    /// @dev When `_expectRejected` was called first, asserts the vault emitted PolicyViolationRejected with EXACTLY
+    ///      that reason and that the active position didn't change.
     function _setActive(MandateVault v, Plan memory p) internal {
+        if (_pendingReason == 0) {
+            vm.prank(v.allocator());
+            v.setActive(p);
+            return;
+        }
+        uint8 want = _pendingReason - 1;
+        _pendingReason = 0;
+        (, uint128 a0) = v.positions();
+        vm.recordLogs();
         vm.prank(v.allocator());
         v.setActive(p);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        bool found;
+        for (uint256 i; i < logs.length; ++i) {
+            if (logs[i].emitter == address(v) && logs[i].topics[0] == IMandateVault.PolicyViolationRejected.selector) {
+                (uint8 reason,,,,,,) = abi.decode(logs[i].data, (uint8, int24, int24, int24, int24, int24, int24));
+                assertEq(reason, want, "rejection reason");
+                found = true;
+            }
+        }
+        assertTrue(found, "expected PolicyViolationRejected");
+        (, uint128 a1) = v.positions();
+        assertEq(a1, a0, "rejected move left the active position unchanged");
     }
 
     /// @notice Vault value in token1 at NAV: idle + both positions.
@@ -262,9 +285,12 @@ abstract contract MandateFixture is Test {
         t1 += b1;
     }
 
+    uint8 internal _pendingReason; // reason + 1, 0 = none
+
+    /// @notice The next `_setActive` must be soft-rejected with exactly `r`.
     function _expectRejected(MandateVault v, Reason r) internal {
-        vm.expectEmit(false, false, false, false, address(v));
-        emit IMandateVault.PolicyViolationRejected(uint8(r), 0, 0, 0, 0, 0, 0);
+        v;
+        _pendingReason = uint8(r) + 1;
     }
 
     function _min(int24 a, int24 b) internal pure returns (int24) {

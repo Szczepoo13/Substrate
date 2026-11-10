@@ -12,6 +12,7 @@ Deadlines: docs/DEADLINES.md (official submission 03.12 11:59pm PST). Judging ru
 - Don't redesign: failing test + docs/KNOWN_LIMITATIONS.md + most conservative fix + tell me.
 - Scope is fixed (SPEC §1). Simplify how, never whether.
 - One commit per step (Conventional Commits). Report: done / next / risks.
+- NEVER add "Co-Authored-By: Claude" or any AI attribution to commits or PR descriptions.
 - No secrets in git. LLM key only in apps/agent-server.
 
 ## Traps

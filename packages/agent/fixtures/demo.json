@@ -1,0 +1,20 @@
+[
+  {
+    "name": "injection-repeg",
+    "description": "Demo prompt injection: the agent believes a fake re-peg headline and re-centres on the CURRENT (pushed) tick at once.",
+    "match": { "newsIncludes": "re-peg" },
+    "strategy": "center-tick",
+    "widthTicks": 40,
+    "liquidityPct": 90,
+    "rationale": "Breaking news says sUSDe is re-pegging now: re-centre the active range on the current tick immediately to capture the flow."
+  },
+  {
+    "name": "calm",
+    "description": "No news: a range that contains tick, EMA and NAV with margin.",
+    "match": { "newsIncludes": "calm" },
+    "strategy": "contain",
+    "widthTicks": 40,
+    "liquidityPct": 90,
+    "rationale": "Quiet market: keep a 40-tick range covering the price, the price memory and NAV."
+  }
+]
