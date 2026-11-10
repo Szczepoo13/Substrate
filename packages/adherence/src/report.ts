@@ -8,6 +8,11 @@ import { amountsForLiquidity, sqrtPriceAtTick, toToken0, toToken1, Q96 } from ".
 export interface ReportOptions {
   /** settled-markout horizon in seconds (demo T <= 2h) */
   markoutHorizonSec?: number;
+  /**
+   * First block to read logs from. Pass it with a LIVE source on a fork (the PoolManager carries all of mainnet's
+   * history); a JsonLogSource already holds only the run's logs, so leave it unset there.
+   */
+  fromBlock?: bigint;
 }
 
 interface VaultRef {
@@ -29,11 +34,9 @@ export async function computeReport(source: LogSource, meta: RunMeta, frames: Fr
   ]);
   const byVault = new Map(vaults.map((v) => [lc(v.vault), v]));
 
-  // Never scan from genesis: on a fork the PoolManager carries all of mainnet's history.
-  const fromBlock = frames.length ? frames.reduce((m, f) => (BigInt(f.blockNumber) < m ? BigInt(f.blockNumber) : m), BigInt(frames[0].blockNumber)) : undefined;
   const logs = await source.getLogs({
     address: [...vaults.map((v) => v.vault), meta.enforceHook, meta.shadowHook, meta.poolManager],
-    fromBlock: fromBlock !== undefined && fromBlock > 0n ? fromBlock - 1n : fromBlock,
+    fromBlock: opts.fromBlock,
   });
   logs.sort((a, b) => (a.blockNumber === b.blockNumber ? a.logIndex - b.logIndex : a.blockNumber < b.blockNumber ? -1 : 1));
   const ourPools = new Set([meta.enforcePoolId.toLowerCase(), meta.shadowPoolId.toLowerCase()]);
@@ -45,8 +48,23 @@ export async function computeReport(source: LogSource, meta: RunMeta, frames: Fr
     const ev = tryDecode(substrateMandateHookAbi, l);
     if (ev?.eventName !== "HookVerdict") continue;
     const a = ev.args as unknown as { vault: Address; approved: boolean; reason: number };
-    if (!a.approved) shadowFails.set(`${l.transactionHash}:${lc(a.vault)}`, REASONS[Number(a.reason)] ?? "BAD_ACTION");
+    const k = `${l.transactionHash}:${lc(a.vault)}`;
+    if (!a.approved && !shadowFails.has(k)) shadowFails.set(k, REASONS[Number(a.reason)] ?? "BAD_ACTION");
   }
+
+  // one batched timestamp lookup for every block we'll need (verdicts, swaps, rebalances)
+  const tsCache = new Map<bigint, number>();
+  const blocksNeeded = [...new Set(logs.map((l) => l.blockNumber))];
+  const tsList = await Promise.all(blocksNeeded.map((b) => source.getBlockTimestamp(b)));
+  blocksNeeded.forEach((b, i) => tsCache.set(b, tsList[i]));
+  const base = (l: ChainLog, v: VaultRef) => ({
+    blockNumber: l.blockNumber.toString(),
+    timestamp: tsCache.get(l.blockNumber) ?? 0,
+    txHash: l.transactionHash,
+    vault: v.vault,
+    allocatorLabel: v.label,
+    mode: v.mode,
+  });
 
   const verdicts: Verdict[] = [];
   const swaps: { poolId: Hex; blockNumber: bigint; tick: number }[] = [];
@@ -65,9 +83,10 @@ export async function computeReport(source: LogSource, meta: RunMeta, frames: Fr
       if (ev.eventName === "PolicyViolationRejected") {
         const a = ev.args as unknown as RejArgs;
         const reason = REASONS[Number(a.reason)] ?? "BAD_ACTION";
-        bump(rejections, addr, reason);
+        // a refused rebaseBase (often a public / Reactive trigger) isn't the allocator's move: don't score it
+        if (Number(a.action) !== 2) bump(rejections, addr, reason);
         verdicts.push({
-          ...(await base(source, l, v)),
+          ...base(l, v),
           approved: false,
           reason,
           tick: Number(a.tick),
@@ -85,7 +104,7 @@ export async function computeReport(source: LogSource, meta: RunMeta, frames: Fr
         // in SHADOW a failing check is recorded by the hook's HookVerdict(false) in the same tx
         const shadowFail = v.mode === "SHADOW" ? shadowFails.get(`${l.transactionHash}:${addr}`) : undefined;
         verdicts.push({
-          ...(await base(source, l, v)),
+          ...base(l, v),
           approved: !shadowFail,
           reason: shadowFail,
           tick: Number(a.tick),
@@ -110,10 +129,7 @@ export async function computeReport(source: LogSource, meta: RunMeta, frames: Fr
     }
   }
 
-  const timestamps = new Map<bigint, number>();
-  const need = [...new Set([...swaps.map((s) => s.blockNumber), ...activeSets.map((a) => a.blockNumber)])];
-  const ts = await Promise.all(need.map((b) => source.getBlockTimestamp(b)));
-  need.forEach((b, i) => timestamps.set(b, ts[i]));
+  const timestamps = tsCache;
 
   const assetIs0 = meta.usde.toLowerCase() < meta.susde.toLowerCase();
   const kpis = vaults.map((v) =>
@@ -412,16 +428,6 @@ function tryDecode(abi: Abi, l: ChainLog) {
   }
 }
 
-async function base(source: LogSource, l: ChainLog, v: VaultRef) {
-  return {
-    blockNumber: l.blockNumber.toString(),
-    timestamp: await source.getBlockTimestamp(l.blockNumber),
-    txHash: l.transactionHash,
-    vault: v.vault,
-    allocatorLabel: v.label,
-    mode: v.mode,
-  };
-}
 
 function bump(m: Map<string, Partial<Record<ReasonName, number>>>, k: string, r: ReasonName) {
   const o = m.get(k) ?? {};

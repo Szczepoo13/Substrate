@@ -56,7 +56,7 @@ export default function App() {
   const synthetic = !live && !!replayQ.data?.synthetic;
 
   const reportQ = useQuery({
-    queryKey: ["report", rec?.frames.length, rec?.logs.length, rec?.meta.createdAt],
+    queryKey: ["report", rec?.frames.length, rec?.frames.at(-1)?.blockNumber, rec?.logs.length, rec?.meta.createdAt],
     enabled: !!rec,
     queryFn: () => computeReport(new JsonLogSource(rec!), rec!.meta, rec!.frames),
     placeholderData: (prev) => prev,

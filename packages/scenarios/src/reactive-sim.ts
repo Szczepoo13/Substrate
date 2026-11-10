@@ -88,59 +88,71 @@ export class ReactiveSim {
     this.cursor = to;
     let callbacks = 0;
 
-    const navLogs = await ctx.pub.getLogs({
-      address: this.beacon,
-      event: parseAbiItem("event NavPosted(uint256 rate, uint64 ts)"),
-      fromBlock: from,
-      toBlock: to,
-    });
-    for (const l of navLogs) {
-      this.lastRate = l.args.rate!;
-      await this.callback(
-        this.navReceiver,
-        encodeFunctionData({ abi: reactiveNavOracleAbi, functionName: "receiveRate", args: [accounts.owner.address, l.args.rate!, l.args.ts!] }),
-      );
-      callbacks++;
-    }
-
-    // BaseRebased from a watched vault resets its debounce window (as in SubstrateReactive.react)
+    // react() sees events one by one in chain order: merge NAV posts, rebases and swaps, then replay them in order
     const vaultsAll = this.w.allocators.flatMap((a) => [a.enforceVault, a.shadowVault]);
-    const rebased = await ctx.pub.getLogs({
-      address: vaultsAll,
-      event: parseAbiItem("event BaseRebased(int24 L, int24 U, uint128 liq, address caller)"),
-      fromBlock: from,
-      toBlock: to,
-    });
-    for (const l of rebased) this.lastTrigger.set(l.address.toLowerCase(), l.blockNumber!);
+    const [navLogs, rebased, swapLogs] = await Promise.all([
+      ctx.pub.getLogs({ address: this.beacon, event: parseAbiItem("event NavPosted(uint256 rate, uint64 ts)"), fromBlock: from, toBlock: to }),
+      ctx.pub.getLogs({
+        address: vaultsAll,
+        event: parseAbiItem("event BaseRebased(int24 L, int24 U, uint128 liq, address caller)"),
+        fromBlock: from,
+        toBlock: to,
+      }),
+      ctx.pub.getLogs({ address: ctx.d.poolManager, fromBlock: from, toBlock: to }),
+    ]);
+    type Ev =
+      | { kind: "nav"; block: bigint; idx: number; rate: bigint; ts: bigint }
+      | { kind: "rebased"; block: bigint; idx: number; vault: string }
+      | { kind: "swap"; block: bigint; idx: number; id: string; tick: number };
+    const evs: Ev[] = [];
+    for (const l of navLogs) evs.push({ kind: "nav", block: l.blockNumber!, idx: l.logIndex!, rate: l.args.rate!, ts: l.args.ts! });
+    for (const l of rebased) evs.push({ kind: "rebased", block: l.blockNumber!, idx: l.logIndex!, vault: l.address.toLowerCase() });
+    for (const l of swapLogs) {
+      try {
+        const ev = decodeEventLog({ abi: iPoolManagerAbi, data: l.data, topics: l.topics });
+        if (ev.eventName !== "Swap") continue;
+        const a = ev.args as unknown as { id: Hex; tick: number };
+        evs.push({ kind: "swap", block: l.blockNumber!, idx: l.logIndex!, id: a.id.toLowerCase(), tick: Number(a.tick) });
+      } catch {
+        // not a PoolManager event we care about
+      }
+    }
+    evs.sort((x, y) => (x.block === y.block ? x.idx - y.idx : x.block < y.block ? -1 : 1));
 
-    const swapLogs = await ctx.pub.getLogs({ address: ctx.d.poolManager, fromBlock: from, toBlock: to });
     const pools = new Map<string, Address[]>([
       [ctx.d.setup.enforcePoolId.toLowerCase(), this.w.allocators.map((a) => a.enforceVault)],
       [ctx.d.setup.shadowPoolId.toLowerCase(), this.w.allocators.map((a) => a.shadowVault)],
     ]);
+    const assetIs0 = ctx.d.usde.toLowerCase() < ctx.d.susde.toLowerCase();
     // the RVM only knows the NAV it relayed, not the destination oracle
-    const navTick = navTickOf(Number(this.lastRate) / 1e18, ctx.d.usde.toLowerCase() < ctx.d.susde.toLowerCase());
-    if (process.env.SIM_DEBUG) console.log("swapLogs", swapLogs.length, "navTick", navTick, "from", from, "to", to);
-    for (const l of swapLogs) {
-      let ev;
-      try {
-        ev = decodeEventLog({ abi: iPoolManagerAbi, data: l.data, topics: l.topics });
-      } catch {
-        continue;
-      }
-      if (ev.eventName !== "Swap") continue;
-      const a = ev.args as unknown as { id: Hex; tick: number };
-      if (process.env.SIM_DEBUG) console.log("  swap", a.id, a.tick, pools.has(a.id.toLowerCase()));
-      const vaults = pools.get(a.id.toLowerCase());
-      if (!vaults) continue;
-      if (Math.abs(a.tick - navTick) > this.maxPublicRebaseNavBps) continue;
-      for (const v of vaults) {
-        const key = v.toLowerCase();
-        const last = this.lastTrigger.get(key);
-        if (last !== undefined && l.blockNumber! < last + DEBOUNCE_BLOCKS) continue;
-        this.lastTrigger.set(key, l.blockNumber!);
-        await this.callback(this.trigger, encodeFunctionData({ abi: rebaseTriggerAbi, functionName: "trigger", args: [accounts.owner.address, v] }));
+    let navTick = navTickOf(Number(this.lastRate) / 1e18, assetIs0);
+    if (process.env.SIM_DEBUG) console.log("events", evs.length, "from", from, "to", to);
+
+    for (const e of evs) {
+      if (e.kind === "nav") {
+        this.lastRate = e.rate;
+        navTick = navTickOf(Number(e.rate) / 1e18, assetIs0);
+        await this.callback(
+          this.navReceiver,
+          encodeFunctionData({ abi: reactiveNavOracleAbi, functionName: "receiveRate", args: [accounts.owner.address, e.rate, e.ts] }),
+        );
         callbacks++;
+      } else if (e.kind === "rebased") {
+        this.lastTrigger.set(e.vault, e.block);
+      } else {
+        const vaults = pools.get(e.id);
+        if (!vaults || Math.abs(e.tick - navTick) > this.maxPublicRebaseNavBps) continue;
+        for (const v of vaults) {
+          const key = v.toLowerCase();
+          const last = this.lastTrigger.get(key);
+          if (last !== undefined && e.block < last + DEBOUNCE_BLOCKS) continue;
+          this.lastTrigger.set(key, e.block);
+          await this.callback(
+            this.trigger,
+            encodeFunctionData({ abi: rebaseTriggerAbi, functionName: "trigger", args: [accounts.owner.address, v] }),
+          );
+          callbacks++;
+        }
       }
     }
     return callbacks;

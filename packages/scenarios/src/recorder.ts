@@ -28,11 +28,9 @@ export class Recorder {
       navRate(ctx),
       ctx.pub.getBlock(),
     ]);
-    const vaults = [];
-    for (const a of this.w.allocators) {
-      vaults.push(await holdings(ctx, a.enforceVault, nav));
-      vaults.push(await holdings(ctx, a.shadowVault, nav));
-    }
+    const vaults = await Promise.all(
+      this.w.allocators.flatMap((a) => [holdings(ctx, a.enforceVault, nav), holdings(ctx, a.shadowVault, nav)]),
+    );
     const f: Frame = {
       step: this.step++,
       blockNumber: block.number.toString(),

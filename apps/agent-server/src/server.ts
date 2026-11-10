@@ -14,13 +14,26 @@ export interface ServerOptions {
 
 const MAX_BODY = 64 * 1024;
 
-function send(res: ServerResponse, status: number, body: unknown) {
-  res.writeHead(status, {
-    "content-type": "application/json",
-    "access-control-allow-origin": "*",
-    "access-control-allow-headers": "content-type",
-    "access-control-allow-methods": "GET, POST, OPTIONS",
-  });
+/** Only local pages (the dashboard on localhost) may call the server from a browser; it spends the LLM key. */
+export function allowedOrigin(origin: string | undefined): string | undefined {
+  if (!origin) return undefined;
+  try {
+    const h = new URL(origin).hostname;
+    return h === "localhost" || h === "127.0.0.1" || h === "[::1]" ? origin : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function send(res: ServerResponse, status: number, body: unknown, origin?: string) {
+  const headers: Record<string, string> = { "content-type": "application/json", vary: "origin" };
+  const ok = allowedOrigin(origin);
+  if (ok) {
+    headers["access-control-allow-origin"] = ok;
+    headers["access-control-allow-headers"] = "content-type";
+    headers["access-control-allow-methods"] = "GET, POST, OPTIONS";
+  }
+  res.writeHead(status, headers);
   res.end(JSON.stringify(body));
 }
 
@@ -44,7 +57,7 @@ export function createAgentServer(opts: ServerOptions = {}): Server {
   return createServer(async (req, res) => {
     const started = Date.now();
     const done = (status: number, body: unknown, note = "") => {
-      send(res, status, body);
+      send(res, status, body, req.headers.origin);
       log(`${new Date().toISOString()} ${req.method} ${req.url} ${status} ${Date.now() - started}ms ${note}`.trim());
     };
     try {
@@ -59,6 +72,10 @@ export function createAgentServer(opts: ServerOptions = {}): Server {
         }
         const input = agentInputSchema.safeParse(json);
         if (!input.success) return done(400, { error: "invalid AgentInput", issues: input.error.issues });
+        // a browser page from another origin must not be able to spend the key (CORS only hides the answer)
+        if (mode === "live" && req.headers.origin && !allowedOrigin(req.headers.origin)) {
+          return done(403, { error: "origin not allowed" });
+        }
         const out = mode === "live" ? await liveAgentPlan(input.data, { apiKey: opts.apiKey, model }) : replayPlan(input.data);
         return done(200, out, `step=${input.data.step} mode=${out.mode} range=[${out.plan.tickLower},${out.plan.tickUpper})`);
       }
@@ -72,11 +89,13 @@ export function createAgentServer(opts: ServerOptions = {}): Server {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   loadDotEnv();
   const port = Number(process.env.PORT ?? 8787);
+  // loopback only by default: the process holds the LLM key. HOST=0.0.0.0 to expose it deliberately.
+  const host = process.env.HOST ?? "127.0.0.1";
   const replay = process.env.REPLAY === "1";
   const apiKey = process.env.ANTHROPIC_API_KEY || undefined;
   const server = createAgentServer({ apiKey, replay, model: process.env.AGENT_MODEL || DEFAULT_MODEL });
-  server.listen(port, () => {
+  server.listen(port, host, () => {
     const mode = replay || !apiKey ? "replay" : "live";
-    console.log(`agent-server listening on http://127.0.0.1:${port} (mode: ${mode})`);
+    console.log(`agent-server listening on http://${host}:${port} (mode: ${mode})`);
   });
 }

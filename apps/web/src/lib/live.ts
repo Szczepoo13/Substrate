@@ -4,7 +4,7 @@ import { createPublicClient, defineChain, erc20Abi, http, type Address, type Hex
 import { mandateVaultAbi, navOracleAbi, substrateMandateHookAbi } from "@substrate/abi";
 import { LiveLogSource, serializeLog } from "@adh/logsource.ts";
 import type { Frame, PoolState, Recording, RunMeta, VaultHoldings } from "@adh/types.ts";
-import { amountsAt, toToken1 } from "./tickmath";
+import { amountsAt } from "./tickmath";
 
 const RPC = import.meta.env.VITE_RPC_URL ?? "http://127.0.0.1:8545";
 const LABELS = ["range bot", "AI agent", "greedy MM"];
@@ -74,11 +74,22 @@ async function readPool(c: PublicClient, hook: Address, id: Hex): Promise<PoolSt
   };
 }
 
-/** Live holdings, valued with float tick math (display approximation; replay numbers come from the recording). */
+const keyCache = new Map<string, { c0: Address; c1: Address }>();
+
+/** Live holdings in POOL order (currency0, currency1), valued in USD at NAV with float tick math (display only). */
 async function readVault(c: PublicClient, meta: RunMeta, v: Address, pool: PoolState): Promise<VaultHoldings> {
+  let k = keyCache.get(v.toLowerCase());
+  if (!k) {
+    const key = (await c.readContract({ address: v, abi: mandateVaultAbi, functionName: "poolKey" })) as {
+      currency0: Address;
+      currency1: Address;
+    };
+    k = { c0: key.currency0, c1: key.currency1 };
+    keyCache.set(v.toLowerCase(), k);
+  }
   const [b0, b1, pos, aL, aU, bL, bU] = await Promise.all([
-    c.readContract({ address: meta.usde, abi: erc20Abi, functionName: "balanceOf", args: [v] }),
-    c.readContract({ address: meta.susde, abi: erc20Abi, functionName: "balanceOf", args: [v] }),
+    c.readContract({ address: k.c0, abi: erc20Abi, functionName: "balanceOf", args: [v] }),
+    c.readContract({ address: k.c1, abi: erc20Abi, functionName: "balanceOf", args: [v] }),
     c.readContract({ address: v, abi: mandateVaultAbi, functionName: "positions" }),
     c.readContract({ address: v, abi: mandateVaultAbi, functionName: "activeL" }),
     c.readContract({ address: v, abi: mandateVaultAbi, functionName: "activeU" }),
@@ -90,7 +101,10 @@ async function readVault(c: PublicClient, meta: RunMeta, v: Address, pool: PoolS
   const act = amountsAt(Number(activeLiq), Number(aL), Number(aU), pool.tick);
   const t0 = Number(b0) + base.a0 + act.a0;
   const t1 = Number(b1) + base.a1 + act.a1;
-  const value = t1 + toToken1(t0, pool.navTick);
+  // USD at NAV: the asset 1:1, the yield token at NAV (asset per yield token), whichever currency each one is
+  const assetIs0 = k.c0.toLowerCase() === meta.usde.toLowerCase();
+  const nav = assetIs0 ? Math.pow(1.0001, -pool.navTick) : Math.pow(1.0001, pool.navTick);
+  const value = assetIs0 ? t0 + t1 * nav : t1 + t0 * nav;
   return {
     vault: v,
     token0: BigInt(Math.floor(t0)).toString(),

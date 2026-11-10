@@ -26,6 +26,8 @@ const source = flag("--live")
   ? new LiveLogSource(createPublicClient({ transport: http(opt("--rpc", "http://127.0.0.1:8545")) }) as never)
   : new JsonLogSource(rec);
 
-const report = await computeReport(source, rec.meta, rec.frames);
+// live: read logs from the run's first frame, never from genesis (the fork's PoolManager has all of mainnet)
+const fromBlock = flag("--live") && rec.frames.length ? BigInt(rec.frames[0].blockNumber) - 1n : undefined;
+const report = await computeReport(source, rec.meta, rec.frames, { fromBlock });
 if (flag("--json")) console.log(JSON.stringify(report, null, 2));
 else console.log(formatReport(report));

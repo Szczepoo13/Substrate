@@ -70,29 +70,20 @@ export async function fundableLiquidity(ctx: Ctx, vault: Address, poolId: Hex, l
   const aL = (await ctx.pub.readContract({ address: vault, abi: mandateVaultAbi, functionName: "activeL" })) as number;
   const aU = (await ctx.pub.readContract({ address: vault, abi: mandateVaultAbi, functionName: "activeU" })) as number;
   const [i0, i1] = await idleByCurrency(ctx, vault);
-  const [sp] = (await ctx.pub.readContract({
-    address: ctx.d.poolManager,
-    abi: [{ type: "function", name: "extsload", stateMutability: "view", inputs: [{ type: "bytes32" }], outputs: [{ type: "bytes32" }] }],
-    functionName: "extsload",
-    args: [poolSlot0Key(poolId)],
-  }).then((w) => [BigInt(w as Hex) & ((1n << 160n) - 1n)])) as [bigint];
+  const sp = BigInt(await extsload(ctx, BigInt(poolStateSlot(poolId)))) & ((1n << 160n) - 1n);
   const [r0, r1] = amountsForLiquidity(sp, aLiq, aL, aU);
   return (liquidityForAmounts(sp, l, u, i0 + r0, i1 + r1) * pct) / 100n;
 }
 
 /** Idle balances in POOL order (currency0, currency1): never assume which token sorts first. */
 async function idleByCurrency(ctx: Ctx, vault: Address): Promise<[bigint, bigint]> {
-  const key = (await ctx.pub.readContract({ address: vault, abi: mandateVaultAbi, functionName: "poolKey" })) as PoolKeyT;
+  const key = await poolKeyOf(ctx, vault);
   const bal = (t: Address) => ctx.pub.readContract({ address: t, abi: erc20Abi, functionName: "balanceOf", args: [vault] });
   const [a, b] = await Promise.all([bal(key.currency0), bal(key.currency1)]);
   return [a, b];
 }
 
-/** StateLibrary: pools mapping at slot 6, slot0 is the first word of Pool.State. */
-function poolSlot0Key(poolId: Hex): Hex {
-  return poolStateSlot(poolId);
-}
-
+/** StateLibrary: pools mapping at slot 6; slot0 is the first word of Pool.State. */
 export function poolStateSlot(poolId: Hex): Hex {
   return keccak256(encodeAbiParameters([{ type: "bytes32" }, { type: "uint256" }], [poolId, 6n]));
 }
@@ -196,8 +187,7 @@ export async function holdings(ctx: Ctx, vault: Address, nav: bigint): Promise<V
     read("activeU"),
   ])) as [[bigint, bigint], number, number, number, number];
   const [i0, i1] = await idleByCurrency(ctx, vault);
-  const poolId = (await ctx.pub.readContract({ address: vault, abi: mandateVaultAbi, functionName: "poolId" })) as Hex;
-  const st = BigInt(poolStateSlot(poolId));
+  const st = BigInt(poolStateSlot(await poolIdOf(ctx, vault)));
   const sp = BigInt(await extsload(ctx, st)) & ((1n << 160n) - 1n); // exact sqrtPriceX96, not the tick floor
   const [b0, b1] = amountsForLiquidity(sp, bLiq, baseL, baseU);
   const [a0, a1] = amountsForLiquidity(sp, aLiq, activeL, activeU);
@@ -255,6 +245,26 @@ export interface PoolKeyT {
   hooks: Address;
 }
 
+const keyCache = new Map<string, PoolKeyT>();
+const idCache = new Map<string, Hex>();
+
+/** A vault's PoolKey and PoolId never change: read once. */
 export async function poolKeyOf(ctx: Ctx, vault: Address): Promise<PoolKeyT> {
-  return (await ctx.pub.readContract({ address: vault, abi: mandateVaultAbi, functionName: "poolKey" })) as PoolKeyT;
+  const k = vault.toLowerCase();
+  let v = keyCache.get(k);
+  if (!v) {
+    v = (await ctx.pub.readContract({ address: vault, abi: mandateVaultAbi, functionName: "poolKey" })) as PoolKeyT;
+    keyCache.set(k, v);
+  }
+  return v;
+}
+
+export async function poolIdOf(ctx: Ctx, vault: Address): Promise<Hex> {
+  const k = vault.toLowerCase();
+  let v = idCache.get(k);
+  if (!v) {
+    v = (await ctx.pub.readContract({ address: vault, abi: mandateVaultAbi, functionName: "poolId" })) as Hex;
+    idCache.set(k, v);
+  }
+  return v;
 }

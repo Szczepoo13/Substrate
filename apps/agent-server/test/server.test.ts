@@ -41,3 +41,11 @@ test("replay server: health, plan, bad input", async () => {
     server.close();
   }
 });
+
+test("CORS: only localhost origins", async () => {
+  const { allowedOrigin } = await import("../src/server.ts");
+  assert.equal(allowedOrigin("http://localhost:5173"), "http://localhost:5173");
+  assert.equal(allowedOrigin("http://127.0.0.1:4173"), "http://127.0.0.1:4173");
+  assert.equal(allowedOrigin("https://evil.example"), undefined);
+  assert.equal(allowedOrigin(undefined), undefined);
+});

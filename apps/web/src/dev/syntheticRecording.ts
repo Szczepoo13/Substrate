@@ -93,7 +93,7 @@ export function syntheticRecording(): Recording {
     const hook = mode === "E" ? META.enforceHook : META.shadowHook;
     const id = mode === "E" ? META.enforcePoolId : META.shadowPoolId;
     if (reject !== undefined && mode === "E") {
-      emit(block, tx, mandateVaultAbi as Abi, "PolicyViolationRejected", { reason: reject, tick, prevClose, ema, navTick, bandLo: navTick - 10, bandHi: navTick + 31 }, v);
+      emit(block, tx, mandateVaultAbi as Abi, "PolicyViolationRejected", { reason: reject, tick, prevClose, ema, navTick, bandLo: navTick - 10, bandHi: navTick + 31, action: 0 }, v);
       return;
     }
     emit(block, tx, substrateMandateHookAbi as Abi, "HookVerdict", { id, vault: v, approved: reject === undefined, reason: reject ?? 0, tick, prevClose, ema, navTick }, hook);
