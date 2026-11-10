@@ -91,3 +91,14 @@ export function blockedAt(m: Model, idx: number): { usd: number; per: { label: s
   }));
   return { usd: passed.reduce((x, i) => x + i.savedUsd, 0), per, done: passed.length };
 }
+
+/** Link to a page state, keeping the current query (rec=, live=, theme=) and changing only what's given. */
+export function hrefWith(changes: Record<string, string | null>): string {
+  const p = new URLSearchParams(window.location.search);
+  for (const [k, v] of Object.entries(changes)) {
+    if (v === null) p.delete(k);
+    else p.set(k, v);
+  }
+  const q = p.toString();
+  return q ? `?${q}` : window.location.pathname;
+}

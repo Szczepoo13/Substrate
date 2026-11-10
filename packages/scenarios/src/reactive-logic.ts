@@ -18,6 +18,8 @@ export interface ReactiveParams {
   maxPublicRebaseNavBps: number;
   yieldIsCurrency1: boolean;
   debounceBlocks: bigint;
+  /** growth cap of the destination oracle (1e18 = 100% per day) */
+  capPerDay: bigint;
 }
 
 export class ReactiveLogic {
@@ -25,12 +27,23 @@ export class ReactiveLogic {
   constructor(
     private p: ReactiveParams,
     public lastRate: bigint,
+    public lastRateTs: bigint,
   ) {}
+
+  /** What ReactiveNavOracle.receiveRate will store (SubstrateReactive.cappedRate). */
+  cappedRate(raw: bigint, ts: bigint): bigint {
+    if (ts <= this.lastRateTs || raw < 10n ** 9n || raw > 10n ** 27n) return this.lastRate;
+    let elapsed = ts - this.lastRateTs;
+    if (elapsed > 86_400n) elapsed = 86_400n;
+    const maxRate = (this.lastRate * (10n ** 18n + (this.p.capPerDay * elapsed) / 86_400n)) / 10n ** 18n;
+    return raw > maxRate ? maxRate : raw;
+  }
 
   /** Events must be fed in chain order; use `sortEvents` first. */
   apply(e: ReactiveEvent): ReactiveCallback[] {
     if (e.kind === "nav") {
-      this.lastRate = e.rate;
+      this.lastRate = this.cappedRate(e.rate, e.ts);
+      if (e.ts > this.lastRateTs) this.lastRateTs = e.ts;
       return [{ kind: "receiveRate", rate: e.rate, ts: e.ts }];
     }
     if (e.kind === "rebased") {

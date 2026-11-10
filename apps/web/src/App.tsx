@@ -5,7 +5,7 @@ import type { Recording } from "@adh/types.ts";
 import { computeReport, REPORT_SOURCE } from "@/lib/report";
 import { isLiveMode, loadRecording } from "@/lib/data";
 import { useLiveRecording } from "@/lib/live";
-import { buildModel } from "@/lib/view";
+import { buildModel, hrefWith } from "@/lib/view";
 import { chainName } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -124,7 +124,7 @@ export default function App() {
               </Button>
             )}
             {cert && (
-              <a className="text-xs underline" href="?">
+              <a className="text-xs underline" href={hrefWith({ cert: null })}>
                 ← dashboard
               </a>
             )}

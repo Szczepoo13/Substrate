@@ -8,16 +8,27 @@ import { type Model, tagOf, movesUpTo } from "@/lib/view";
 /** Spells out the comparison the hook made, with the values it used. */
 export function explain(v: Verdict, m: MandateView): { line: string; ok: boolean }[] {
   const d = (a: number, b: number) => Math.abs(a - b);
-  const exec = { line: `|prevClose − EMA| = |${v.prevClose} − ${v.ema}| = ${d(v.prevClose, v.ema)} bps ${d(v.prevClose, v.ema) <= m.maxExecDeviationBps ? "≤" : ">"} ${m.maxExecDeviationBps} bps`, ok: d(v.prevClose, v.ema) <= m.maxExecDeviationBps };
-  const intra = { line: `|tick − prevClose| = |${v.tick} − ${v.prevClose}| = ${d(v.tick, v.prevClose)} bps ${d(v.tick, v.prevClose) <= m.maxIntraBlockBps ? "≤" : ">"} ${m.maxIntraBlockBps} bps`, ok: d(v.tick, v.prevClose) <= m.maxIntraBlockBps };
+  // The hook's verdict is authoritative: it compares against the fractional Q32.32 EMA (shown here floored), so a
+  // recomputation from integer ticks can't overrule it. Approved => every check passed; the failing reason => failed.
+  const pass = (reason: string, computed: boolean) => (v.approved ? true : v.reason === reason ? false : computed);
+  const sign = (ok: boolean) => (ok ? "≤" : ">");
+  const execOk = pass("EXEC_DEVIATION", d(v.prevClose, v.ema) <= m.maxExecDeviationBps);
+  const exec = { line: `|prevClose − EMA| ≈ |${v.prevClose} − ${v.ema}| ≈ ${d(v.prevClose, v.ema)} bps ${sign(execOk)} ${m.maxExecDeviationBps} bps (EMA is fractional on chain)`, ok: execOk };
+  const intraOk = pass("INTRA_BLOCK", d(v.tick, v.prevClose) <= m.maxIntraBlockBps);
+  const intra = { line: `|tick − prevClose| = |${v.tick} − ${v.prevClose}| = ${d(v.tick, v.prevClose)} bps ${sign(intraOk)} ${m.maxIntraBlockBps} bps`, ok: intraOk };
+  const inBand = v.bandLo !== undefined && v.bandHi !== undefined && v.tick >= v.bandLo && v.tick < v.bandHi;
+  const bandOk = pass("OUT_OF_BAND", inBand);
   const band = v.bandLo !== undefined && v.bandHi !== undefined
-    ? { line: `tick ${v.tick} ${v.tick >= v.bandLo && v.tick < v.bandHi ? "∈" : "∉"} band [${v.bandLo}, ${v.bandHi})`, ok: v.tick >= v.bandLo && v.tick < v.bandHi }
+    ? { line: `tick ${v.tick} ${bandOk ? "∈" : "∉"} band [${v.bandLo}, ${v.bandHi})`, ok: bandOk }
     : undefined;
+  // same bounds as the hook: floor(EMA) on the low side, ceil(EMA) (<= floor + 1) on the high side
   const lo = Math.min(v.tick, v.ema, v.navTick) - m.activeMarginTicks;
-  const hi = Math.max(v.tick, v.ema, v.navTick) + m.activeMarginTicks;
+  const hi = Math.max(v.tick, v.ema + 1, v.navTick) + m.activeMarginTicks;
+  const covers = !!v.range && v.range.tickLower <= lo && v.range.tickUpper > hi;
+  const coverOk = pass("NOT_CONTAINED", v.range ? covers : v.reason !== "NOT_CONTAINED");
   const cover = v.range
-    ? { line: `range [${v.range.tickLower}, ${v.range.tickUpper}) ${v.range.tickLower <= lo && v.range.tickUpper > hi ? "covers" : "misses"} [${lo}, ${hi}] (tick, EMA, NAV ± ${m.activeMarginTicks})`, ok: v.range.tickLower <= lo && v.range.tickUpper > hi }
-    : { line: `range must cover [${lo}, ${hi}] (tick, EMA, NAV ± ${m.activeMarginTicks})`, ok: v.reason !== "NOT_CONTAINED" };
+    ? { line: `range [${v.range.tickLower}, ${v.range.tickUpper}) ${coverOk ? "covers" : "misses"} [${lo}, ${hi}] (tick, EMA, NAV ± ${m.activeMarginTicks})`, ok: coverOk }
+    : { line: `range must cover [${lo}, ${hi}] (tick, EMA, NAV ± ${m.activeMarginTicks})`, ok: coverOk };
 
   switch (v.reason) {
     case "EXEC_DEVIATION":

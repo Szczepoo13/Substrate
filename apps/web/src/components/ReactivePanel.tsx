@@ -11,7 +11,7 @@ export function ReactivePanel({ model, idx }: { model: Model; idx: number }) {
   const items = [
     ...navs.map((e) => ({ e, kind: "nav" as const })),
     ...rebases.map((e) => ({ e, kind: "rebase" as const })),
-  ].sort((a, b) => (a.e.blockNumber === b.e.blockNumber ? a.e.logIndex - b.e.logIndex : a.e.blockNumber < b.e.blockNumber ? 1 : -1));
+  ].sort((a, b) => (a.e.blockNumber === b.e.blockNumber ? b.e.logIndex - a.e.logIndex : a.e.blockNumber < b.e.blockNumber ? 1 : -1)); // newest first, also within a block
 
   return (
     <Card>

@@ -5,7 +5,7 @@ import { Button } from "./ui/button";
 import { Tip } from "./ui/tooltip";
 import { fmtPct, fmtSigned, fmtToken, shortAddr } from "@/lib/format";
 import { str } from "@/lib/events";
-import { eventsUpTo, type Model, tagOf } from "@/lib/view";
+import { eventsUpTo, type Model, tagOf, hrefWith } from "@/lib/view";
 
 export function Leaderboard({ model, live }: { model: Model; live: boolean }) {
   const rows = model.report.leaderboard;
@@ -40,7 +40,7 @@ export function Leaderboard({ model, live }: { model: Model; live: boolean }) {
                   </div>
                   <div className="font-mono text-[11px] text-muted">
                     {shortAddr(r.vault)} ·{" "}
-                    <a className="underline hover:text-fg" href={`?cert=${r.address}`}>
+                    <a className="underline hover:text-fg" href={hrefWith({ cert: r.address, step: null, stage: null })}>
                       record
                     </a>
                   </div>

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
-import {Script} from "forge-std/Script.sol";
 import {SubstrateReactive} from "../src/reactive/SubstrateReactive.sol";
+import {DeployLib} from "./DeployLib.sol";
 
 /// @notice REACTIVE (Lasna, chain 5318007). Deploy with the SAME key that deployed ReactiveNavOracle and
 ///         RebaseTrigger on Unichain Sepolia: the RVM id (= this deployer) is what the callback receivers check.
 ///   forge script script/DeployReactive.s.sol --rpc-url $REACTIVE_RPC_URL --private-key $PRIVATE_KEY --broadcast
 ///   (REACTIVE_FUNDING_WEI, default 1 lREACT, pays for react() execution)
-contract DeployReactive is Script {
+contract DeployReactive is DeployLib {
     function run() external {
         require(block.chainid == 5318007, "run on Reactive Lasna");
         string memory dst = vm.readFile("./deployments/unichain-sepolia.json");
@@ -26,10 +26,12 @@ contract DeployReactive is Script {
             poolId: vm.parseJsonBytes32(dst, ".setup.enforcePoolId"),
             navReceiver: vm.parseJsonAddress(dst, ".oracle"),
             trigger: vm.parseJsonAddress(dst, ".rebaseTrigger"),
-            maxPublicRebaseNavBps: 5,
+            maxPublicRebaseNavBps: demoMandate().maxPublicRebaseNavBps, // the mandate Setup.s.sol registered
             yieldIsCurrency1: susde > usde,
             debounceBlocks: vm.envOr("DEBOUNCE_BLOCKS", uint256(30)),
-            initialRate: vm.parseJsonUint(org, ".rate")
+            initialRate: vm.parseJsonUint(org, ".rate"),
+            initialRateTs: uint64(block.timestamp),
+            capPerDay: 1e15 // = ReactiveNavOracle's cap in DeployTestnet.s.sol
         });
 
         vm.startBroadcast();

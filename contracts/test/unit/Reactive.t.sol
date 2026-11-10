@@ -46,7 +46,9 @@ contract ReactiveTest is LocalInfra {
                 maxPublicRebaseNavBps: 5,
                 yieldIsCurrency1: true,
                 debounceBlocks: 10,
-                initialRate: oracle.rate()
+                initialRate: oracle.rate(),
+                initialRateTs: uint64(block.timestamp),
+                capPerDay: 1e15
             }),
             vs
         );
@@ -135,22 +137,39 @@ contract ReactiveTest is LocalInfra {
 
     function test_ReactRelaysNav() public {
         uint256 rate = oracle.rate() + 1e12;
+        uint64 ts = uint64(block.timestamp + 1 days);
         vm.recordLogs();
-        rc.react(_log(ORIGIN, address(beacon), rc.NAV_POSTED_TOPIC(), 0, abi.encode(rate, uint64(123)), 1));
+        rc.react(_log(ORIGIN, address(beacon), rc.NAV_POSTED_TOPIC(), 0, abi.encode(rate, ts), 1));
         (Vm.Log[] memory cbs, uint256 n) = _callbacks();
         assertEq(n, 1);
         assertEq(uint256(cbs[0].topics[1]), DEST, "destination chain");
         assertEq(address(uint160(uint256(cbs[0].topics[2]))), address(rOracle));
         bytes memory payload = abi.decode(cbs[0].data, (bytes));
-        assertEq(payload, abi.encodeWithSignature("receiveRate(address,uint256,uint64)", address(0), rate, uint64(123)));
-        assertEq(rc.lastRate(), rate);
+        assertEq(payload, abi.encodeWithSignature("receiveRate(address,uint256,uint64)", address(0), rate, ts));
+        assertEq(rc.lastRate(), rate, "small growth after a day: accepted as-is");
 
         // a NavPosted from another contract or chain is ignored
         vm.recordLogs();
-        rc.react(_log(ORIGIN, stranger, rc.NAV_POSTED_TOPIC(), 0, abi.encode(rate, uint64(124)), 2));
-        rc.react(_log(DEST, address(beacon), rc.NAV_POSTED_TOPIC(), 0, abi.encode(rate, uint64(124)), 2));
+        rc.react(_log(ORIGIN, stranger, rc.NAV_POSTED_TOPIC(), 0, abi.encode(rate, ts + 1), 2));
+        rc.react(_log(DEST, address(beacon), rc.NAV_POSTED_TOPIC(), 0, abi.encode(rate, ts + 1), 2));
         (, n) = _callbacks();
         assertEq(n, 0);
+    }
+
+    /// Code-review finding: the RVM must track the CAPPED rate the oracle stores, not the raw post.
+    function test_ReactTracksCappedRate() public {
+        uint256 r0 = rc.lastRate();
+        uint64 ts = uint64(block.timestamp + 1 days);
+        rc.react(_log(ORIGIN, address(beacon), rc.NAV_POSTED_TOPIC(), 0, abi.encode(r0 * 103 / 100, ts), 1)); // +3%
+        assertEq(rc.lastRate(), r0 * (1e18 + 1e15) / 1e18, "capped at +0.1% for one day");
+        // the receiver ends up with the same number
+        vm.warp(ts);
+        vm.prank(proxy);
+        rOracle.receiveRate(address(this), r0 * 103 / 100, ts);
+        assertEq(rOracle.rate(), rc.lastRate(), "RVM and oracle agree");
+        // an older post doesn't move it
+        rc.react(_log(ORIGIN, address(beacon), rc.NAV_POSTED_TOPIC(), 0, abi.encode(r0 / 2, ts - 1), 2));
+        assertEq(rc.lastRate(), r0 * (1e18 + 1e15) / 1e18);
     }
 
     function test_ReactTriggersOnlyNearNavAndDebounces() public {
@@ -198,7 +217,9 @@ contract ReactiveTest is LocalInfra {
                 5,
                 true,
                 10,
-                1e18
+                1e18,
+                0,
+                1e15
             ),
             vs
         );

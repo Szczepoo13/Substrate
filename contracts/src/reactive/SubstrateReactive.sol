@@ -38,7 +38,11 @@ contract SubstrateReactive is IReactive, AbstractReactive {
     address[] public vaults;
     mapping(address => bool) public isWatched;
     mapping(address => uint256) public lastTriggerBlock;
+    /// @notice The NAV as the destination oracle holds it: the same growth cap and monotonic timestamps as
+    ///         ReactiveNavOracle, so nearNav() measures against the band the hook actually uses.
     uint256 public lastRate;
+    uint64 public lastRateTs;
+    uint256 public immutable capPerDay;
 
     struct Config {
         uint256 originChainId;
@@ -52,6 +56,8 @@ contract SubstrateReactive is IReactive, AbstractReactive {
         bool yieldIsCurrency1;
         uint256 debounceBlocks;
         uint256 initialRate;
+        uint64 initialRateTs;
+        uint256 capPerDay;
     }
 
     constructor(Config memory c, address[] memory _vaults) payable {
@@ -66,6 +72,8 @@ contract SubstrateReactive is IReactive, AbstractReactive {
         yieldIsCurrency1 = c.yieldIsCurrency1;
         debounceBlocks = c.debounceBlocks;
         lastRate = c.initialRate;
+        lastRateTs = c.initialRateTs;
+        capPerDay = c.capPerDay;
         for (uint256 i; i < _vaults.length; ++i) {
             vaults.push(_vaults[i]);
             isWatched[_vaults[i]] = true;
@@ -91,7 +99,8 @@ contract SubstrateReactive is IReactive, AbstractReactive {
     function react(LogRecord calldata log) external vmOnly {
         if (log.topic_0 == NAV_POSTED_TOPIC && log._contract == beacon && log.chain_id == originChainId) {
             (uint256 rate, uint64 ts) = abi.decode(log.data, (uint256, uint64));
-            lastRate = rate;
+            lastRate = cappedRate(rate, ts);
+            if (ts > lastRateTs) lastRateTs = ts;
             emit Callback(
                 destChainId,
                 navReceiver,
@@ -119,6 +128,16 @@ contract SubstrateReactive is IReactive, AbstractReactive {
         } else if (log.topic_0 == BASE_REBASED_TOPIC && log.chain_id == destChainId && isWatched[log._contract]) {
             lastTriggerBlock[log._contract] = log.block_number;
         }
+    }
+
+    /// @notice What ReactiveNavOracle.receiveRate will store for (raw, ts): old/equal ts and out-of-range rates
+    ///         keep the current rate; growth is capped by capPerDay * min(elapsed, 1 day); falls are accepted.
+    function cappedRate(uint256 raw, uint64 ts) public view returns (uint256) {
+        if (ts <= lastRateTs || raw < 1e9 || raw > 1e27) return lastRate;
+        uint256 elapsed = ts - lastRateTs;
+        if (elapsed > 1 days) elapsed = 1 days;
+        uint256 maxRate = lastRate * (1e18 + capPerDay * elapsed / 1 days) / 1e18;
+        return raw > maxRate ? maxRate : raw;
     }
 
     /// @notice Same distance rule as the vault's public rebase path.

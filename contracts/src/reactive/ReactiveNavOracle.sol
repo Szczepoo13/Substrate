@@ -35,7 +35,7 @@ contract ReactiveNavOracle is INavOracle, AbstractCallback {
     /// @param rvm Replaced by Reactive Network with the RVM id of the sending reactive contract.
     function receiveRate(address rvm, uint256 raw, uint64 ts) external authorizedSenderOnly rvmIdOnly(rvm) {
         if (ts > block.timestamp) ts = uint64(block.timestamp); // never trust a future clock
-        if (ts <= lastUpdate || raw == 0) {
+        if (ts <= lastUpdate || raw < 1e9 || raw > 1e27) {
             emit CheckpointIgnored(raw, ts);
             return;
         }

@@ -15,6 +15,13 @@ contract NavOracle is INavOracle {
     uint256 public rate;
     uint64 public lastUpdate;
 
+    /// @notice A raw rate below MandateLib's range (e.g. 0 from a broken vault) is ignored, never stored:
+    ///         a stored 0 could never grow back (the cap is relative) and would brick the pool's band.
+    event NavIgnored(uint256 raw);
+
+    uint256 internal constant MIN_RATE = 1e9; // = MandateLib.MIN_RATE
+    uint256 internal constant MAX_RATE = 1e27; // = MandateLib.MAX_RATE
+
     constructor(IERC4626 _yieldToken, uint256 _capPerDay) {
         yieldToken = _yieldToken;
         capPerDay = _capPerDay;
@@ -25,6 +32,10 @@ contract NavOracle is INavOracle {
 
     function update() external {
         uint256 raw = yieldToken.convertToAssets(1e18);
+        if (raw < MIN_RATE || raw > MAX_RATE) {
+            emit NavIgnored(raw);
+            return;
+        }
         uint256 elapsed = block.timestamp - lastUpdate;
         if (elapsed > 1 days) elapsed = 1 days;
         uint256 maxRate = rate * (1e18 + capPerDay * elapsed / 1 days) / 1e18;

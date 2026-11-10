@@ -9,6 +9,7 @@ import {INavOracle} from "../../src/interfaces/INavOracle.sol";
 import {IPoolFactory} from "../../src/interfaces/IPoolFactory.sol";
 import {MandateVault} from "../../src/MandateVault.sol";
 import {SubstrateMandateHook} from "../../src/SubstrateMandateHook.sol";
+import {NavOracle} from "../../src/NavOracle.sol";
 import {Plan, Reason, Snapshot, Mandate, Action, Salts} from "../../src/libraries/MandateTypes.sol";
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {PoolId, PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
@@ -382,6 +383,20 @@ contract NamedTest is LocalInfra {
         oracle.update();
         oracle.update();
         assertEq(oracle.rate(), r1, "same block: no extra growth");
+    }
+
+    /// Code-review finding: a zero / out-of-range NAV read must never be stored (it could never grow back).
+    function test_ZeroNavIgnored() public {
+        uint256 r0 = oracle.rate();
+        vm.mockCall(address(susde), abi.encodeWithSignature("convertToAssets(uint256)", 1e18), abi.encode(uint256(0)));
+        vm.warp(block.timestamp + 1 hours);
+        vm.expectEmit(false, false, false, true, address(oracle));
+        emit NavOracle.NavIgnored(0);
+        oracle.update();
+        assertEq(oracle.rate(), r0, "rate kept");
+        vm.clearMockedCalls();
+        oracle.update();
+        assertGt(oracle.rate(), 0);
     }
 
     function test_TimelockedImplementation() public {

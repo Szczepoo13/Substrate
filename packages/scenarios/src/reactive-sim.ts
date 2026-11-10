@@ -18,6 +18,7 @@ import type { Recorder } from "./recorder.ts";
 /** A fixed address we impersonate as the Reactive callback proxy on the fork. */
 export const FAKE_PROXY: Address = "0x00000000000000000000000000000000c0ffee01";
 const DEBOUNCE_BLOCKS = 30n;
+const CAP_PER_DAY = 10n ** 15n; // = the ReactiveNavOracle deployed below
 
 function artifact(name: string): Hex {
   const p = new URL(`../../../contracts/out/${name}.sol/${name}.json`, import.meta.url).pathname;
@@ -51,7 +52,7 @@ export class ReactiveSim {
     const { ctx } = this.w;
     const rate = (await ctx.pub.readContract({ address: ctx.d.oracle, abi: navOracleAbi, functionName: "rate" })) as bigint;
     this.beacon = await deploy(ctx, "NavBeacon", navBeaconAbi, [ctx.d.susde]);
-    this.navReceiver = await deploy(ctx, "ReactiveNavOracle", reactiveNavOracleAbi, [FAKE_PROXY, rate, 10n ** 15n]);
+    this.navReceiver = await deploy(ctx, "ReactiveNavOracle", reactiveNavOracleAbi, [FAKE_PROXY, rate, CAP_PER_DAY]);
     this.trigger = await deploy(ctx, "RebaseTrigger", rebaseTriggerAbi, [FAKE_PROXY, ctx.d.factory]);
     this.maxPublicRebaseNavBps = Number((await mandate(ctx, ctx.d.enforceHook, ctx.d.setup.enforcePoolId)).maxPublicRebaseNavBps);
     if (!Number.isFinite(this.maxPublicRebaseNavBps)) throw new Error("mandate.maxPublicRebaseNavBps unreadable");
@@ -64,8 +65,10 @@ export class ReactiveSim {
         maxPublicRebaseNavBps: this.maxPublicRebaseNavBps,
         yieldIsCurrency1: ctx.d.usde.toLowerCase() < ctx.d.susde.toLowerCase(),
         debounceBlocks: DEBOUNCE_BLOCKS,
+        capPerDay: CAP_PER_DAY,
       },
       rate,
+      (await ctx.pub.getBlock()).timestamp,
     );
     ctx.d.reactive = { navBeacon: this.beacon, reactiveOracle: this.navReceiver, rebaseTrigger: this.trigger, callbackProxy: FAKE_PROXY };
     await ctx.test.impersonateAccount({ address: FAKE_PROXY });

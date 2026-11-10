@@ -5,3 +5,4 @@ export * from "./report.ts";
 export * from "./format.ts";
 export * from "./math.ts";
 export * from "./backtest-engine.ts";
+export * from "./fees.ts";

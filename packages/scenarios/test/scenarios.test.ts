@@ -17,22 +17,30 @@ const params = () => ({
   maxPublicRebaseNavBps: 5,
   yieldIsCurrency1: true,
   debounceBlocks: 10n,
+  capPerDay: 10n ** 15n,
 });
 const swap = (tick: number, block: bigint, poolId = E, idx = 0): ReactiveEvent => ({ kind: "swap", block, idx, poolId, tick });
 
 // ---------------------------------------------------------------- Reactive logic (mirrors Reactive.t.sol)
 
-test("reactive: NAV relay remembers the rate", () => {
-  const r = new ReactiveLogic(params(), RATE);
-  const out = r.apply({ kind: "nav", block: 1n, idx: 0, rate: RATE + 1n, ts: 123n });
-  assert.deepEqual(out, [{ kind: "receiveRate", rate: RATE + 1n, ts: 123n }]);
-  assert.equal(r.lastRate, RATE + 1n);
+test("reactive: NAV relay remembers the rate the oracle will store (capped, monotonic)", () => {
+  const r = new ReactiveLogic(params(), RATE, 1000n);
+  const out = r.apply({ kind: "nav", block: 1n, idx: 0, rate: RATE + 1n, ts: 1000n + 86_400n });
+  assert.deepEqual(out, [{ kind: "receiveRate", rate: RATE + 1n, ts: 1000n + 86_400n }], "the raw post is relayed");
+  assert.equal(r.lastRate, RATE + 1n, "small growth accepted");
+  // +3% a day later: capped at +0.1%, as SubstrateReactive.cappedRate / ReactiveNavOracle
+  r.apply({ kind: "nav", block: 2n, idx: 0, rate: ((RATE + 1n) * 103n) / 100n, ts: 1000n + 2n * 86_400n });
+  assert.equal(r.lastRate, ((RATE + 1n) * (10n ** 18n + 10n ** 15n)) / 10n ** 18n);
+  // an older post changes nothing
+  const before = r.lastRate;
+  r.apply({ kind: "nav", block: 3n, idx: 0, rate: RATE / 2n, ts: 1000n });
+  assert.equal(r.lastRate, before);
 });
 
 test("reactive: triggers only near NAV and debounces per vault", () => {
   const nav = navTickExact(RATE, true);
   assert.equal(nav, -2292);
-  const r = new ReactiveLogic(params(), RATE);
+  const r = new ReactiveLogic(params(), RATE, 0n);
   assert.equal(r.apply(swap(nav + 20, 100n)).length, 0, "far from NAV");
   assert.equal(r.apply(swap(nav + 5, 101n)).length, 2, "|d| = 5 triggers both vaults of the pool");
   assert.equal(r.apply(swap(nav, 105n)).length, 0, "inside debounce");
@@ -43,7 +51,7 @@ test("reactive: triggers only near NAV and debounces per vault", () => {
 
 test("reactive: BaseRebased resets the window; unknown vaults are ignored", () => {
   const nav = navTickExact(RATE, true);
-  const r = new ReactiveLogic(params(), RATE);
+  const r = new ReactiveLogic(params(), RATE, 0n);
   r.apply({ kind: "rebased", block: 600n, idx: 0, vault: "0xv1" });
   r.apply({ kind: "rebased", block: 600n, idx: 1, vault: "0xnotwatched" });
   const out = r.apply(swap(nav, 605n));
@@ -58,7 +66,7 @@ test("reactive: events are processed in chain order", () => {
     swap(nav, 100n),
   ]);
   assert.equal(evs[0].kind, "swap");
-  const r = new ReactiveLogic(params(), RATE);
+  const r = new ReactiveLogic(params(), RATE, 0n);
   const n = evs.flatMap((e) => r.apply(e)).length;
   assert.equal(n, 2, "the swap at 100 triggers before the rebase at 110 resets v1");
 });

@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
-import { createPublicClient, defineChain, erc20Abi, http, type Address, type Hex, type PublicClient } from "viem";
+import { createPublicClient, defineChain, erc20Abi, http, numberToHex, type Address, type Hex, type PublicClient } from "viem";
 import { mandateVaultAbi, navOracleAbi, substrateMandateHookAbi } from "@substrate/abi";
 import { LiveLogSource, serializeLog } from "@adh/logsource.ts";
+import { poolStateSlot, readPendingFees } from "@adh/fees.ts";
 import type { Frame, PoolState, Recording, RunMeta, VaultHoldings } from "@adh/types.ts";
 import { amountsAt } from "./tickmath";
 
@@ -75,9 +76,12 @@ async function readPool(c: PublicClient, hook: Address, id: Hex): Promise<PoolSt
 }
 
 const keyCache = new Map<string, { c0: Address; c1: Address }>();
+const EXTSLOAD_ABI = [
+  { type: "function", name: "extsload", stateMutability: "view", inputs: [{ type: "bytes32" }], outputs: [{ type: "bytes32" }] },
+] as const;
 
 /** Live holdings in POOL order (currency0, currency1), valued in USD at NAV with float tick math (display only). */
-async function readVault(c: PublicClient, meta: RunMeta, v: Address, pool: PoolState): Promise<VaultHoldings> {
+async function readVault(c: PublicClient, meta: RunMeta, v: Address, pool: PoolState, poolId: Hex): Promise<VaultHoldings> {
   let k = keyCache.get(v.toLowerCase());
   if (!k) {
     const key = (await c.readContract({ address: v, abi: mandateVaultAbi, functionName: "poolKey" })) as {
@@ -99,8 +103,18 @@ async function readVault(c: PublicClient, meta: RunMeta, v: Address, pool: PoolS
   const [baseLiq, activeLiq] = pos as readonly [bigint, bigint];
   const base = amountsAt(Number(baseLiq), Number(bL), Number(bU), pool.tick);
   const act = amountsAt(Number(activeLiq), Number(aL), Number(aU), pool.tick);
-  const t0 = Number(b0) + base.a0 + act.a0;
-  const t1 = Number(b1) + base.a1 + act.a1;
+  // uncollected fees belong to the vault too (same reader as the recorder, so live == replay accounting)
+  const st = BigInt(poolStateSlot(poolId));
+  const read = async (slot: bigint) =>
+    BigInt(
+      (await c.readContract({ address: meta.poolManager, abi: EXTSLOAD_ABI, functionName: "extsload", args: [numberToHex(slot, { size: 32 })] })) as Hex,
+    );
+  const [[fb0, fb1], [fa0, fa1]] = await Promise.all([
+    readPendingFees(read, st, v, Number(bL), Number(bU), 0n),
+    readPendingFees(read, st, v, Number(aL), Number(aU), 1n),
+  ]);
+  const t0 = Number(b0) + base.a0 + act.a0 + Number(fb0 + fa0);
+  const t1 = Number(b1) + base.a1 + act.a1 + Number(fb1 + fa1);
   // USD at NAV: the asset 1:1, the yield token at NAV (asset per yield token), whichever currency each one is
   const assetIs0 = k.c0.toLowerCase() === meta.usde.toLowerCase();
   const nav = assetIs0 ? Math.pow(1.0001, -pool.navTick) : Math.pow(1.0001, pool.navTick);
@@ -136,7 +150,14 @@ async function firstBlock(c: PublicClient, bn: bigint): Promise<bigint> {
 
 /** Polls the node every block and grows a Recording in place, so live mode reuses every replay component. */
 export function useLiveRecording(enabled: boolean) {
-  const state = useRef<{ rec?: Recording; client?: PublicClient; lastBlock?: bigint; fromBlock?: bigint }>({});
+  const state = useRef<{
+    rec?: Recording;
+    client?: PublicClient;
+    lastBlock?: bigint;
+    fromBlock?: bigint;
+    logsTo?: bigint; // logs are fetched incrementally: (logsTo, bn]
+    step: number; // monotonic, survives the 600-frame window
+  }>({ step: 0 });
   return useQuery({
     queryKey: ["live"],
     enabled,
@@ -158,10 +179,13 @@ export function useLiveRecording(enabled: boolean) {
         c.readContract({ address: m.oracle, abi: navOracleAbi, functionName: "rate" }),
       ]);
       const vaults = await Promise.all(
-        m.allocators.flatMap((a) => [readVault(c, m, a.enforceVault, enforce), readVault(c, m, a.shadowVault, shadow)]),
+        m.allocators.flatMap((a) => [
+          readVault(c, m, a.enforceVault, enforce, m.enforcePoolId),
+          readVault(c, m, a.shadowVault, shadow, m.shadowPoolId),
+        ]),
       );
       const frame: Frame = {
-        step: rec.frames.length,
+        step: st.step++,
         blockNumber: bn.toString(),
         timestamp: Number(block.timestamp),
         label: `block ${bn}`,
@@ -175,17 +199,19 @@ export function useLiveRecording(enabled: boolean) {
         m.enforceHook,
         m.shadowHook,
         m.oracle,
+        m.poolManager, // Swap logs feed the markout TWAP, as in the CLI
         ...m.allocators.flatMap((a) => [a.enforceVault, a.shadowVault]),
       ];
       const src = new LiveLogSource(c);
-      const logs = await src.getLogs({ address: addresses, fromBlock: st.fromBlock });
-      const blockNums = [...new Set(logs.map((l) => l.blockNumber))];
+      const from = st.logsTo === undefined ? st.fromBlock : st.logsTo + 1n;
+      const fresh = from <= bn ? await src.getLogs({ address: addresses, fromBlock: from, toBlock: bn }) : [];
+      st.logsTo = bn;
       const known = new Set(rec.blocks.map((b) => b.number));
-      for (const n of blockNums) {
-        if (!known.has(n.toString())) rec.blocks.push({ number: n.toString(), timestamp: await src.getBlockTimestamp(n) });
-      }
+      const missing = [...new Set(fresh.map((l) => l.blockNumber))].filter((n) => !known.has(n.toString()) && n !== bn);
+      const ts = await Promise.all(missing.map((n) => src.getBlockTimestamp(n)));
+      missing.forEach((n, i) => rec.blocks.push({ number: n.toString(), timestamp: ts[i] }));
       if (!known.has(bn.toString())) rec.blocks.push({ number: bn.toString(), timestamp: Number(block.timestamp) });
-      rec.logs = logs.map(serializeLog);
+      rec.logs = [...rec.logs, ...fresh.map(serializeLog)];
       rec.frames = [...rec.frames, frame].slice(-600);
       st.lastBlock = bn;
       return { ...rec };

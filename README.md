@@ -67,14 +67,14 @@ v3 vaults already compare the price to a TWAP before rebalancing (e.g. Charm's `
 | Suite | What | Count |
 |---|---|---|
 | Headline | same-block push, multi-block drag with coverage, one-sided range, owner exit always, shadow executes. Run on mock infra **and** on a mainnet fork with real sUSDe/USDe | 10 |
-| Named + unit | every reason code, admission, timelock, decoding, rotation (incl. cooldown-bypass guard), migration, donation cap, both token orders, Reactive auth + flows + callback gas, gas | 68 |
+| Named + unit | every reason code, admission, timelock, decoding, rotation (incl. cooldown-bypass guard), migration, donation cap, both token orders, Reactive auth + flows + callback gas + capped-NAV parity, zero-NAV guard, gas | 70 |
 | Spike | WrappedError shape, canonical PoolManager on fork, orientation, block control | 3 |
 | Invariants | I1 only owner moves inventory out · I2 owner withdraw always succeeds · I3 `beforeSwap` never reverts · I4 accepted adds contain tick/EMA/NAV and passed price checks · I5 active ≤ base / r · I6 `OWNER_EXIT` never authorises an add. Handler with attacks, oracle failure, rogue code; 256 runs × 60 calls | 6 |
 | **Mutation testing** | 50 targeted mutants (each removes or flips one safety rule): **50/50 killed** (`docs/MUTATION.md`) | 50 |
 | TypeScript | KPIs, $ blocked, TickMath port, backtest engine, agent, agent server, Reactive decision logic, fee math, recordings | 33 |
 
 ```bash
-cd contracts && forge test            # 87 tests incl. fork (MAINNET_RPC_URL, default public drpc)
+cd contracts && forge test            # 89 tests incl. fork (MAINNET_RPC_URL, default public drpc)
 python3 tools/mutation/mutate.py      # mutation run
 pnpm -r test                          # TS tests
 ```
