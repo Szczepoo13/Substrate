@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.26;
+
+import {IReactive} from "reactive-lib/interfaces/IReactive.sol";
+import {AbstractReactive} from "reactive-lib/abstract-base/AbstractReactive.sol";
+import {MandateLib} from "../libraries/MandateLib.sol";
+
+/// @title SubstrateReactive (Reactive Network)
+/// @notice Two flows:
+///   1. NavPosted(rate, ts) on the origin beacon  -> ReactiveNavOracle.receiveRate on the pool chain.
+///   2. PoolManager Swap of the pool with |tick - navTick| <= maxPublicRebaseNavBps -> RebaseTrigger.trigger(vault),
+///      debounced to at most once per `debounceBlocks` (origin-chain blocks of the Swap) per vault.
+///   BaseRebased from a vault resets that vault's debounce window.
+/// @dev The RVM keeps the last NAV it relayed, so it can turn a Swap tick into a distance from NAV without
+///      reading the destination chain. The RebaseTrigger re-checks everything on chain.
+contract SubstrateReactive is IReactive, AbstractReactive {
+    uint64 public constant CALLBACK_GAS = 1_000_000;
+
+    // keccak256("NavPosted(uint256,uint64)")
+    uint256 public constant NAV_POSTED_TOPIC = uint256(keccak256("NavPosted(uint256,uint64)"));
+    // keccak256("Swap(bytes32,address,int128,int128,uint160,uint128,int24,uint24)")
+    uint256 public constant SWAP_TOPIC =
+        uint256(keccak256("Swap(bytes32,address,int128,int128,uint160,uint128,int24,uint24)"));
+    // keccak256("BaseRebased(int24,int24,uint128,address)")
+    uint256 public constant BASE_REBASED_TOPIC = uint256(keccak256("BaseRebased(int24,int24,uint128,address)"));
+
+    uint256 public immutable originChainId;
+    uint256 public immutable destChainId;
+    address public immutable beacon;
+    address public immutable poolManager;
+    bytes32 public immutable poolId;
+    address public immutable navReceiver;
+    address public immutable trigger;
+    uint16 public immutable maxPublicRebaseNavBps;
+    bool public immutable yieldIsCurrency1;
+    uint256 public immutable debounceBlocks;
+
+    address[] public vaults;
+    mapping(address => bool) public isWatched;
+    mapping(address => uint256) public lastTriggerBlock;
+    uint256 public lastRate;
+
+    struct Config {
+        uint256 originChainId;
+        uint256 destChainId;
+        address beacon;
+        address poolManager;
+        bytes32 poolId;
+        address navReceiver;
+        address trigger;
+        uint16 maxPublicRebaseNavBps;
+        bool yieldIsCurrency1;
+        uint256 debounceBlocks;
+        uint256 initialRate;
+    }
+
+    constructor(Config memory c, address[] memory _vaults) payable {
+        originChainId = c.originChainId;
+        destChainId = c.destChainId;
+        beacon = c.beacon;
+        poolManager = c.poolManager;
+        poolId = c.poolId;
+        navReceiver = c.navReceiver;
+        trigger = c.trigger;
+        maxPublicRebaseNavBps = c.maxPublicRebaseNavBps;
+        yieldIsCurrency1 = c.yieldIsCurrency1;
+        debounceBlocks = c.debounceBlocks;
+        lastRate = c.initialRate;
+        for (uint256 i; i < _vaults.length; ++i) {
+            vaults.push(_vaults[i]);
+            isWatched[_vaults[i]] = true;
+        }
+
+        if (!vm) {
+            service.subscribe(
+                originChainId, beacon, NAV_POSTED_TOPIC, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE
+            );
+            service.subscribe(destChainId, poolManager, SWAP_TOPIC, uint256(poolId), REACTIVE_IGNORE, REACTIVE_IGNORE);
+            for (uint256 i; i < _vaults.length; ++i) {
+                service.subscribe(
+                    destChainId, _vaults[i], BASE_REBASED_TOPIC, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE
+                );
+            }
+        }
+    }
+
+    function vaultCount() external view returns (uint256) {
+        return vaults.length;
+    }
+
+    function react(LogRecord calldata log) external vmOnly {
+        if (log.topic_0 == NAV_POSTED_TOPIC && log._contract == beacon && log.chain_id == originChainId) {
+            (uint256 rate, uint64 ts) = abi.decode(log.data, (uint256, uint64));
+            lastRate = rate;
+            emit Callback(
+                destChainId,
+                navReceiver,
+                CALLBACK_GAS,
+                abi.encodeWithSignature("receiveRate(address,uint256,uint64)", address(0), rate, ts)
+            );
+        } else if (
+            log.topic_0 == SWAP_TOPIC && log._contract == poolManager && log.chain_id == destChainId
+                && bytes32(log.topic_1) == poolId
+        ) {
+            if (lastRate == 0) return;
+            (,,,, int24 tick,) = abi.decode(log.data, (int128, int128, uint160, uint128, int24, uint24));
+            if (!nearNav(tick, lastRate)) return;
+            for (uint256 i; i < vaults.length; ++i) {
+                address v = vaults[i];
+                if (lastTriggerBlock[v] != 0 && log.block_number < lastTriggerBlock[v] + debounceBlocks) continue;
+                lastTriggerBlock[v] = log.block_number;
+                emit Callback(
+                    destChainId,
+                    trigger,
+                    CALLBACK_GAS,
+                    abi.encodeWithSignature("trigger(address,address)", address(0), v)
+                );
+            }
+        } else if (log.topic_0 == BASE_REBASED_TOPIC && log.chain_id == destChainId && isWatched[log._contract]) {
+            lastTriggerBlock[log._contract] = log.block_number;
+        }
+    }
+
+    /// @notice Same distance rule as the vault's public rebase path.
+    function nearNav(int24 tick, uint256 rate) public view returns (bool) {
+        (int24 navTick,) = MandateLib.navTicks(rate, yieldIsCurrency1);
+        int256 d = int256(tick) - int256(navTick);
+        if (d < 0) d = -d;
+        return uint256(d) <= maxPublicRebaseNavBps;
+    }
+}
