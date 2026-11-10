@@ -1,0 +1,48 @@
+# Substrate Mandate Hook
+-include .env
+export
+
+MAINNET_RPC_URL ?= https://ethereum-rpc.publicnode.com
+FORK_BLOCK ?= 26385000
+ANVIL_RPC := http://127.0.0.1:8545
+# anvil default key #0 (local fork only)
+LOCAL_PK := 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
+
+.PHONY: build test fmt fork deploy demo all backtest replay-export testnet reactive gas
+
+build:
+	cd contracts && forge build
+	pnpm -r build
+
+test:
+	cd contracts && forge test
+
+gas:
+	cd contracts && forge test --gas-report --match-contract Gas
+
+fmt:
+	cd contracts && forge fmt --check
+
+# Mainnet fork. Chain id stays 1 (never 31337) so the canonical PoolManager is used.
+fork:
+	anvil --fork-url $(MAINNET_RPC_URL) --fork-block-number $(FORK_BLOCK) --chain-id 1 --block-time 0
+
+deploy:
+	cd contracts && forge script script/Deploy.s.sol --rpc-url $(ANVIL_RPC) --private-key $(LOCAL_PK) --broadcast --slow
+
+demo:
+	pnpm --filter @substrate/scenarios demo
+
+all: build test deploy demo
+
+backtest:
+	pnpm --filter @substrate/adherence backtest
+
+replay-export:
+	pnpm --filter @substrate/scenarios replay-export
+
+testnet:
+	cd contracts && forge script script/DeployTestnet.s.sol --rpc-url $(UNICHAIN_SEPOLIA_RPC_URL) --private-key $(PRIVATE_KEY) --broadcast --slow --verify
+
+reactive:
+	cd contracts && forge script script/DeployReactive.s.sol --private-key $(PRIVATE_KEY) --broadcast --slow
