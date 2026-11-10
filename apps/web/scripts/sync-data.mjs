@@ -1,0 +1,25 @@
+// Copies the recorded run and local deployment addresses into public/ (if they exist).
+// Replay mode fetches /recordings/demo.json; live mode fetches /deployments/local.json.
+import { copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, "../../..");
+const pub = resolve(here, "../public");
+
+function copy(src, dst) {
+  if (!existsSync(src)) return false;
+  mkdirSync(dirname(dst), { recursive: true });
+  copyFileSync(src, dst);
+  console.log(`[sync] ${src} -> ${dst}`);
+  return true;
+}
+
+const recDir = join(root, "packages/scenarios/recordings");
+let n = 0;
+if (existsSync(recDir)) {
+  for (const f of readdirSync(recDir)) if (f.endsWith(".json")) n += copy(join(recDir, f), join(pub, "recordings", f)) ? 1 : 0;
+}
+if (!n) console.log("[sync] no recordings yet: the app falls back to the synthetic dev fixture");
+copy(join(root, "contracts/deployments/local.json"), join(pub, "deployments/local.json"));

@@ -1,0 +1,5 @@
+{
+  "buildCommand": "pnpm --filter @substrate/web build",
+  "outputDirectory": "dist",
+  "rewrites": [{ "source": "/((?!recordings/|deployments/|assets/).*)", "destination": "/index.html" }]
+}
