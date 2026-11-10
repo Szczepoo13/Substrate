@@ -85,7 +85,9 @@ test("computeReport: rejections, shadow would-reject, $ blocked", async () => {
   assert.equal(r.verdicts[1].mode, "SHADOW");
   assert.equal(r.verdicts[1].approved, false, "shadow executed but would have rejected");
   assert.equal(r.leaderboard[0].rejections.EXEC_DEVIATION, 1);
-  assert.equal(r.blocked.totalToken1Wei, (10n * one).toString());
+  assert.equal(r.blocked.totalUsdWei, (10n * one).toString());
+  assert.equal(r.blocked.incidents.length, 1);
+  assert.equal(r.blocked.incidents[0].reason, "EXEC_DEVIATION");
   assert.equal(r.blocked.totalUsd, 10);
 });
 
@@ -99,4 +101,54 @@ test("JsonLogSource filters by address and block", async () => {
   });
   assert.equal((await s.getLogs({ address: A(1) })).length, 1);
   assert.equal((await s.getLogs({ fromBlock: 6n })).length, 1);
+});
+
+test("pnl skips steps with capital flows (migration is not profit)", async () => {
+  const v = A(0xe1);
+  const sV = A(0x51);
+  const one = 10n ** 18n;
+  const meta = {
+    chainId: 1,
+    poolManager: A(0x44),
+    factory: A(0xf),
+    enforceHook: A(0xe0),
+    shadowHook: A(0x50),
+    oracle: A(0x0c),
+    usde: A(0x0e),
+    susde: A(0x0f),
+    enforcePoolId: H(1),
+    shadowPoolId: H(2),
+    allocators: [{ address: A(0xa1), label: "bot", enforceVault: v, shadowVault: sV }],
+    createdAt: "t",
+    scenario: "unit",
+  };
+  const h = (usd: bigint) => ({
+    vault: v,
+    token0: usd.toString(),
+    token1: "0",
+    baseLiquidity: "0",
+    activeLiquidity: "0",
+    activeL: 0,
+    activeU: 0,
+    baseL: 0,
+    baseU: 0,
+    valueAtNav: "0",
+  });
+  const ps = { tick: 0, prevClose: 0, ema: 0, navTick: 0, bandLo: -10, bandHi: 30, oracleFresh: true };
+  const fr = (b: number, usd: bigint): Frame => ({
+    step: b,
+    blockNumber: String(b),
+    timestamp: b * 12,
+    label: "",
+    enforce: ps,
+    shadow: ps,
+    navRate: one.toString(),
+    vaults: [h(usd)],
+  });
+  // +5 market, then +1000 migrated in (block 3), then +2 market
+  const frames = [fr(1, 100n * one), fr(2, 105n * one), fr(3, 1105n * one), fr(4, 1107n * one)];
+  const logs = [log(v, "MigrationReceived", mandateVaultAbi, { from: A(0x99) }, 3, 9)];
+  const rec: Recording = { version: 1, meta, frames, logs, blocks: [{ number: "3", timestamp: 36 }], agent: [] };
+  const r = await computeReport(new JsonLogSource(rec), meta, frames);
+  assert.equal(r.leaderboard[0].pnl, (7n * one).toString());
 });

@@ -40,13 +40,17 @@ abstract contract DeployLib is Script {
         revert("no salt found");
     }
 
-    function deployHook(IPoolManager pm, address factory, IMandateHook.Mode mode, address owner, uint256 startSalt)
-        internal
-        returns (SubstrateMandateHook h)
-    {
-        bytes memory args = abi.encode(pm, factory, mode, owner);
+    function deployHook(
+        IPoolManager pm,
+        address factory,
+        IMandateHook.Mode mode,
+        address owner,
+        bytes32 genesis,
+        uint256 startSalt
+    ) internal returns (SubstrateMandateHook h) {
+        bytes memory args = abi.encode(pm, factory, mode, owner, genesis);
         (address expected, bytes32 salt) = mineHookSalt(args, startSalt);
-        h = new SubstrateMandateHook{salt: salt}(pm, factory, mode, owner);
+        h = new SubstrateMandateHook{salt: salt}(pm, factory, mode, owner, genesis);
         require(address(h) == expected, "hook address mismatch");
     }
 

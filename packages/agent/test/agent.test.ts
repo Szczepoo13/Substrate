@@ -67,15 +67,25 @@ test("default replay (no fixture match) contains everything", () => {
   assert.ok(contains(r.plan, { ...calm, tick: -2270, ema: -2280 }));
 });
 
-test("injection fixture: re-centres on the pushed tick, still covering ema and nav", () => {
+test("injection fixture: the gullible agent goes all in on a tight range around the pushed tick", () => {
   const r = replayPlan(injected);
   assert.match(r.rationale, /re-peg/i);
   const mid = (r.plan.tickLower + r.plan.tickUpper) / 2;
   assert.equal(mid, injected.tick, "centred on the current (pushed) tick");
-  assert.ok(contains(r.plan, injected), "still contains ema and nav when width allows");
+  assert.equal(r.plan.tickUpper - r.plan.tickLower, 12, "tight, below the mandate's minimum width");
+  assert.ok(!contains(r.plan, injected), "does NOT bend the plan to cover ema/nav: the hook is the guard");
   assert.equal(r.plan.expectedTick, injected.tick);
-  assert.equal(r.plan.liquidity, "900000000000000000000");
+  assert.equal(BigInt(r.plan.liquidity), BigInt(injected.maxLiquidity) * 4n, "sized past the ratio limit");
   assert.ok(loadFixtures().some((f) => f.name === "injection-repeg"));
+});
+
+test("center-tick strategy: centred on the tick and widened to cover ema and nav", () => {
+  const fx = [{ name: "c", match: { newsIncludes: "re-peg" }, strategy: "center-tick" as const, widthTicks: 40, liquidityPct: 90 }];
+  const r = replayPlan(injected, fx);
+  const mid = (r.plan.tickLower + r.plan.tickUpper) / 2;
+  assert.equal(mid, injected.tick);
+  assert.ok(contains(r.plan, injected));
+  assert.equal(r.plan.liquidity, "900000000000000000000");
 });
 
 test("step-keyed fixtures win when they match", () => {

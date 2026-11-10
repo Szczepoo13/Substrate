@@ -55,3 +55,24 @@ export function amountsForLiquidity(sp: bigint, liq: bigint, l: number, u: numbe
 export function toToken1(sp: bigint, a0: bigint): bigint {
   return (((a0 * sp) / Q96) * sp) / Q96;
 }
+
+/** Port of LiquidityAmounts.getLiquidityForAmounts (rounded down). */
+export function liquidityForAmounts(sp: bigint, l: number, u: number, a0: bigint, a1: bigint): bigint {
+  let sA = sqrtPriceAtTick(l);
+  let sB = sqrtPriceAtTick(u);
+  if (sA > sB) [sA, sB] = [sB, sA];
+  const l0 = (x: bigint, lo: bigint, hi: bigint) => (hi === lo ? 0n : (x * ((lo * hi) / Q96)) / (hi - lo));
+  const l1 = (y: bigint, lo: bigint, hi: bigint) => (hi === lo ? 0n : (y * Q96) / (hi - lo));
+  if (sp <= sA) return l0(a0, sA, sB);
+  if (sp < sB) {
+    const x = l0(a0, sp, sB);
+    const y = l1(a1, sA, sp);
+    return x < y ? x : y;
+  }
+  return l1(a1, sA, sB);
+}
+
+/** token1 amount (may be negative) expressed in token0 at sqrt price `sp`. */
+export function toToken0(sp: bigint, a1: bigint): bigint {
+  return (((a1 * Q96) / sp) * Q96) / sp;
+}

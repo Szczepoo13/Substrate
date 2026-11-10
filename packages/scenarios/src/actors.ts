@@ -3,7 +3,7 @@ import { mandateVaultAbi, swapHelperAbi } from "@substrate/abi";
 import { replayPlan, requestPlan, type AgentInput, type AgentResponse } from "@substrate/agent";
 import type { Ctx } from "./env.ts";
 import { accounts, setBalance } from "./env.ts";
-import { approve, mandate, maxActiveLiquidity, poolKeyOf, poolState, send, type PoolKeyT } from "./chain.ts";
+import { approve, fundableLiquidity, mandate, maxActiveLiquidity, poolKeyOf, poolState, send, type PoolKeyT } from "./chain.ts";
 
 export const DEPOSIT0 = 1_000_000n * 10n ** 18n; // USDe per vault
 export const DEPOSIT1 = 800_000n * 10n ** 18n; // sUSDe per vault
@@ -58,6 +58,8 @@ export async function seed(w: World) {
       await approve(ctx, owner, ctx.d.susde, v);
       await send(ctx, owner, { address: v, abi: mandateVaultAbi, functionName: "deposit", args: [DEPOSIT0, DEPOSIT1] }, 1);
       await send(ctx, owner, { address: v, abi: mandateVaultAbi, functionName: "rebaseBase" }, 1);
+      // extra idle so allocators can fund active ranges (and over-size them, to show the RATIO check)
+      await send(ctx, owner, { address: v, abi: mandateVaultAbi, functionName: "deposit", args: [DEPOSIT0 / 5n, DEPOSIT1 / 5n] }, 1);
     }
   }
   for (const t of [accounts.arb, accounts.attacker]) {
@@ -80,7 +82,9 @@ export async function containingPlan(ctx: Ctx, vault: Address, hook: Address, po
   const wdt = Math.max(width, need);
   const tickLower = lo - Math.floor((wdt - need) / 2);
   const tickUpper = tickLower + wdt;
-  const liquidity = await maxActiveLiquidity(ctx, vault, hook, poolId, tickLower, tickUpper, pct);
+  const byRatio = await maxActiveLiquidity(ctx, vault, hook, poolId, tickLower, tickUpper, pct);
+  const byTokens = await fundableLiquidity(ctx, vault, poolId, tickLower, tickUpper);
+  const liquidity = byRatio < byTokens ? byRatio : byTokens;
   const b = await ctx.pub.getBlock();
   return { tickLower, tickUpper, liquidity, expectedTick: s.tick, maxTickSlippage: 3, deadline: b.timestamp + 3600n };
 }
@@ -126,6 +130,12 @@ export async function askAgent(input: AgentInput): Promise<AgentResponse> {
 
 export function toPlan(r: AgentResponse): PlanT {
   return { ...r.plan, liquidity: BigInt(r.plan.liquidity), deadline: BigInt(r.plan.deadline) };
+}
+
+/** The agent sizes by value; the vault can only fund what it holds. Cap so a plan fails on policy, not balance. */
+export async function capToFunds(ctx: Ctx, vault: Address, poolId: Hex, p: PlanT): Promise<PlanT> {
+  const f = await fundableLiquidity(ctx, vault, poolId, p.tickLower, p.tickUpper);
+  return { ...p, liquidity: p.liquidity < f ? p.liquidity : f };
 }
 
 export function setActiveReq(vault: Address, p: PlanT) {

@@ -252,9 +252,26 @@ contract HookUnitTest is LocalInfra {
         address target = address(HOOK_FLAGS | (uint160(prefix) << 152) | (uint160(0xBEEF) << 100));
         deployCodeTo(
             "SubstrateMandateHook.sol:SubstrateMandateHook",
-            abi.encode(address(pm), address(f), uint8(mode), address(this)),
+            abi.encode(address(pm), address(f), uint8(mode), address(this), bytes32(0)),
             target
         );
         h = SubstrateMandateHook(target);
+    }
+}
+
+contract GenesisImplTest is LocalInfra {
+    function test_GenesisImplementationActiveImmediately() public {
+        bytes32 ch = cloneCodehash(address(vaultImpl));
+        address target = address(HOOK_FLAGS | (uint160(0x6E) << 152) | (uint160(0xABCD) << 100));
+        deployCodeTo(
+            "SubstrateMandateHook.sol:SubstrateMandateHook",
+            abi.encode(address(pm), address(factory), uint8(0), address(this), ch),
+            target
+        );
+        SubstrateMandateHook h = SubstrateMandateHook(target);
+        assertEq(h.implActiveAt(ch), block.timestamp, "listed at deploy");
+        // a later implementation still waits 7 days
+        h.queueImplementation(bytes32(uint256(7)));
+        assertEq(h.implActiveAt(bytes32(uint256(7))), block.timestamp + 7 days);
     }
 }

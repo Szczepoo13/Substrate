@@ -68,10 +68,18 @@ contract SubstrateMandateHook is BaseHook, IMandateHook {
     mapping(bytes32 => uint64) public implActiveAt;
     mapping(PoolId => mapping(address => VaultState)) public vaultState;
 
-    constructor(IPoolManager _poolManager, address _factory, Mode _mode, address _owner) BaseHook(_poolManager) {
+    /// @param genesisCodehash Optional vault implementation listed at deployment (active immediately, before any
+    ///        deposit exists). Every later implementation goes through the 7-day queue. 0 = none.
+    constructor(IPoolManager _poolManager, address _factory, Mode _mode, address _owner, bytes32 genesisCodehash)
+        BaseHook(_poolManager)
+    {
         factory = _factory;
         mode = _mode;
         owner = _owner;
+        if (genesisCodehash != bytes32(0)) {
+            implActiveAt[genesisCodehash] = uint64(block.timestamp);
+            emit ImplementationQueued(genesisCodehash, uint64(block.timestamp));
+        }
     }
 
     function getHookPermissions() public pure override returns (Hooks.Permissions memory) {

@@ -1,7 +1,7 @@
-import { erc20Abi, maxUint256, type Account, type Address, type Hex } from "viem";
+import { erc20Abi, maxUint256, keccak256, encodeAbiParameters, encodePacked, numberToHex, type Account, type Address, type Hex } from "viem";
 import { mandateVaultAbi, substrateMandateHookAbi, swapHelperAbi, navOracleAbi } from "@substrate/abi";
 import type { PoolState, VaultHoldings } from "@substrate/adherence";
-import { amountsForLiquidity, sqrtPriceAtTick } from "@substrate/adherence";
+import { amountsForLiquidity, liquidityForAmounts, sqrtPriceAtTick } from "@substrate/adherence";
 import type { Ctx } from "./env.ts";
 
 export const BLOCK_TIME = 12;
@@ -23,7 +23,7 @@ export async function send(
 ) {
   const b = await ctx.pub.getBlock();
   await ctx.test.setNextBlockTimestamp({ timestamp: b.timestamp + BigInt(secs) });
-  const hash = await ctx.wallet(account).writeContract({ ...(req as never), account, chain: ctx.pub.chain } as never);
+  const hash = await ctx.wallet(account).writeContract({ ...(req as object), account, chain: ctx.pub.chain } as never);
   const r = await ctx.pub.waitForTransactionReceipt({ hash });
   if (r.status !== "success") throw new Error(`tx reverted: ${req.functionName} ${hash}`);
   return r;
@@ -38,7 +38,7 @@ export async function sameBlock(ctx: Ctx, txs: { account: Account; req: Paramete
       const nonce = await ctx.pub.getTransactionCount({ address: t.account.address, blockTag: "pending" });
       hashes.push(
         await ctx.wallet(t.account).writeContract({
-          ...(t.req as never),
+          ...(t.req as object),
           account: t.account,
           chain: ctx.pub.chain,
           nonce,
@@ -54,7 +54,96 @@ export async function sameBlock(ctx: Ctx, txs: { account: Account; req: Paramete
   }
   const receipts = [];
   for (const h of hashes) receipts.push(await ctx.pub.waitForTransactionReceipt({ hash: h }));
+  // a soft reject is a SUCCESSFUL tx; a revert here means the scenario itself is broken
+  receipts.forEach((r, i) => {
+    if (r.status !== "success") throw new Error(`same-block tx ${i} reverted: ${r.transactionHash}`);
+  });
   return receipts;
+}
+
+/**
+ * Largest liquidity the vault can actually fund for [l, u) at the current price: idle tokens plus what removing its
+ * current active position frees up (times pct/100). Plans are capped by this so they fail on POLICY, not on balance.
+ */
+export async function fundableLiquidity(ctx: Ctx, vault: Address, poolId: Hex, l: number, u: number, pct = 95n) {
+  const [, aLiq] = (await ctx.pub.readContract({ address: vault, abi: mandateVaultAbi, functionName: "positions" })) as [bigint, bigint];
+  const aL = (await ctx.pub.readContract({ address: vault, abi: mandateVaultAbi, functionName: "activeL" })) as number;
+  const aU = (await ctx.pub.readContract({ address: vault, abi: mandateVaultAbi, functionName: "activeU" })) as number;
+  const [i0, i1] = await Promise.all([
+    ctx.pub.readContract({ address: ctx.d.usde, abi: erc20Abi, functionName: "balanceOf", args: [vault] }),
+    ctx.pub.readContract({ address: ctx.d.susde, abi: erc20Abi, functionName: "balanceOf", args: [vault] }),
+  ]);
+  const [sp] = (await ctx.pub.readContract({
+    address: ctx.d.poolManager,
+    abi: [{ type: "function", name: "extsload", stateMutability: "view", inputs: [{ type: "bytes32" }], outputs: [{ type: "bytes32" }] }],
+    functionName: "extsload",
+    args: [poolSlot0Key(poolId)],
+  }).then((w) => [BigInt(w as Hex) & ((1n << 160n) - 1n)])) as [bigint];
+  const [r0, r1] = amountsForLiquidity(sp, aLiq, aL, aU);
+  return (liquidityForAmounts(sp, l, u, i0 + r0, i1 + r1) * pct) / 100n;
+}
+
+/** StateLibrary: pools mapping at slot 6, slot0 is the first word of Pool.State. */
+function poolSlot0Key(poolId: Hex): Hex {
+  return poolStateSlot(poolId);
+}
+
+export function poolStateSlot(poolId: Hex): Hex {
+  return keccak256(encodeAbiParameters([{ type: "bytes32" }, { type: "uint256" }], [poolId, 6n]));
+}
+
+const EXTSLOAD_ABI = [
+  { type: "function", name: "extsload", stateMutability: "view", inputs: [{ type: "bytes32" }], outputs: [{ type: "bytes32" }] },
+] as const;
+
+async function extsload(ctx: Ctx, slot: bigint): Promise<Hex> {
+  return (await ctx.pub.readContract({
+    address: ctx.d.poolManager,
+    abi: EXTSLOAD_ABI,
+    functionName: "extsload",
+    args: [numberToHex(slot, { size: 32 })],
+  })) as Hex;
+}
+
+const U256 = 1n << 256n;
+const Q128 = 1n << 128n;
+const sub = (a: bigint, b: bigint) => (((a - b) % U256) + U256) % U256; // unchecked uint256 math
+
+/**
+ * Uncollected fees of a position, ported from StateLibrary.getFeeGrowthInside + Position fee accounting:
+ * owed = liquidity * (feeGrowthInside - feeGrowthInsideLast) / 2^128.
+ */
+export async function pendingFees(ctx: Ctx, stateSlot: bigint, owner: Address, l: number, u: number, salt: bigint): Promise<[bigint, bigint]> {
+  if (l >= u) return [0n, 0n];
+  const posKey = keccak256(encodePacked(["address", "int24", "int24", "bytes32"], [owner, l, u, numberToHex(salt, { size: 32 })]));
+  const posSlot = BigInt(keccak256(encodeAbiParameters([{ type: "bytes32" }, { type: "uint256" }], [posKey, stateSlot + 6n])));
+  const tickSlot = (t: number) =>
+    BigInt(keccak256(encodeAbiParameters([{ type: "int24" }, { type: "uint256" }], [t, stateSlot + 4n])));
+  const [liqW, last0, last1, g0, g1, s0, lo0, lo1, up0, up1] = (
+    await Promise.all(
+      [posSlot, posSlot + 1n, posSlot + 2n, stateSlot + 1n, stateSlot + 2n, stateSlot, tickSlot(l) + 1n, tickSlot(l) + 2n, tickSlot(u) + 1n, tickSlot(u) + 2n].map((x) =>
+        extsload(ctx, x),
+      ),
+    )
+  ).map((h) => BigInt(h));
+  const liq = liqW & ((1n << 128n) - 1n);
+  if (liq === 0n) return [0n, 0n];
+  // slot0: sqrtPrice(160) | tick(24) | ...
+  let tick = Number((s0 >> 160n) & 0xffffffn);
+  if (tick >= 0x800000) tick -= 0x1000000;
+  let in0: bigint;
+  let in1: bigint;
+  if (tick < l) {
+    in0 = sub(lo0, up0);
+    in1 = sub(lo1, up1);
+  } else if (tick >= u) {
+    in0 = sub(up0, lo0);
+    in1 = sub(up1, lo1);
+  } else {
+    in0 = sub(sub(g0, lo0), up0);
+    in1 = sub(sub(g1, lo1), up1);
+  }
+  return [(sub(in0, last0) * liq) / Q128, (sub(in1, last1) * liq) / Q128];
 }
 
 export async function approve(ctx: Ctx, account: Account, token: Address, spender: Address) {
@@ -105,13 +194,19 @@ export async function holdings(ctx: Ctx, vault: Address, poolTick: number, nav: 
     ctx.pub.readContract({ address: ctx.d.usde, abi: erc20Abi, functionName: "balanceOf", args: [vault] }),
     ctx.pub.readContract({ address: ctx.d.susde, abi: erc20Abi, functionName: "balanceOf", args: [vault] }),
   ]);
-  const sp = sqrtPriceAtTick(poolTick);
+  const poolId = (await ctx.pub.readContract({ address: vault, abi: mandateVaultAbi, functionName: "poolId" })) as Hex;
+  const st = BigInt(poolStateSlot(poolId));
+  const sp = BigInt(await extsload(ctx, st)) & ((1n << 160n) - 1n); // exact sqrtPriceX96, not the tick floor
+  poolTick;
   const [b0, b1] = amountsForLiquidity(sp, bLiq, baseL, baseU);
   const [a0, a1] = amountsForLiquidity(sp, aLiq, activeL, activeU);
-  const t0 = i0 + b0 + a0;
-  const t1 = i1 + b1 + a1;
-  // USDe -> sUSDe at NAV: 1 sUSDe = nav/1e18 USDe
-  const valueAtNav = t1 + (t0 * 10n ** 18n) / nav;
+  // fees owed but not collected yet belong to the vault too (otherwise a vault that rebalances "earns" them)
+  const [fb0, fb1] = await pendingFees(ctx, st, vault, baseL, baseU, 0n);
+  const [fa0, fa1] = await pendingFees(ctx, st, vault, activeL, activeU, 1n);
+  const t0 = i0 + b0 + a0 + fb0 + fa0;
+  const t1 = i1 + b1 + a1 + fb1 + fa1;
+  // USD at NAV: USDe 1:1, sUSDe at nav/1e18 USDe
+  const valueAtNav = t0 + (t1 * nav) / 10n ** 18n;
   return {
     vault,
     token0: t0.toString(),

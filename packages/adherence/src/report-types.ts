@@ -21,6 +21,11 @@ export interface Verdict {
   range?: { tickLower: number; tickUpper: number; liquidity: string };
 }
 
+/**
+ * All money values are USD in 18-decimal wei: USDe counts 1:1, sUSDe is valued at the frame's NAV.
+ * PnL is chained frame to frame and SKIPS steps with a deposit / withdrawal / migration of that vault,
+ * so moving capital in or out is not profit.
+ */
 export interface AllocatorKpi {
   address: Address;
   label: string;
@@ -31,26 +36,45 @@ export interface AllocatorKpi {
   rejectionsTotal: number;
   /** % of recorded frames where the active range contained the pool tick */
   timeInBandPct: number;
-  /** own liquidity depth within +-10 / +-25 bps of the price memory, token1 wei (last frame) */
+  /** own liquidity value within +-10 / +-25 bps of the price memory, USD wei (last frame) */
   depth10: string;
   depth25: string;
-  /** half-width of the active range around the price memory, bps (last active) */
+  /** half-width of the active range plus its offset from the price memory, bps (last active) */
   effSpreadBps: number;
-  /** settled markout: inventory change from rebalances valued at the worse of an off-chain TWAP and NAV, token1 wei */
+  /** settled markout: inventory change from each accepted rebalance, valued at the worse of an off-chain TWAP and NAV, USD wei */
   settledMarkout: string;
   valueStart: string;
   valueEnd: string;
+  /** flow-adjusted PnL, USD wei */
   pnl: string;
   /** rank by score (higher is better): pnl, then fewer rejections */
   score: number;
 }
 
+/** One rejected move and what it would have cost: same allocator, ENFORCE vs SHADOW, from calm price to calm price. */
+export interface BlockedIncident {
+  label: string;
+  reason: ReasonName;
+  /** manipulation: a price/oracle check stopped the move; policy: a sizing/shape rule (WIDTH, RATIO, COOLDOWN, CAP, ...) */
+  kind: "manipulation" | "policy";
+  rejectedAtBlock: string;
+  startBlock: string;
+  endBlock: string;
+  /** (value change of the ENFORCE vault) - (value change of the SHADOW vault) over the window, USD wei */
+  savedUsdWei: string;
+  savedUsd: number;
+}
+
 export interface BlockedSummary {
-  /** realised value(ENFORCE) - realised value(SHADOW), same script, same start, token1 wei (positive = saved) */
-  totalToken1Wei: string;
-  /** same, converted to USD at NAV (USDe ~= 1 USD) */
+  /** the measured "$ blocked": sum of savings over MANIPULATION incidents, USD wei */
+  totalUsdWei: string;
   totalUsd: number;
-  perAllocator: { label: string; enforceVault: Address; shadowVault: Address; savedToken1Wei: string; savedUsd: number }[];
+  /** sum over POLICY incidents (usually negative: fees the SHADOW twin earned on moves the rules refused) */
+  policyCostUsd: number;
+  incidents: BlockedIncident[];
+  perAllocator: { label: string; enforceVault: Address; shadowVault: Address; savedUsdWei: string; savedUsd: number }[];
+  /** whole-run flow-adjusted PnL(ENFORCE) - PnL(SHADOW): includes fees the SHADOW twin earned on moves the hook blocked */
+  netRunDifferenceUsd: number;
 }
 
 export interface Report {

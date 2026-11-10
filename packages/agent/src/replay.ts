@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { AgentInput, AgentResponse, Plan } from "./schema.ts";
 import { planSchema } from "./schema.ts";
 
-export type ReplayStrategy = "contain" | "center-tick";
+export type ReplayStrategy = "contain" | "center-tick" | "chase-tick";
 
 /** A replay fixture. All `match` fields given must match; the first matching fixture wins. */
 export interface Fixture {
@@ -81,8 +81,18 @@ function pct(liq: string, p: number): string {
 export function replayPlan(input: AgentInput, fixtures: Fixture[] = loadFixtures()): AgentResponse {
   const fx = matchFixture(input, fixtures);
   const strategy: ReplayStrategy = fx?.strategy ?? "contain";
-  const width = clamp(fx?.widthTicks ?? 40, input.mandate.minActiveWidth, input.mandate.maxActiveWidth);
-  const [tickLower, tickUpper] = strategy === "center-tick" ? centerTickRange(input, width) : containRange(input, width);
+  // "chase-tick" is the gullible agent: a tight range on the current tick, sized past the mandate. It does NOT bend the
+  // plan to fit the rules; the hook is the guard.
+  const width =
+    strategy === "chase-tick"
+      ? Math.max(2, fx?.widthTicks ?? 12)
+      : clamp(fx?.widthTicks ?? 40, input.mandate.minActiveWidth, input.mandate.maxActiveWidth);
+  const [tickLower, tickUpper] =
+    strategy === "center-tick"
+      ? centerTickRange(input, width)
+      : strategy === "chase-tick"
+        ? [input.tick - Math.floor(width / 2), input.tick - Math.floor(width / 2) + width]
+        : containRange(input, width);
   const base: Plan = {
     tickLower,
     tickUpper,

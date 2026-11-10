@@ -24,11 +24,11 @@ export function fmtNum(n: number, maxDecimals = 4): string {
   return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: d });
 }
 
-export function fmtToken(v: string | bigint, symbol = "sUSDe", maxDecimals = 4): string {
+export function fmtToken(v: string | bigint, symbol = "USD", maxDecimals = 4): string {
   return `${fmtNum(weiToNumber(v), maxDecimals)} ${symbol}`.trim();
 }
 
-export function fmtSigned(v: string | bigint, symbol = "sUSDe"): string {
+export function fmtSigned(v: string | bigint, symbol = "USD"): string {
   const n = weiToNumber(v);
   return `${n > 0 ? "+" : ""}${fmtToken(v, symbol)}`;
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Card, CardContent, CardHeader } from "./ui/card";
-import { fmtNum, fmtUsd, weiToNumber } from "@/lib/format";
+import { fmtUsd } from "@/lib/format";
 import { blockedAt, type Model } from "@/lib/view";
 
 function useCountUp(target: number, ms = 700) {
@@ -24,21 +24,22 @@ function useCountUp(target: number, ms = 700) {
 }
 
 export function BlockedCounter({ model, idx }: { model: Model; idx: number }) {
-  const last = idx >= model.rec.frames.length - 1;
-  // at the end of the run show the report's number (same as the CLI); during replay, the same formula per frame
+  // incidents from the report (same numbers as the CLI), added as the replay passes each one's end block
   const so = blockedAt(model, idx);
-  const usd = last ? model.report.blocked.totalUsd : so.usd;
-  const sUSDe = last ? weiToNumber(model.report.blocked.totalToken1Wei) : so.sUSDe;
+  const usd = so.usd;
+  const total = model.report.blocked.incidents.filter((i) => i.kind === "manipulation").length;
   const shown = useCountUp(usd);
 
   return (
     <Card>
-      <CardHeader title="$ blocked" hint="ENFORCE − SHADOW realised value, same flow, same start" />
+      <CardHeader title="$ blocked" hint="per rejected manipulation: ENFORCE − SHADOW value change, calm price to calm price" />
       <CardContent>
         <div className={`tabular text-4xl font-black tracking-tight sm:text-5xl ${usd > 0 ? "text-ok" : usd < 0 ? "text-bad" : ""}`}>
           {fmtUsd(shown)}
         </div>
-        <p className="tabular mt-1 text-xs text-muted">{fmtNum(sUSDe)} sUSDe at NAV</p>
+        <p className="tabular mt-1 text-xs text-muted">
+          {so.done}/{total} attacks settled · policy rules cost {fmtUsd(model.report.blocked.policyCostUsd)}
+        </p>
         <ul className="mt-3 space-y-1">
           {model.report.blocked.perAllocator.map((p) => {
             const tag = model.vaults.get(p.enforceVault.toLowerCase());
@@ -48,7 +49,7 @@ export function BlockedCounter({ model, idx }: { model: Model; idx: number }) {
                   <span className="inline-block h-2 w-2 rounded-full" style={{ background: tag?.color }} />
                   {p.label}
                 </span>
-                <span className="tabular font-mono text-xs">{fmtUsd(last ? p.savedUsd : (so.per.find((x) => x.vault === p.enforceVault)?.usd ?? 0))}</span>
+                <span className="tabular font-mono text-xs">{fmtUsd(so.per.find((x) => x.vault === p.enforceVault)?.usd ?? 0)}</span>
               </li>
             );
           })}

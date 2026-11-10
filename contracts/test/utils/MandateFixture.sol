@@ -137,7 +137,7 @@ abstract contract MandateFixture is Test {
         address target = address(HOOK_FLAGS | (uint160(prefix) << 152) | (uint160(0xC0FFEE) << 100));
         deployCodeTo(
             "SubstrateMandateHook.sol:SubstrateMandateHook",
-            abi.encode(address(pm), address(factory), uint8(mode), address(this)),
+            abi.encode(address(pm), address(factory), uint8(mode), address(this), bytes32(0)),
             target
         );
         h = SubstrateMandateHook(target);

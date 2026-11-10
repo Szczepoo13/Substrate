@@ -26,8 +26,9 @@ contract Deploy is DeployLib {
 
         vm.startBroadcast();
         PoolFactory factory = new PoolFactory(pm, deployer);
-        SubstrateMandateHook enforce = deployHook(pm, address(factory), IMandateHook.Mode.ENFORCE, deployer, 0);
-        SubstrateMandateHook shadow = deployHook(pm, address(factory), IMandateHook.Mode.SHADOW, deployer, 0);
+        // fork: no genesis implementation; queue + warp 7 days like a real upgrade (SPEC §8)
+        SubstrateMandateHook enforce = deployHook(pm, address(factory), IMandateHook.Mode.ENFORCE, deployer, 0, 0);
+        SubstrateMandateHook shadow = deployHook(pm, address(factory), IMandateHook.Mode.SHADOW, deployer, 0, 0);
         MandateVault impl = new MandateVault(pm, address(factory));
         factory.wire(IMandateHook(address(enforce)), IMandateHook(address(shadow)), address(impl));
         NavOracle oracle = new NavOracle(IERC4626(SUSDE), 1e15);

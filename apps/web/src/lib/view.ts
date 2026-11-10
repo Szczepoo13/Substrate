@@ -69,22 +69,16 @@ export function eventsUpTo(m: Model, idx: number, name?: string): DecodedEvent[]
 }
 
 /** "$ blocked so far" from recorded holdings: per allocator, (ENFORCE pnl - SHADOW pnl) since frame 0. */
-export function blockedAt(m: Model, idx: number): { sUSDe: number; usd: number; per: { label: string; vault: string; usd: number }[] } {
+/** "$ blocked" as replay passes each incident's end block (manipulation incidents only, same numbers as the CLI). */
+export function blockedAt(m: Model, idx: number): { usd: number; per: { label: string; vault: string; usd: number }[]; done: number } {
   const frames = m.rec.frames;
-  if (!frames.length) return { sUSDe: 0, usd: 0, per: [] };
-  const val = (f: Frame, v: string) => {
-    const h = f.vaults.find((x) => x.vault.toLowerCase() === v.toLowerCase());
-    return h ? BigInt(h.valueAtNav) : 0n;
-  };
-  const f0 = frames[0];
-  const fi = frames[Math.min(idx, frames.length - 1)];
-  const nav = weiToNumber(fi.navRate);
-  let saved = 0n;
-  const per = m.rec.meta.allocators.map((a) => {
-    const s = val(fi, a.enforceVault) - val(f0, a.enforceVault) - (val(fi, a.shadowVault) - val(f0, a.shadowVault));
-    saved += s;
-    return { label: a.label, vault: a.enforceVault, usd: weiToNumber(s) * nav };
-  });
-  const s = weiToNumber(saved);
-  return { sUSDe: s, usd: s * nav, per };
+  if (!frames.length) return { usd: 0, per: [], done: 0 };
+  const at = BigInt(frames[Math.min(idx, frames.length - 1)].blockNumber);
+  const passed = m.report.blocked.incidents.filter((i) => i.kind === "manipulation" && BigInt(i.endBlock) <= at);
+  const per = m.rec.meta.allocators.map((a) => ({
+    label: a.label,
+    vault: a.enforceVault,
+    usd: passed.filter((i) => i.label === a.label).reduce((x, i) => x + i.savedUsd, 0),
+  }));
+  return { usd: passed.reduce((x, i) => x + i.savedUsd, 0), per, done: passed.length };
 }

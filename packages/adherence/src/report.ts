@@ -2,8 +2,8 @@ import { decodeEventLog, type Abi, type Address, type Hex } from "viem";
 import { iPoolManagerAbi, mandateVaultAbi, substrateMandateHookAbi } from "@substrate/abi";
 import type { ChainLog, Frame, LogSource, Mode, ReasonName, RunMeta, VaultHoldings } from "./types.ts";
 import { REASONS } from "./types.ts";
-import type { AllocatorKpi, BlockedSummary, Report, Verdict } from "./report-types.ts";
-import { amountsForLiquidity, sqrtPriceAtTick, toToken1, Q96 } from "./math.ts";
+import type { AllocatorKpi, BlockedIncident, BlockedSummary, Report, Verdict } from "./report-types.ts";
+import { amountsForLiquidity, sqrtPriceAtTick, toToken0, toToken1, Q96 } from "./math.ts";
 
 export interface ReportOptions {
   /** settled-markout horizon in seconds (demo T <= 2h) */
@@ -38,6 +38,7 @@ export async function computeReport(source: LogSource, meta: RunMeta, frames: Fr
   const swaps: { poolId: Hex; blockNumber: bigint; tick: number }[] = [];
   const activeSets: { vault: string; blockNumber: bigint }[] = [];
   const migratedAt = new Map<string, bigint>();
+  const flowBlocks = new Map<string, bigint[]>();
   const accepted = new Map<string, number>();
   const rejections = new Map<string, Partial<Record<ReasonName, number>>>();
 
@@ -81,6 +82,9 @@ export async function computeReport(source: LogSource, meta: RunMeta, frames: Fr
         if (shadowFail) bump(rejections, addr, shadowFail);
       } else if (ev.eventName === "Migrated") {
         migratedAt.set(addr, l.blockNumber);
+        flowBlocks.set(addr, [...(flowBlocks.get(addr) ?? []), l.blockNumber]);
+      } else if (ev.eventName === "Deposited" || ev.eventName === "Withdrawn" || ev.eventName === "MigrationReceived") {
+        flowBlocks.set(addr, [...(flowBlocks.get(addr) ?? []), l.blockNumber]);
       }
     } else if (addr === lc(meta.poolManager)) {
       const ev = tryDecode(iPoolManagerAbi, l);
@@ -95,35 +99,67 @@ export async function computeReport(source: LogSource, meta: RunMeta, frames: Fr
   for (const s of swaps) timestamps.set(s.blockNumber, await source.getBlockTimestamp(s.blockNumber));
   for (const a of activeSets) timestamps.set(a.blockNumber, await source.getBlockTimestamp(a.blockNumber));
 
+  const assetIs0 = meta.usde.toLowerCase() < meta.susde.toLowerCase();
   const kpis = vaults.map((v) =>
-    kpiFor(v, frames, accepted, rejections, migratedAt, activeSets, swaps, timestamps, horizon),
+    kpiFor(v, frames, accepted, rejections, flowBlocks, activeSets, swaps, timestamps, horizon, assetIs0),
   );
   const leaderboard = rank(kpis.filter((k) => k.mode === "ENFORCE"));
   const shadow = rank(kpis.filter((k) => k.mode === "SHADOW"));
-  const blocked = blockedSummary(meta, kpis, frames);
+  const blocked = blockedSummary(meta, kpis, frames, verdicts, flowBlocks, assetIs0);
   return { leaderboard, shadow, verdicts, blocked };
 }
 
 // ------------------------------------------------------------------ KPIs
+
+/** USD value (18-dec wei) of a holding: the asset token counts 1:1, the yield token at the frame's NAV. */
+export function usdValue(h: VaultHoldings, navRate: bigint, assetIs0 = true): bigint {
+  const asset = BigInt(assetIs0 ? h.token0 : h.token1);
+  const yieldAmt = BigInt(assetIs0 ? h.token1 : h.token0);
+  return asset + (yieldAmt * navRate) / 10n ** 18n;
+}
+
+interface Point {
+  f: Frame;
+  h: VaultHoldings;
+  v: bigint;
+}
+
+function seriesFor(frames: Frame[], vault: string, assetIs0: boolean): Point[] {
+  const out: Point[] = [];
+  for (const f of frames) {
+    const h = f.vaults.find((x) => lc(x.vault) === vault);
+    if (h) out.push({ f, h, v: usdValue(h, BigInt(f.navRate), assetIs0) });
+  }
+  return out;
+}
+
+/** Sum of value changes between consecutive points, skipping steps that contain a capital flow of this vault. */
+function chainedPnl(pts: Point[], flows: bigint[], from = 0, to = pts.length - 1): bigint {
+  let pnl = 0n;
+  for (let i = from + 1; i <= to; i++) {
+    const a = BigInt(pts[i - 1].f.blockNumber);
+    const b = BigInt(pts[i].f.blockNumber);
+    if (flows.some((x) => x > a && x <= b)) continue;
+    pnl += pts[i].v - pts[i - 1].v;
+  }
+  return pnl;
+}
 
 function kpiFor(
   v: VaultRef,
   frames: Frame[],
   accepted: Map<string, number>,
   rejections: Map<string, Partial<Record<ReasonName, number>>>,
-  migratedAt: Map<string, bigint>,
+  flowBlocks: Map<string, bigint[]>,
   activeSets: { vault: string; blockNumber: bigint }[],
   swaps: { poolId: Hex; blockNumber: bigint; tick: number }[],
   timestamps: Map<bigint, number>,
   horizon: number,
+  assetIs0: boolean,
 ): AllocatorKpi {
   const key = lc(v.vault);
-  const mig = migratedAt.get(key);
-  const series = frames
-    .map((f) => ({ f, h: f.vaults.find((x) => lc(x.vault) === key) }))
-    .filter((x): x is { f: Frame; h: VaultHoldings } => !!x.h)
-    .filter((x) => mig === undefined || BigInt(x.f.blockNumber) < mig);
-
+  const series = seriesFor(frames, key, assetIs0);
+  const flows = flowBlocks.get(key) ?? [];
   const pool = (f: Frame) => (v.mode === "ENFORCE" ? f.enforce : f.shadow);
   const inBand = series.filter(
     ({ f, h }) => BigInt(h.activeLiquidity) > 0n && h.activeL <= pool(f).tick && pool(f).tick < h.activeU,
@@ -131,40 +167,49 @@ function kpiFor(
 
   const first = series[0];
   const last = series[series.length - 1];
-  const valueStart = first ? BigInt(first.h.valueAtNav) : 0n;
-  const valueEnd = last ? BigInt(last.h.valueAtNav) : 0n;
 
   let depth10 = 0n;
   let depth25 = 0n;
   let effSpreadBps = 0;
   if (last) {
     const p = pool(last.f);
-    depth10 = depthWithin(last.h, p.ema, 10, p.navTick);
-    depth25 = depthWithin(last.h, p.ema, 25, p.navTick);
+    const nav = BigInt(last.f.navRate);
+    depth10 = depthWithin(last.h, p.ema, 10, nav, assetIs0);
+    depth25 = depthWithin(last.h, p.ema, 25, nav, assetIs0);
     if (BigInt(last.h.activeLiquidity) > 0n) {
       const mid = (last.h.activeL + last.h.activeU) / 2;
       effSpreadBps = Math.round((last.h.activeU - last.h.activeL) / 2 + Math.abs(mid - p.ema));
     }
   }
 
-  // settled markout per accepted rebalance
+  // settled markout per accepted rebalance: inventory change valued at the worse of TWAP and NAV
   let markout = 0n;
   for (const a of activeSets.filter((x) => x.vault === key)) {
     const t0 = timestamps.get(a.blockNumber) ?? 0;
     const pre = [...series].reverse().find((s) => BigInt(s.f.blockNumber) < a.blockNumber) ?? series[0];
     const post = series.find((s) => s.f.timestamp >= t0 + horizon) ?? last;
     if (!pre || !post) continue;
+    if (flows.some((x) => x > BigInt(pre.f.blockNumber) && x <= BigInt(post.f.blockNumber))) continue;
     const d0 = BigInt(post.h.token0) - BigInt(pre.h.token0);
     const d1 = BigInt(post.h.token1) - BigInt(pre.h.token1);
-    const twapTick = twap(swaps.filter((s) => s.poolId.toLowerCase() === v.poolId.toLowerCase()), timestamps, t0, t0 + horizon, pool(pre.f).tick);
-    const atTwap = d1 + toToken1(sqrtPriceAtTick(twapTick), d0);
-    const atNav = d1 + toToken1(sqrtPriceAtTick(pool(post.f).navTick), d0);
+    const twapTick = twap(
+      swaps.filter((s) => s.poolId.toLowerCase() === v.poolId.toLowerCase()),
+      timestamps,
+      t0,
+      t0 + horizon,
+      pool(pre.f).tick,
+    );
+    // pool price = token1 per token0; express both deltas in the asset (USD)
+    const sp = sqrtPriceAtTick(twapTick);
+    const atTwap = assetIs0 ? d0 + toToken0(sp, d1) : d1 + toToken1(sp, d0);
+    const nav = BigInt(post.f.navRate);
+    const atNav = assetIs0 ? d0 + (d1 * nav) / 10n ** 18n : d1 + (d0 * nav) / 10n ** 18n;
     markout += atTwap < atNav ? atTwap : atNav;
   }
 
   const rej = rejections.get(key) ?? {};
   const rejectionsTotal = Object.values(rej).reduce((s, n) => s + (n ?? 0), 0);
-  const pnl = valueEnd - valueStart;
+  const pnl = series.length ? chainedPnl(series, flows) : 0n;
   return {
     address: v.address,
     label: v.label,
@@ -178,8 +223,8 @@ function kpiFor(
     depth25: depth25.toString(),
     effSpreadBps,
     settledMarkout: markout.toString(),
-    valueStart: valueStart.toString(),
-    valueEnd: valueEnd.toString(),
+    valueStart: (first?.v ?? 0n).toString(),
+    valueEnd: (last?.v ?? 0n).toString(),
     pnl: pnl.toString(),
     score: Number(pnl) / 1e18 - rejectionsTotal * 1e-6,
   };
@@ -189,35 +234,92 @@ function rank(k: AllocatorKpi[]): AllocatorKpi[] {
   return [...k].sort((a, b) => b.score - a.score);
 }
 
-function blockedSummary(meta: RunMeta, kpis: AllocatorKpi[], frames: Frame[]): BlockedSummary {
-  const nav = frames.length ? BigInt(frames[frames.length - 1].navRate) : 10n ** 18n;
-  const perAllocator = meta.allocators.map((a) => {
-    const e = kpis.find((k) => k.mode === "ENFORCE" && lc(k.vault) === lc(a.enforceVault));
-    const s = kpis.find((k) => k.mode === "SHADOW" && lc(k.vault) === lc(a.shadowVault));
-    const saved = BigInt(e?.pnl ?? "0") - BigInt(s?.pnl ?? "0");
-    return {
+/**
+ * "$ blocked" per ENFORCE rejection: the same allocator's ENFORCE and SHADOW vaults from the last calm frame before
+ * the rejection (price within 2 ticks of NAV) to the first calm frame after it; saved = dENFORCE - dSHADOW.
+ */
+function blockedSummary(
+  meta: RunMeta,
+  kpis: AllocatorKpi[],
+  frames: Frame[],
+  verdicts: Verdict[],
+  flowBlocks: Map<string, bigint[]>,
+  assetIs0: boolean,
+): BlockedSummary {
+  const calm = (f: Frame) => Math.abs(f.enforce.tick - f.enforce.navTick) <= 2;
+  const incidents: BlockedIncident[] = [];
+  const covered = new Map<string, number>(); // allocator -> last frame index already counted
+  for (const v of verdicts) {
+    if (v.mode !== "ENFORCE" || v.approved) continue;
+    const a = meta.allocators.find((x) => lc(x.enforceVault) === lc(v.vault));
+    if (!a) continue;
+    const b = BigInt(v.blockNumber);
+    let s = -1;
+    for (let i = frames.length - 1; i >= 0; i--) {
+      if (BigInt(frames[i].blockNumber) < b && calm(frames[i])) {
+        s = i;
+        break;
+      }
+    }
+    let e = -1;
+    for (let i = 0; i < frames.length; i++) {
+      if (BigInt(frames[i].blockNumber) >= b && calm(frames[i])) {
+        e = i;
+        break;
+      }
+    }
+    if (s < 0 || e < 0 || e <= s) continue;
+    const prevEnd = covered.get(a.label) ?? -1;
+    if (s < prevEnd) s = prevEnd; // never count the same frames twice for one allocator
+    if (e <= s) continue;
+    covered.set(a.label, e);
+    const window = frames.slice(s, e + 1);
+    const eS = seriesFor(window, lc(a.enforceVault), assetIs0);
+    const sS = seriesFor(window, lc(a.shadowVault), assetIs0);
+    const saved =
+      chainedPnl(eS, flowBlocks.get(lc(a.enforceVault)) ?? []) - chainedPnl(sS, flowBlocks.get(lc(a.shadowVault)) ?? []);
+    const reason = v.reason ?? "BAD_ACTION";
+    incidents.push({
       label: a.label,
-      enforceVault: a.enforceVault,
-      shadowVault: a.shadowVault,
-      savedToken1Wei: saved.toString(),
-      savedUsd: usd(saved, nav),
-    };
+      reason,
+      kind: MANIPULATION.has(reason) ? "manipulation" : "policy",
+      rejectedAtBlock: v.blockNumber,
+      startBlock: frames[s].blockNumber,
+      endBlock: frames[e].blockNumber,
+      savedUsdWei: saved.toString(),
+      savedUsd: Number(saved) / 1e18,
+    });
+  }
+  const manip = incidents.filter((i) => i.kind === "manipulation");
+  const perAllocator = meta.allocators.map((a) => {
+    const sum = manip.filter((i) => i.label === a.label).reduce((x, i) => x + BigInt(i.savedUsdWei), 0n);
+    return { label: a.label, enforceVault: a.enforceVault, shadowVault: a.shadowVault, savedUsdWei: sum.toString(), savedUsd: Number(sum) / 1e18 };
   });
-  const total = perAllocator.reduce((s, p) => s + BigInt(p.savedToken1Wei), 0n);
-  return { totalToken1Wei: total.toString(), totalUsd: usd(total, nav), perAllocator };
+  const total = manip.reduce((x, i) => x + BigInt(i.savedUsdWei), 0n);
+  const policyCostUsd = incidents.filter((i) => i.kind === "policy").reduce((x, i) => x + i.savedUsd, 0);
+  const net = meta.allocators.reduce((x, a) => {
+    const e = kpis.find((k) => k.mode === "ENFORCE" && lc(k.vault) === lc(a.enforceVault));
+    const sh = kpis.find((k) => k.mode === "SHADOW" && lc(k.vault) === lc(a.shadowVault));
+    return x + BigInt(e?.pnl ?? "0") - BigInt(sh?.pnl ?? "0");
+  }, 0n);
+  return {
+    totalUsdWei: total.toString(),
+    totalUsd: Number(total) / 1e18,
+    policyCostUsd,
+    incidents,
+    perAllocator,
+    netRunDifferenceUsd: Number(net) / 1e18,
+  };
 }
 
-/** token1 (sUSDe) wei -> USD via NAV (USDe ~= 1 USD). */
-export function usd(token1Wei: bigint, navRate: bigint): number {
-  return Number((token1Wei * navRate) / 10n ** 18n) / 1e18;
-}
+/** Rejections caused by the price/oracle checks: these are the moves a manipulator wants. */
+const MANIPULATION = new Set<ReasonName>(["ORACLE_STALE", "OUT_OF_BAND", "EXEC_DEVIATION", "INTRA_BLOCK", "NOT_CONTAINED"]);
 
-/** Own liquidity value (token1 at NAV) inside [center - w, center + w]. */
-function depthWithin(h: VaultHoldings, center: number, w: number, navTick: number): bigint {
+/** Own liquidity value (USD wei at NAV) inside [center - w, center + w]. */
+function depthWithin(h: VaultHoldings, center: number, w: number, nav: bigint, assetIs0: boolean): bigint {
   const lo = center - w;
   const hi = center + w;
   const sp = sqrtPriceAtTick(center);
-  const sNav = sqrtPriceAtTick(navTick);
   let v = 0n;
   for (const [liq, l, u] of [
     [BigInt(h.baseLiquidity), h.baseL, h.baseU],
@@ -228,7 +330,7 @@ function depthWithin(h: VaultHoldings, center: number, w: number, navTick: numbe
     const cu = Math.min(u, hi);
     if (cl >= cu) continue;
     const [a0, a1] = amountsForLiquidity(sp, liq, cl, cu);
-    v += a1 + toToken1(sNav, a0);
+    v += assetIs0 ? a0 + (a1 * nav) / 10n ** 18n : a1 + (a0 * nav) / 10n ** 18n;
   }
   return v;
 }
