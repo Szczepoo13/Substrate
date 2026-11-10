@@ -127,19 +127,30 @@ export async function pendingFees(ctx: Ctx, stateSlot: bigint, owner: Address, l
   // slot0: sqrtPrice(160) | tick(24) | ...
   let tick = Number((s0 >> 160n) & 0xffffffn);
   if (tick >= 0x800000) tick -= 0x1000000;
-  let in0: bigint;
-  let in1: bigint;
-  if (tick < l) {
-    in0 = sub(lo0, up0);
-    in1 = sub(lo1, up1);
-  } else if (tick >= u) {
-    in0 = sub(up0, lo0);
-    in1 = sub(up1, lo1);
-  } else {
-    in0 = sub(sub(g0, lo0), up0);
-    in1 = sub(sub(g1, lo1), up1);
-  }
-  return [(sub(in0, last0) * liq) / Q128, (sub(in1, last1) * liq) / Q128];
+  const [in0, in1] = feeGrowthInside(tick, l, u, g0, g1, lo0, lo1, up0, up1);
+  return [feesOwed(liq, in0, last0), feesOwed(liq, in1, last1)];
+}
+
+/** StateLibrary.getFeeGrowthInside (unchecked uint256 math). */
+export function feeGrowthInside(
+  tick: number,
+  l: number,
+  u: number,
+  g0: bigint,
+  g1: bigint,
+  lo0: bigint,
+  lo1: bigint,
+  up0: bigint,
+  up1: bigint,
+): [bigint, bigint] {
+  if (tick < l) return [sub(lo0, up0), sub(lo1, up1)];
+  if (tick >= u) return [sub(up0, lo0), sub(up1, lo1)];
+  return [sub(sub(g0, lo0), up0), sub(sub(g1, lo1), up1)];
+}
+
+/** Position fee accounting: liquidity * (inside - insideLast) / 2^128, with uint256 wrap-around. */
+export function feesOwed(liq: bigint, inside: bigint, last: bigint): bigint {
+  return (sub(inside, last) * liq) / Q128;
 }
 
 export async function approve(ctx: Ctx, account: Account, token: Address, spender: Address) {

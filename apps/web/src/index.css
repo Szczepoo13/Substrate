@@ -90,3 +90,20 @@ body {
 input[type="range"] {
   accent-color: var(--accent);
 }
+
+/* Demo Day projector view: bigger type, same components */
+.stage {
+  font-size: 1.2rem;
+}
+.stage h2,
+.stage h3 {
+  font-size: 1.35rem;
+}
+@media print {
+  header button {
+    display: none;
+  }
+  body {
+    background: white;
+  }
+}

@@ -10,7 +10,7 @@ const ctx = makeCtx();
 const w = await buildWorld(ctx);
 const sim = new ReactiveSim(w);
 await sim.deploy();
-console.log("maxPublicRebaseNavBps", sim.maxPublicRebaseNavBps, "lastRate", sim.lastRate);
+console.log("maxPublicRebaseNavBps", sim.maxPublicRebaseNavBps, "lastRate", sim.logic.lastRate);
 for (const a of w.allocators) {
   const n = await ctx.pub.readContract({ address: a.enforceVault, abi: mandateVaultAbi, functionName: "needsRebase" });
   console.log(a.label, "needsRebase", n);

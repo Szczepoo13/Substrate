@@ -7,7 +7,8 @@
   "scripts": {
     "build": "tsc --noEmit -p .",
     "demo": "tsx src/demo.ts",
-    "replay-export": "tsx src/replay-export.ts"
+    "replay-export": "tsx src/replay-export.ts",
+    "test": "tsx --test test/*.test.ts"
   },
   "dependencies": {
     "@substrate/abi": "workspace:*",

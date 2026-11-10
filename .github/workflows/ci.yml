@@ -1,0 +1,65 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  contracts:
+    name: contracts (unit, invariants, fmt)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: foundry-rs/foundry-toolchain@v1
+      - name: fmt
+        working-directory: contracts
+        run: forge fmt --check
+      - name: build
+        working-directory: contracts
+        run: forge build
+      - name: test (no fork)
+        working-directory: contracts
+        run: forge test --no-match-path "test/fork/*" --no-match-contract HeadlineForkTest
+
+  fork:
+    name: contracts (mainnet fork, real sUSDe/USDe)
+    runs-on: ubuntu-latest
+    # public archive RPCs rate-limit; set the MAINNET_RPC_URL secret for a stable run
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: foundry-rs/foundry-toolchain@v1
+      - name: fork tests
+        working-directory: contracts
+        env:
+          MAINNET_RPC_URL: ${{ secrets.MAINNET_RPC_URL || 'https://eth.drpc.org' }}
+        run: forge test --match-path "test/fork/*" && forge test --match-contract HeadlineForkTest
+
+  offchain:
+    name: off-chain (typecheck, tests, web build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: foundry-rs/foundry-toolchain@v1
+      - name: forge build (ABIs for @substrate/abi)
+        working-directory: contracts
+        run: forge build
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r build
+      - run: pnpm -r test
+      - name: no LLM key in the web bundle
+        run: "! grep -riE 'sk-ant|ANTHROPIC' apps/web/dist/"

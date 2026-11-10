@@ -12,7 +12,7 @@ import type { Ctx } from "./env.ts";
 import { accounts, setBalance } from "./env.ts";
 import { mandate, mine, poolState, sameBlock, send } from "./chain.ts";
 import { pushReq, type World } from "./actors.ts";
-import { navTickExact } from "@substrate/adherence";
+import { ReactiveLogic, sortEvents, type ReactiveEvent } from "./reactive-logic.ts";
 import type { Recorder } from "./recorder.ts";
 
 /** A fixed address we impersonate as the Reactive callback proxy on the fork. */
@@ -38,8 +38,7 @@ async function deploy(ctx: Ctx, name: string, abi: readonly unknown[], args: rea
 }
 
 export class ReactiveSim {
-  lastRate = 0n;
-  lastTrigger = new Map<string, bigint>();
+  logic!: ReactiveLogic;
   cursor = 0n;
   maxPublicRebaseNavBps = 5;
   beacon!: Address;
@@ -54,9 +53,20 @@ export class ReactiveSim {
     this.beacon = await deploy(ctx, "NavBeacon", navBeaconAbi, [ctx.d.susde]);
     this.navReceiver = await deploy(ctx, "ReactiveNavOracle", reactiveNavOracleAbi, [FAKE_PROXY, rate, 10n ** 15n]);
     this.trigger = await deploy(ctx, "RebaseTrigger", rebaseTriggerAbi, [FAKE_PROXY, ctx.d.factory]);
-    this.lastRate = rate;
     this.maxPublicRebaseNavBps = Number((await mandate(ctx, ctx.d.enforceHook, ctx.d.setup.enforcePoolId)).maxPublicRebaseNavBps);
     if (!Number.isFinite(this.maxPublicRebaseNavBps)) throw new Error("mandate.maxPublicRebaseNavBps unreadable");
+    this.logic = new ReactiveLogic(
+      {
+        pools: new Map([
+          [ctx.d.setup.enforcePoolId.toLowerCase(), this.w.allocators.map((a) => a.enforceVault.toLowerCase())],
+          [ctx.d.setup.shadowPoolId.toLowerCase(), this.w.allocators.map((a) => a.shadowVault.toLowerCase())],
+        ]),
+        maxPublicRebaseNavBps: this.maxPublicRebaseNavBps,
+        yieldIsCurrency1: ctx.d.usde.toLowerCase() < ctx.d.susde.toLowerCase(),
+        debounceBlocks: DEBOUNCE_BLOCKS,
+      },
+      rate,
+    );
     ctx.d.reactive = { navBeacon: this.beacon, reactiveOracle: this.navReceiver, rebaseTrigger: this.trigger, callbackProxy: FAKE_PROXY };
     await ctx.test.impersonateAccount({ address: FAKE_PROXY });
     await ctx.test.setBalance({ address: FAKE_PROXY, value: 10n ** 20n });
@@ -99,11 +109,7 @@ export class ReactiveSim {
       }),
       ctx.pub.getLogs({ address: ctx.d.poolManager, fromBlock: from, toBlock: to }),
     ]);
-    type Ev =
-      | { kind: "nav"; block: bigint; idx: number; rate: bigint; ts: bigint }
-      | { kind: "rebased"; block: bigint; idx: number; vault: string }
-      | { kind: "swap"; block: bigint; idx: number; id: string; tick: number };
-    const evs: Ev[] = [];
+    const evs: ReactiveEvent[] = [];
     for (const l of navLogs) evs.push({ kind: "nav", block: l.blockNumber!, idx: l.logIndex!, rate: l.args.rate!, ts: l.args.ts! });
     for (const l of rebased) evs.push({ kind: "rebased", block: l.blockNumber!, idx: l.logIndex!, vault: l.address.toLowerCase() });
     for (const l of swapLogs) {
@@ -111,47 +117,20 @@ export class ReactiveSim {
         const ev = decodeEventLog({ abi: iPoolManagerAbi, data: l.data, topics: l.topics });
         if (ev.eventName !== "Swap") continue;
         const a = ev.args as unknown as { id: Hex; tick: number };
-        evs.push({ kind: "swap", block: l.blockNumber!, idx: l.logIndex!, id: a.id.toLowerCase(), tick: Number(a.tick) });
+        evs.push({ kind: "swap", block: l.blockNumber!, idx: l.logIndex!, poolId: a.id.toLowerCase(), tick: Number(a.tick) });
       } catch {
         // not a PoolManager event we care about
       }
     }
-    evs.sort((x, y) => (x.block === y.block ? x.idx - y.idx : x.block < y.block ? -1 : 1));
-
-    const pools = new Map<string, Address[]>([
-      [ctx.d.setup.enforcePoolId.toLowerCase(), this.w.allocators.map((a) => a.enforceVault)],
-      [ctx.d.setup.shadowPoolId.toLowerCase(), this.w.allocators.map((a) => a.shadowVault)],
-    ]);
-    const assetIs0 = ctx.d.usde.toLowerCase() < ctx.d.susde.toLowerCase();
-    // the RVM only knows the NAV it relayed, not the destination oracle
-    let navTick = navTickExact(this.lastRate, assetIs0); // yield is currency1 iff the asset is currency0; integer port of MandateLib.navTicks, as react() does
     if (process.env.SIM_DEBUG) console.log("events", evs.length, "from", from, "to", to);
-
-    for (const e of evs) {
-      if (e.kind === "nav") {
-        this.lastRate = e.rate;
-        navTick = navTickExact(e.rate, assetIs0);
-        await this.callback(
-          this.navReceiver,
-          encodeFunctionData({ abi: reactiveNavOracleAbi, functionName: "receiveRate", args: [accounts.owner.address, e.rate, e.ts] }),
-        );
+    for (const e of sortEvents(evs)) {
+      for (const cb of this.logic.apply(e)) {
+        const data =
+          cb.kind === "receiveRate"
+            ? encodeFunctionData({ abi: reactiveNavOracleAbi, functionName: "receiveRate", args: [accounts.owner.address, cb.rate, cb.ts] })
+            : encodeFunctionData({ abi: rebaseTriggerAbi, functionName: "trigger", args: [accounts.owner.address, cb.vault as Address] });
+        await this.callback(cb.kind === "receiveRate" ? this.navReceiver : this.trigger, data);
         callbacks++;
-      } else if (e.kind === "rebased") {
-        this.lastTrigger.set(e.vault, e.block);
-      } else {
-        const vaults = pools.get(e.id);
-        if (!vaults || Math.abs(e.tick - navTick) > this.maxPublicRebaseNavBps) continue;
-        for (const v of vaults) {
-          const key = v.toLowerCase();
-          const last = this.lastTrigger.get(key);
-          if (last !== undefined && e.block < last + DEBOUNCE_BLOCKS) continue;
-          this.lastTrigger.set(key, e.block);
-          await this.callback(
-            this.trigger,
-            encodeFunctionData({ abi: rebaseTriggerAbi, functionName: "trigger", args: [accounts.owner.address, v] }),
-          );
-          callbacks++;
-        }
       }
     }
     return callbacks;

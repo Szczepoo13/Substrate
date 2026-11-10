@@ -18,6 +18,7 @@ import { Receipts } from "@/components/Receipts";
 import { AgentPanel } from "@/components/AgentPanel";
 import { ReactivePanel } from "@/components/ReactivePanel";
 import { ReplayControls } from "@/components/ReplayControls";
+import { Certificate } from "@/components/Certificate";
 
 type Theme = "light" | "dark";
 
@@ -46,8 +47,16 @@ function useTheme(): [Theme, () => void] {
   return [theme, () => setTheme((t) => (t === "dark" ? "light" : "dark"))];
 }
 
+function param(name: string): string | null {
+  return new URLSearchParams(window.location.search).get(name);
+}
+
 export default function App() {
   const live = isLiveMode();
+  // ?stage=1: Demo Day projector view (timeline, chart, verdict, $ blocked only; big type; autoplay)
+  const [stage, setStage] = useState(() => param("stage") === "1");
+  // ?cert=<allocator address | vault | label>: printable allocator record
+  const cert = param("cert");
   const [theme, toggleTheme] = useTheme();
 
   const replayQ = useQuery({ queryKey: ["recording"], queryFn: loadRecording, enabled: !live, staleTime: Infinity });
@@ -69,7 +78,7 @@ export default function App() {
     const p = new URLSearchParams(window.location.search).get("step");
     return p === "end" ? Number.MAX_SAFE_INTEGER : Math.max(0, Number(p ?? 0) || 0);
   });
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState(() => param("stage") === "1");
   const [speed, setSpeed] = useState(1);
   const n = rec?.frames.length ?? 0;
   useEffect(() => {
@@ -109,6 +118,16 @@ export default function App() {
                 <Badge>KPIs from logs</Badge>
               </span>
             </Tip>
+            {!cert && (
+              <Button size="sm" variant="ghost" onClick={() => setStage((v) => !v)} aria-label="Toggle stage mode">
+                {stage ? "▣ Full view" : "▶ Stage"}
+              </Button>
+            )}
+            {cert && (
+              <a className="text-xs underline" href="?">
+                ← dashboard
+              </a>
+            )}
             <Button size="sm" variant="ghost" onClick={toggleTheme} aria-label="Toggle theme">
               {theme === "dark" ? "☀ Light" : "☾ Dark"}
             </Button>
@@ -123,6 +142,21 @@ export default function App() {
           </div>
         ) : !model ? (
           <div className="grid h-[60vh] place-items-center text-sm text-muted">{live ? "Connecting to the chain…" : "Loading the recorded run…"}</div>
+        ) : cert ? (
+          <Certificate model={model} who={cert} />
+        ) : stage ? (
+          <main className="stage space-y-5">
+            <ReplayControls frames={model.rec.frames} idx={at} setIdx={setIdx} playing={playing} setPlaying={setPlaying} speed={speed} setSpeed={setSpeed} live={live} />
+            <div className="grid gap-5 lg:grid-cols-5">
+              <div className="min-w-0 lg:col-span-3">
+                <PriceChart model={model} idx={at} />
+              </div>
+              <div className="min-w-0 space-y-5 lg:col-span-2">
+                <VerdictCard model={model} idx={at} />
+                <BlockedCounter model={model} idx={at} />
+              </div>
+            </div>
+          </main>
         ) : (
           <main className="space-y-4">
             <ReplayControls frames={model.rec.frames} idx={at} setIdx={setIdx} playing={playing} setPlaying={setPlaying} speed={speed} setSpeed={setSpeed} live={live} />

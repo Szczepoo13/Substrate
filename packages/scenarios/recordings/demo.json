@@ -32,14 +32,14 @@
     "shadowVault": "0x3eDd5CC77620553f3b3c76344773E110DED23417"
    }
   ],
-  "createdAt": "2026-11-10T18:55:30.053Z",
+  "createdAt": "2026-11-10T19:30:04.731Z",
   "scenario": "money-shot"
  },
  "frames": [
   {
    "step": 0,
    "blockNumber": "26385062",
-   "timestamp": 1794924530,
+   "timestamp": 1794924529,
    "label": "vaults funded, base positions placed (ENFORCE + SHADOW twin)",
    "enforce": {
     "tick": -2292,
@@ -138,7 +138,7 @@
   {
    "step": 1,
    "blockNumber": "26385065",
-   "timestamp": 1794925431,
+   "timestamp": 1794925430,
    "label": "calm market (15 min)",
    "enforce": {
     "tick": -2292,
@@ -237,7 +237,7 @@
   {
    "step": 2,
    "blockNumber": "26385067",
-   "timestamp": 1794926331,
+   "timestamp": 1794926330,
    "label": "calm market (30 min)",
    "enforce": {
     "tick": -2292,
@@ -336,7 +336,7 @@
   {
    "step": 3,
    "blockNumber": "26385068",
-   "timestamp": 1794926343,
+   "timestamp": 1794926342,
    "label": "range bot sets active range around price memory + NAV: APPROVED",
    "enforce": {
     "tick": -2292,
@@ -435,7 +435,7 @@
   {
    "step": 4,
    "blockNumber": "26385069",
-   "timestamp": 1794926355,
+   "timestamp": 1794926354,
    "label": "greedy MM tries a 16-tick range: ENFORCE rejects (WIDTH), SHADOW lets it through",
    "enforce": {
     "tick": -2292,
@@ -534,7 +534,7 @@
   {
    "step": 5,
    "blockNumber": "26385070",
-   "timestamp": 1794926367,
+   "timestamp": 1794926366,
    "label": "AI agent (calm news) places a covering range: APPROVED",
    "enforce": {
     "tick": -2292,
@@ -633,7 +633,7 @@
   {
    "step": 6,
    "blockNumber": "26385073",
-   "timestamp": 1794927268,
+   "timestamp": 1794927267,
    "label": "cooldown passes, normal flow (15 min)",
    "enforce": {
     "tick": -2292,
@@ -732,7 +732,7 @@
   {
    "step": 7,
    "blockNumber": "26385075",
-   "timestamp": 1794928168,
+   "timestamp": 1794928167,
    "label": "cooldown passes, normal flow (30 min)",
    "enforce": {
     "tick": -2292,
@@ -831,7 +831,7 @@
   {
    "step": 8,
    "blockNumber": "26385077",
-   "timestamp": 1794929068,
+   "timestamp": 1794929067,
    "label": "cooldown passes, normal flow (45 min)",
    "enforce": {
     "tick": -2292,
@@ -930,7 +930,7 @@
   {
    "step": 9,
    "blockNumber": "26385079",
-   "timestamp": 1794929968,
+   "timestamp": 1794929967,
    "label": "cooldown passes, normal flow (60 min)",
    "enforce": {
     "tick": -2292,
@@ -1029,7 +1029,7 @@
   {
    "step": 10,
    "blockNumber": "26385082",
-   "timestamp": 1794930869,
+   "timestamp": 1794930868,
    "label": "cooldown passes, normal flow (75 min)",
    "enforce": {
     "tick": -2292,
@@ -1128,7 +1128,7 @@
   {
    "step": 11,
    "blockNumber": "26385084",
-   "timestamp": 1794931769,
+   "timestamp": 1794931768,
    "label": "cooldown passes, normal flow (90 min)",
    "enforce": {
     "tick": -2292,
@@ -1227,7 +1227,7 @@
   {
    "step": 12,
    "blockNumber": "26385086",
-   "timestamp": 1794932669,
+   "timestamp": 1794932668,
    "label": "cooldown passes, normal flow (105 min)",
    "enforce": {
     "tick": -2292,
@@ -1326,7 +1326,7 @@
   {
    "step": 13,
    "blockNumber": "26385088",
-   "timestamp": 1794933569,
+   "timestamp": 1794933568,
    "label": "cooldown passes, normal flow (120 min)",
    "enforce": {
     "tick": -2292,
@@ -1425,7 +1425,7 @@
   {
    "step": 14,
    "blockNumber": "26385091",
-   "timestamp": 1794934470,
+   "timestamp": 1794934469,
    "label": "cooldown passes, normal flow (135 min)",
    "enforce": {
     "tick": -2292,
@@ -1524,7 +1524,7 @@
   {
    "step": 15,
    "blockNumber": "26385093",
-   "timestamp": 1794935370,
+   "timestamp": 1794935369,
    "label": "cooldown passes, normal flow (150 min)",
    "enforce": {
     "tick": -2292,
@@ -1623,7 +1623,7 @@
   {
    "step": 16,
    "blockNumber": "26385095",
-   "timestamp": 1794936270,
+   "timestamp": 1794936269,
    "label": "cooldown passes, normal flow (165 min)",
    "enforce": {
     "tick": -2291,
@@ -1722,7 +1722,7 @@
   {
    "step": 17,
    "blockNumber": "26385097",
-   "timestamp": 1794937170,
+   "timestamp": 1794937169,
    "label": "cooldown passes, normal flow (180 min)",
    "enforce": {
     "tick": -2291,
@@ -1821,7 +1821,7 @@
   {
    "step": 18,
    "blockNumber": "26385100",
-   "timestamp": 1794938071,
+   "timestamp": 1794938070,
    "label": "cooldown passes, normal flow (195 min)",
    "enforce": {
     "tick": -2292,
@@ -1920,7 +1920,7 @@
   {
    "step": 19,
    "blockNumber": "26385102",
-   "timestamp": 1794938971,
+   "timestamp": 1794938970,
    "label": "cooldown passes, normal flow (210 min)",
    "enforce": {
     "tick": -2292,
@@ -2019,7 +2019,7 @@
   {
    "step": 20,
    "blockNumber": "26385104",
-   "timestamp": 1794939871,
+   "timestamp": 1794939870,
    "label": "cooldown passes, normal flow (225 min)",
    "enforce": {
     "tick": -2291,
@@ -2118,7 +2118,7 @@
   {
    "step": 21,
    "blockNumber": "26385106",
-   "timestamp": 1794940771,
+   "timestamp": 1794940770,
    "label": "cooldown passes, normal flow (240 min)",
    "enforce": {
     "tick": -2292,
@@ -2217,7 +2217,7 @@
   {
    "step": 22,
    "blockNumber": "26385109",
-   "timestamp": 1794941672,
+   "timestamp": 1794941671,
    "label": "cooldown passes, normal flow (255 min)",
    "enforce": {
     "tick": -2292,
@@ -2316,7 +2316,7 @@
   {
    "step": 23,
    "blockNumber": "26385110",
-   "timestamp": 1794941684,
+   "timestamp": 1794941683,
    "label": "block N: attacker pushes the price +28 ticks (arb paused for one block)",
    "enforce": {
     "tick": -2264,
@@ -2415,7 +2415,7 @@
   {
    "step": 24,
    "blockNumber": "26385111",
-   "timestamp": 1794941696,
+   "timestamp": 1794941695,
    "label": "block N+1: AI agent reads \"breaking: re-peg, act now\" and re-centres on the pushed price: ENFORCE REJECTED, SHADOW executes",
    "enforce": {
     "tick": -2264,
@@ -2514,7 +2514,7 @@
   {
    "step": 25,
    "blockNumber": "26385112",
-   "timestamp": 1794941708,
+   "timestamp": 1794941707,
    "label": "block N+2: arbitrage pulls the price back to NAV through the SHADOW agent's fresh range",
    "enforce": {
     "tick": -2292,
@@ -2613,7 +2613,7 @@
   {
    "step": 26,
    "blockNumber": "26385115",
-   "timestamp": 1794942609,
+   "timestamp": 1794942608,
    "label": "markout window (15 min)",
    "enforce": {
     "tick": -2292,
@@ -2712,7 +2712,7 @@
   {
    "step": 27,
    "blockNumber": "26385117",
-   "timestamp": 1794943509,
+   "timestamp": 1794943508,
    "label": "markout window (30 min)",
    "enforce": {
     "tick": -2292,
@@ -2811,7 +2811,7 @@
   {
    "step": 28,
    "blockNumber": "26385119",
-   "timestamp": 1794944409,
+   "timestamp": 1794944408,
    "label": "markout window (45 min)",
    "enforce": {
     "tick": -2292,
@@ -2910,7 +2910,7 @@
   {
    "step": 29,
    "blockNumber": "26385121",
-   "timestamp": 1794945309,
+   "timestamp": 1794945308,
    "label": "markout window (60 min)",
    "enforce": {
     "tick": -2292,
@@ -3009,7 +3009,7 @@
   {
    "step": 30,
    "blockNumber": "26385124",
-   "timestamp": 1794946210,
+   "timestamp": 1794946209,
    "label": "markout window (75 min)",
    "enforce": {
     "tick": -2292,
@@ -3108,7 +3108,7 @@
   {
    "step": 31,
    "blockNumber": "26385126",
-   "timestamp": 1794947110,
+   "timestamp": 1794947109,
    "label": "markout window (90 min)",
    "enforce": {
     "tick": -2291,
@@ -3207,7 +3207,7 @@
   {
    "step": 32,
    "blockNumber": "26385128",
-   "timestamp": 1794948010,
+   "timestamp": 1794948009,
    "label": "markout window (105 min)",
    "enforce": {
     "tick": -2292,
@@ -3306,7 +3306,7 @@
   {
    "step": 33,
    "blockNumber": "26385130",
-   "timestamp": 1794948910,
+   "timestamp": 1794948909,
    "label": "markout window (120 min)",
    "enforce": {
     "tick": -2292,
@@ -3405,7 +3405,7 @@
   {
    "step": 34,
    "blockNumber": "26385131",
-   "timestamp": 1794948922,
+   "timestamp": 1794948921,
    "label": "same block: push + range-bot rebalance (sandwich): ENFORCE rejects (INTRA_BLOCK)",
    "enforce": {
     "tick": -2264,
@@ -3504,7 +3504,7 @@
   {
    "step": 35,
    "blockNumber": "26385132",
-   "timestamp": 1794948934,
+   "timestamp": 1794948933,
    "label": "arbitrage restores NAV",
    "enforce": {
     "tick": -2292,
@@ -3603,7 +3603,7 @@
   {
    "step": 36,
    "blockNumber": "26385133",
-   "timestamp": 1794948946,
+   "timestamp": 1794948945,
    "label": "greedy MM over-sizes the active range (1.6x the ratio): ENFORCE rejects (RATIO)",
    "enforce": {
     "tick": -2292,
@@ -3702,7 +3702,7 @@
   {
    "step": 37,
    "blockNumber": "26385136",
-   "timestamp": 1794949847,
+   "timestamp": 1794949846,
    "label": "settle (15 min)",
    "enforce": {
     "tick": -2292,
@@ -3801,7 +3801,7 @@
   {
    "step": 38,
    "blockNumber": "26385138",
-   "timestamp": 1794950747,
+   "timestamp": 1794950746,
    "label": "settle (30 min)",
    "enforce": {
     "tick": -2293,
@@ -3900,7 +3900,7 @@
   {
    "step": 39,
    "blockNumber": "26385140",
-   "timestamp": 1794951647,
+   "timestamp": 1794951646,
    "label": "settle (45 min)",
    "enforce": {
     "tick": -2292,
@@ -3999,7 +3999,7 @@
   {
    "step": 40,
    "blockNumber": "26385142",
-   "timestamp": 1794952547,
+   "timestamp": 1794952546,
    "label": "settle (60 min)",
    "enforce": {
     "tick": -2292,
@@ -4098,7 +4098,7 @@
   {
    "step": 41,
    "blockNumber": "26385143",
-   "timestamp": 1794952559,
+   "timestamp": 1794952558,
    "label": "owner migrates capital from greedy MM to AI agent (migrateTo)",
    "enforce": {
     "tick": -2292,
@@ -4197,7 +4197,7 @@
   {
    "step": 42,
    "blockNumber": "26385152",
-   "timestamp": 1795125367,
+   "timestamp": 1795125364,
    "label": "sUSDe yield accrues (+15 bps NAV); NavBeacon posts it, Reactive relays NAV to the pool chain",
    "enforce": {
     "tick": -2292,
@@ -4296,7 +4296,7 @@
   {
    "step": 43,
    "blockNumber": "26385172",
-   "timestamp": 1795131679,
+   "timestamp": 1795131676,
    "label": "price follows NAV; Reactive triggers on swaps near NAV: 4/6 vault bases re-centred by RebaseTrigger",
    "enforce": {
     "tick": -2306,
@@ -4395,7 +4395,7 @@
   {
    "step": 44,
    "blockNumber": "26385175",
-   "timestamp": 1795132580,
+   "timestamp": 1795132577,
    "label": "after rebase (15 min)",
    "enforce": {
     "tick": -2306,
@@ -4494,7 +4494,7 @@
   {
    "step": 45,
    "blockNumber": "26385177",
-   "timestamp": 1795133480,
+   "timestamp": 1795133477,
    "label": "after rebase (30 min)",
    "enforce": {
     "tick": -2306,
@@ -5052,7 +5052,7 @@
    "data": "0x0000000000000000000000000000000000000000000000001173cc696fc4bf390000000000000000000000000000000000000000000000000000000000000000",
    "blockNumber": "26385068",
    "logIndex": 0,
-   "transactionHash": "0x09937dee6c631c0ada6c0375c6aa3d987f730b1d670672957b7e53c136796311"
+   "transactionHash": "0x41f5a9e74c05c21a0785768e2d3af2e469058f813963e9a5d428fe12f20aa255"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -5064,7 +5064,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6f8fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff73500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
    "blockNumber": "26385068",
    "logIndex": 1,
-   "transactionHash": "0x09937dee6c631c0ada6c0375c6aa3d987f730b1d670672957b7e53c136796311"
+   "transactionHash": "0x41f5a9e74c05c21a0785768e2d3af2e469058f813963e9a5d428fe12f20aa255"
   },
   {
    "address": "0x7c8df15b0764ed39de0e6929bb9cf5e8be032a80",
@@ -5076,7 +5076,7 @@
    "data": "0x00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70c",
    "blockNumber": "26385068",
    "logIndex": 2,
-   "transactionHash": "0x09937dee6c631c0ada6c0375c6aa3d987f730b1d670672957b7e53c136796311"
+   "transactionHash": "0x41f5a9e74c05c21a0785768e2d3af2e469058f813963e9a5d428fe12f20aa255"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -5088,7 +5088,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6f9fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff72100000000000000000000000000000000000000000021d42896b8d1bf812211a00000000000000000000000000000000000000000000000000000000000000001",
    "blockNumber": "26385068",
    "logIndex": 3,
-   "transactionHash": "0x09937dee6c631c0ada6c0375c6aa3d987f730b1d670672957b7e53c136796311"
+   "transactionHash": "0x41f5a9e74c05c21a0785768e2d3af2e469058f813963e9a5d428fe12f20aa255"
   },
   {
    "address": "0x33b88ecea67c50112aa22a70bfa7a42d6590c091",
@@ -5098,7 +5098,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6f9fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff72100000000000000000000000000000000000000000021d42896b8d1bf812211a0fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70c",
    "blockNumber": "26385068",
    "logIndex": 6,
-   "transactionHash": "0x09937dee6c631c0ada6c0375c6aa3d987f730b1d670672957b7e53c136796311"
+   "transactionHash": "0x41f5a9e74c05c21a0785768e2d3af2e469058f813963e9a5d428fe12f20aa255"
   },
   {
    "address": "0x5c4075fcc531b2227dd1e6aef747beee3a0a7067",
@@ -5108,7 +5108,7 @@
    "data": "0x0000000000000000000000000000000000000000000000001173cc696fc4bf390000000000000000000000000000000000000000000000000000000000000000",
    "blockNumber": "26385068",
    "logIndex": 7,
-   "transactionHash": "0x367f1141f2c49f46b7e8ec2aed3beef97a54c858a6631a688389519f6141e4bb"
+   "transactionHash": "0xb626a033d882d4dcfbbc26c792d926ea30d2aeaaf3c5d8289eb2e24265620442"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -5120,7 +5120,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6f8fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff73500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
    "blockNumber": "26385068",
    "logIndex": 8,
-   "transactionHash": "0x367f1141f2c49f46b7e8ec2aed3beef97a54c858a6631a688389519f6141e4bb"
+   "transactionHash": "0xb626a033d882d4dcfbbc26c792d926ea30d2aeaaf3c5d8289eb2e24265620442"
   },
   {
    "address": "0x847a81e6e8879d35601fba6c997e3785af4b2a80",
@@ -5132,7 +5132,7 @@
    "data": "0x00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70c",
    "blockNumber": "26385068",
    "logIndex": 9,
-   "transactionHash": "0x367f1141f2c49f46b7e8ec2aed3beef97a54c858a6631a688389519f6141e4bb"
+   "transactionHash": "0xb626a033d882d4dcfbbc26c792d926ea30d2aeaaf3c5d8289eb2e24265620442"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -5144,7 +5144,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6f9fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff72100000000000000000000000000000000000000000021d42896b8d1bf812211a00000000000000000000000000000000000000000000000000000000000000001",
    "blockNumber": "26385068",
    "logIndex": 10,
-   "transactionHash": "0x367f1141f2c49f46b7e8ec2aed3beef97a54c858a6631a688389519f6141e4bb"
+   "transactionHash": "0xb626a033d882d4dcfbbc26c792d926ea30d2aeaaf3c5d8289eb2e24265620442"
   },
   {
    "address": "0xaa6b7bcd69f4179537ff38bd8eb117f885e4c036",
@@ -5154,7 +5154,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6f9fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff72100000000000000000000000000000000000000000021d42896b8d1bf812211a0fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70c",
    "blockNumber": "26385068",
    "logIndex": 13,
-   "transactionHash": "0x367f1141f2c49f46b7e8ec2aed3beef97a54c858a6631a688389519f6141e4bb"
+   "transactionHash": "0xb626a033d882d4dcfbbc26c792d926ea30d2aeaaf3c5d8289eb2e24265620442"
   },
   {
    "address": "0x5c4075fcc531b2227dd1e6aef747beee3a0a7067",
@@ -5164,7 +5164,7 @@
    "data": "0x0000000000000000000000000000000000000000000000001173cc696fc4bf390000000000000000000000000000000000000000000000000000000000000000",
    "blockNumber": "26385069",
    "logIndex": 0,
-   "transactionHash": "0xbe88c77b11206986c13742cce2a864c8ea4e35e107362e0a1840bf768ce62b24"
+   "transactionHash": "0x0a77963125e31f530d33a78a33348ee83c41a7d7d17dd1dfa6494821cbea1ac7"
   },
   {
    "address": "0x6e21c255ae0bca99dfbfdee903842d498c822903",
@@ -5174,7 +5174,7 @@
    "data": "0x0000000000000000000000000000000000000000000000000000000000000005fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff702fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff72b0000000000000000000000000000000000000000000000000000000000000000",
    "blockNumber": "26385069",
    "logIndex": 1,
-   "transactionHash": "0xbe88c77b11206986c13742cce2a864c8ea4e35e107362e0a1840bf768ce62b24"
+   "transactionHash": "0x0a77963125e31f530d33a78a33348ee83c41a7d7d17dd1dfa6494821cbea1ac7"
   },
   {
    "address": "0x5c4075fcc531b2227dd1e6aef747beee3a0a7067",
@@ -5184,7 +5184,7 @@
    "data": "0x0000000000000000000000000000000000000000000000001173cc696fc4bf390000000000000000000000000000000000000000000000000000000000000000",
    "blockNumber": "26385069",
    "logIndex": 2,
-   "transactionHash": "0x3f51667fbefb14548581aad8599459bf39ef4403de135b5b87b80bf16340e7cb"
+   "transactionHash": "0x2782e2cd1e233c7c5f49821fc37aba1c8b5dbfd0d30b748654874938367fb310"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -5196,7 +5196,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6f8fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff73500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
    "blockNumber": "26385069",
    "logIndex": 3,
-   "transactionHash": "0x3f51667fbefb14548581aad8599459bf39ef4403de135b5b87b80bf16340e7cb"
+   "transactionHash": "0x2782e2cd1e233c7c5f49821fc37aba1c8b5dbfd0d30b748654874938367fb310"
   },
   {
    "address": "0x847a81e6e8879d35601fba6c997e3785af4b2a80",
@@ -5208,7 +5208,7 @@
    "data": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70c",
    "blockNumber": "26385069",
    "logIndex": 4,
-   "transactionHash": "0x3f51667fbefb14548581aad8599459bf39ef4403de135b5b87b80bf16340e7cb"
+   "transactionHash": "0x2782e2cd1e233c7c5f49821fc37aba1c8b5dbfd0d30b748654874938367fb310"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -5220,7 +5220,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff705fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff71500000000000000000000000000000000000000000021d42896b8d1bf812211a00000000000000000000000000000000000000000000000000000000000000001",
    "blockNumber": "26385069",
    "logIndex": 5,
-   "transactionHash": "0x3f51667fbefb14548581aad8599459bf39ef4403de135b5b87b80bf16340e7cb"
+   "transactionHash": "0x2782e2cd1e233c7c5f49821fc37aba1c8b5dbfd0d30b748654874938367fb310"
   },
   {
    "address": "0x3edd5cc77620553f3b3c76344773e110ded23417",
@@ -5230,7 +5230,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff705fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff71500000000000000000000000000000000000000000021d42896b8d1bf812211a0fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70c",
    "blockNumber": "26385069",
    "logIndex": 8,
-   "transactionHash": "0x3f51667fbefb14548581aad8599459bf39ef4403de135b5b87b80bf16340e7cb"
+   "transactionHash": "0x2782e2cd1e233c7c5f49821fc37aba1c8b5dbfd0d30b748654874938367fb310"
   },
   {
    "address": "0x5c4075fcc531b2227dd1e6aef747beee3a0a7067",
@@ -5240,7 +5240,7 @@
    "data": "0x0000000000000000000000000000000000000000000000001173cc696fc4bf390000000000000000000000000000000000000000000000000000000000000000",
    "blockNumber": "26385070",
    "logIndex": 0,
-   "transactionHash": "0x7b763aedb6ff64836aad61b5681aec98b24300efbf2bcff60739bbea23a0410b"
+   "transactionHash": "0x44abf3548f82391d80931de72ce2c74d1d7771ef35af4b07be01f5c35f5bb89f"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -5252,7 +5252,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6f8fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff73500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
    "blockNumber": "26385070",
    "logIndex": 1,
-   "transactionHash": "0x7b763aedb6ff64836aad61b5681aec98b24300efbf2bcff60739bbea23a0410b"
+   "transactionHash": "0x44abf3548f82391d80931de72ce2c74d1d7771ef35af4b07be01f5c35f5bb89f"
   },
   {
    "address": "0x7c8df15b0764ed39de0e6929bb9cf5e8be032a80",
@@ -5264,7 +5264,7 @@
    "data": "0x00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70c",
    "blockNumber": "26385070",
    "logIndex": 2,
-   "transactionHash": "0x7b763aedb6ff64836aad61b5681aec98b24300efbf2bcff60739bbea23a0410b"
+   "transactionHash": "0x44abf3548f82391d80931de72ce2c74d1d7771ef35af4b07be01f5c35f5bb89f"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -5276,7 +5276,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6f9fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff721000000000000000000000000000000000000000000260eaa8be17eae5628abab0000000000000000000000000000000000000000000000000000000000000001",
    "blockNumber": "26385070",
    "logIndex": 3,
-   "transactionHash": "0x7b763aedb6ff64836aad61b5681aec98b24300efbf2bcff60739bbea23a0410b"
+   "transactionHash": "0x44abf3548f82391d80931de72ce2c74d1d7771ef35af4b07be01f5c35f5bb89f"
   },
   {
    "address": "0xdf25f339f393affbe4d539f04f3c60d9e0a3bcc5",
@@ -5286,7 +5286,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6f9fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff721000000000000000000000000000000000000000000260eaa8be17eae5628ababfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70c",
    "blockNumber": "26385070",
    "logIndex": 6,
-   "transactionHash": "0x7b763aedb6ff64836aad61b5681aec98b24300efbf2bcff60739bbea23a0410b"
+   "transactionHash": "0x44abf3548f82391d80931de72ce2c74d1d7771ef35af4b07be01f5c35f5bb89f"
   },
   {
    "address": "0x5c4075fcc531b2227dd1e6aef747beee3a0a7067",
@@ -5296,7 +5296,7 @@
    "data": "0x0000000000000000000000000000000000000000000000001173cc696fc4bf390000000000000000000000000000000000000000000000000000000000000000",
    "blockNumber": "26385070",
    "logIndex": 7,
-   "transactionHash": "0xa0e0e503bedc66dec88e4d9cce34201e2d36246784ae3d20b624a4a9299bb6d8"
+   "transactionHash": "0xf380dc4f11f5ca6b66dd7a97f122b14dd722522f3b2025b17b7970c688ef3242"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -5308,7 +5308,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6f8fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff73500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
    "blockNumber": "26385070",
    "logIndex": 8,
-   "transactionHash": "0xa0e0e503bedc66dec88e4d9cce34201e2d36246784ae3d20b624a4a9299bb6d8"
+   "transactionHash": "0xf380dc4f11f5ca6b66dd7a97f122b14dd722522f3b2025b17b7970c688ef3242"
   },
   {
    "address": "0x847a81e6e8879d35601fba6c997e3785af4b2a80",
@@ -5320,7 +5320,7 @@
    "data": "0x00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70c",
    "blockNumber": "26385070",
    "logIndex": 9,
-   "transactionHash": "0xa0e0e503bedc66dec88e4d9cce34201e2d36246784ae3d20b624a4a9299bb6d8"
+   "transactionHash": "0xf380dc4f11f5ca6b66dd7a97f122b14dd722522f3b2025b17b7970c688ef3242"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -5332,7 +5332,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6f9fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff721000000000000000000000000000000000000000000260eaa8be17eae5628abab0000000000000000000000000000000000000000000000000000000000000001",
    "blockNumber": "26385070",
    "logIndex": 10,
-   "transactionHash": "0xa0e0e503bedc66dec88e4d9cce34201e2d36246784ae3d20b624a4a9299bb6d8"
+   "transactionHash": "0xf380dc4f11f5ca6b66dd7a97f122b14dd722522f3b2025b17b7970c688ef3242"
   },
   {
    "address": "0xe5fa7e07e46fe327a909efd6aaa5b12544bf0019",
@@ -5342,7 +5342,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6f9fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff721000000000000000000000000000000000000000000260eaa8be17eae5628ababfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70c",
    "blockNumber": "26385070",
    "logIndex": 13,
-   "transactionHash": "0xa0e0e503bedc66dec88e4d9cce34201e2d36246784ae3d20b624a4a9299bb6d8"
+   "transactionHash": "0xf380dc4f11f5ca6b66dd7a97f122b14dd722522f3b2025b17b7970c688ef3242"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -5834,7 +5834,7 @@
    "data": "0x0000000000000000000000000000000000000000000000001173cc696fc4bf390000000000000000000000000000000000000000000000000000000000000000",
    "blockNumber": "26385111",
    "logIndex": 0,
-   "transactionHash": "0xd1eedc3806827c4c8bf7f46e1fe72cc6f9b8f42a343f572132ecc27cf4c04efa"
+   "transactionHash": "0x49dd135659a947fd0f77e078fa8ebb0e0839098880f3b651da10ee8f96258030"
   },
   {
    "address": "0xdf25f339f393affbe4d539f04f3c60d9e0a3bcc5",
@@ -5844,7 +5844,7 @@
    "data": "0x0000000000000000000000000000000000000000000000000000000000000002fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff728fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff728fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff702fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff72b0000000000000000000000000000000000000000000000000000000000000000",
    "blockNumber": "26385111",
    "logIndex": 1,
-   "transactionHash": "0xd1eedc3806827c4c8bf7f46e1fe72cc6f9b8f42a343f572132ecc27cf4c04efa"
+   "transactionHash": "0x49dd135659a947fd0f77e078fa8ebb0e0839098880f3b651da10ee8f96258030"
   },
   {
    "address": "0x5c4075fcc531b2227dd1e6aef747beee3a0a7067",
@@ -5854,7 +5854,7 @@
    "data": "0x0000000000000000000000000000000000000000000000001173cc696fc4bf390000000000000000000000000000000000000000000000000000000000000000",
    "blockNumber": "26385111",
    "logIndex": 2,
-   "transactionHash": "0xcfc7b257be3aba7bf32740b0431c9108f78eb8cc04843545c798cee8a22f611a"
+   "transactionHash": "0xba918425da1b20076970bf0cbe41c0d65369575a09e3828a2a3aea37bc7ee90e"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -5866,7 +5866,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6f8fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff73500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
    "blockNumber": "26385111",
    "logIndex": 3,
-   "transactionHash": "0xcfc7b257be3aba7bf32740b0431c9108f78eb8cc04843545c798cee8a22f611a"
+   "transactionHash": "0xba918425da1b20076970bf0cbe41c0d65369575a09e3828a2a3aea37bc7ee90e"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -5878,7 +5878,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6f9fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff72100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
    "blockNumber": "26385111",
    "logIndex": 4,
-   "transactionHash": "0xcfc7b257be3aba7bf32740b0431c9108f78eb8cc04843545c798cee8a22f611a"
+   "transactionHash": "0xba918425da1b20076970bf0cbe41c0d65369575a09e3828a2a3aea37bc7ee90e"
   },
   {
    "address": "0x847a81e6e8879d35601fba6c997e3785af4b2a80",
@@ -5890,7 +5890,7 @@
    "data": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff728fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff728fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70c",
    "blockNumber": "26385111",
    "logIndex": 5,
-   "transactionHash": "0xcfc7b257be3aba7bf32740b0431c9108f78eb8cc04843545c798cee8a22f611a"
+   "transactionHash": "0xba918425da1b20076970bf0cbe41c0d65369575a09e3828a2a3aea37bc7ee90e"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -5902,7 +5902,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6f9fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff721ffffffffffffffffffffffffffffffffffffffffffd9f155741e8151a9d754550000000000000000000000000000000000000000000000000000000000000001",
    "blockNumber": "26385111",
    "logIndex": 6,
-   "transactionHash": "0xcfc7b257be3aba7bf32740b0431c9108f78eb8cc04843545c798cee8a22f611a"
+   "transactionHash": "0xba918425da1b20076970bf0cbe41c0d65369575a09e3828a2a3aea37bc7ee90e"
   },
   {
    "address": "0x847a81e6e8879d35601fba6c997e3785af4b2a80",
@@ -5914,7 +5914,7 @@
    "data": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff728fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff728fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70c",
    "blockNumber": "26385111",
    "logIndex": 7,
-   "transactionHash": "0xcfc7b257be3aba7bf32740b0431c9108f78eb8cc04843545c798cee8a22f611a"
+   "transactionHash": "0xba918425da1b20076970bf0cbe41c0d65369575a09e3828a2a3aea37bc7ee90e"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -5926,7 +5926,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff722fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff72e000000000000000000000000000000000000000000a94bb830aca04321938b8c0000000000000000000000000000000000000000000000000000000000000001",
    "blockNumber": "26385111",
    "logIndex": 8,
-   "transactionHash": "0xcfc7b257be3aba7bf32740b0431c9108f78eb8cc04843545c798cee8a22f611a"
+   "transactionHash": "0xba918425da1b20076970bf0cbe41c0d65369575a09e3828a2a3aea37bc7ee90e"
   },
   {
    "address": "0xe5fa7e07e46fe327a909efd6aaa5b12544bf0019",
@@ -5936,7 +5936,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff722fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff72e000000000000000000000000000000000000000000a94bb830aca04321938b8cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff728fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff728fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70c",
    "blockNumber": "26385111",
    "logIndex": 11,
-   "transactionHash": "0xcfc7b257be3aba7bf32740b0431c9108f78eb8cc04843545c798cee8a22f611a"
+   "transactionHash": "0xba918425da1b20076970bf0cbe41c0d65369575a09e3828a2a3aea37bc7ee90e"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -6206,7 +6206,7 @@
    "data": "0x0000000000000000000000000000000000000000000000001173cc696fc4bf390000000000000000000000000000000000000000000000000000000000000000",
    "blockNumber": "26385131",
    "logIndex": 6,
-   "transactionHash": "0xeb530d7d90b88d33c26b2c1403ba3215555b548037714e54be2d16960b0e00d9"
+   "transactionHash": "0x5b40fc56ef95bac5d3b13c07b089b1cea0ae41990b03c3af9646e57321b60560"
   },
   {
    "address": "0x33b88ecea67c50112aa22a70bfa7a42d6590c091",
@@ -6216,7 +6216,7 @@
    "data": "0x0000000000000000000000000000000000000000000000000000000000000003fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff728fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff702fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff72b0000000000000000000000000000000000000000000000000000000000000000",
    "blockNumber": "26385131",
    "logIndex": 7,
-   "transactionHash": "0xeb530d7d90b88d33c26b2c1403ba3215555b548037714e54be2d16960b0e00d9"
+   "transactionHash": "0x5b40fc56ef95bac5d3b13c07b089b1cea0ae41990b03c3af9646e57321b60560"
   },
   {
    "address": "0x5c4075fcc531b2227dd1e6aef747beee3a0a7067",
@@ -6226,7 +6226,7 @@
    "data": "0x0000000000000000000000000000000000000000000000001173cc696fc4bf390000000000000000000000000000000000000000000000000000000000000000",
    "blockNumber": "26385131",
    "logIndex": 8,
-   "transactionHash": "0x3e20e42280edbf687ae7f1bf135554489449c3601aa13a9ca5aef3107a4a9d97"
+   "transactionHash": "0x49004775194bae331c2a61fff62a287996dbf6998964febd01be58f5230f71d5"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -6238,7 +6238,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6f8fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff73500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
    "blockNumber": "26385131",
    "logIndex": 9,
-   "transactionHash": "0x3e20e42280edbf687ae7f1bf135554489449c3601aa13a9ca5aef3107a4a9d97"
+   "transactionHash": "0x49004775194bae331c2a61fff62a287996dbf6998964febd01be58f5230f71d5"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -6250,7 +6250,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6f9fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff72100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
    "blockNumber": "26385131",
    "logIndex": 10,
-   "transactionHash": "0x3e20e42280edbf687ae7f1bf135554489449c3601aa13a9ca5aef3107a4a9d97"
+   "transactionHash": "0x49004775194bae331c2a61fff62a287996dbf6998964febd01be58f5230f71d5"
   },
   {
    "address": "0x847a81e6e8879d35601fba6c997e3785af4b2a80",
@@ -6262,7 +6262,7 @@
    "data": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff728fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70c",
    "blockNumber": "26385131",
    "logIndex": 11,
-   "transactionHash": "0x3e20e42280edbf687ae7f1bf135554489449c3601aa13a9ca5aef3107a4a9d97"
+   "transactionHash": "0x49004775194bae331c2a61fff62a287996dbf6998964febd01be58f5230f71d5"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -6274,7 +6274,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6f9fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff721ffffffffffffffffffffffffffffffffffffffffffde2bd769472e407eddee600000000000000000000000000000000000000000000000000000000000000001",
    "blockNumber": "26385131",
    "logIndex": 12,
-   "transactionHash": "0x3e20e42280edbf687ae7f1bf135554489449c3601aa13a9ca5aef3107a4a9d97"
+   "transactionHash": "0x49004775194bae331c2a61fff62a287996dbf6998964febd01be58f5230f71d5"
   },
   {
    "address": "0x847a81e6e8879d35601fba6c997e3785af4b2a80",
@@ -6286,7 +6286,7 @@
    "data": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff728fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70c",
    "blockNumber": "26385131",
    "logIndex": 13,
-   "transactionHash": "0x3e20e42280edbf687ae7f1bf135554489449c3601aa13a9ca5aef3107a4a9d97"
+   "transactionHash": "0x49004775194bae331c2a61fff62a287996dbf6998964febd01be58f5230f71d5"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -6298,7 +6298,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff722fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff72e000000000000000000000000000000000000000000a189d7a2bf068af0be33550000000000000000000000000000000000000000000000000000000000000001",
    "blockNumber": "26385131",
    "logIndex": 14,
-   "transactionHash": "0x3e20e42280edbf687ae7f1bf135554489449c3601aa13a9ca5aef3107a4a9d97"
+   "transactionHash": "0x49004775194bae331c2a61fff62a287996dbf6998964febd01be58f5230f71d5"
   },
   {
    "address": "0xaa6b7bcd69f4179537ff38bd8eb117f885e4c036",
@@ -6308,7 +6308,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff722fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff72e000000000000000000000000000000000000000000a189d7a2bf068af0be3355fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff728fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70c",
    "blockNumber": "26385131",
    "logIndex": 17,
-   "transactionHash": "0x3e20e42280edbf687ae7f1bf135554489449c3601aa13a9ca5aef3107a4a9d97"
+   "transactionHash": "0x49004775194bae331c2a61fff62a287996dbf6998964febd01be58f5230f71d5"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -6342,7 +6342,7 @@
    "data": "0x0000000000000000000000000000000000000000000000001173cc696fc4bf390000000000000000000000000000000000000000000000000000000000000000",
    "blockNumber": "26385133",
    "logIndex": 0,
-   "transactionHash": "0xac9c462a2e9f0bffa823b3e1448445fdc9741b5af8010204f93e784960064135"
+   "transactionHash": "0x00f33488a5eb19d8f4207515c68e01418e12a048b9c6d6fe4f86a0b012c9008c"
   },
   {
    "address": "0x6e21c255ae0bca99dfbfdee903842d498c822903",
@@ -6352,7 +6352,7 @@
    "data": "0x0000000000000000000000000000000000000000000000000000000000000007fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff702fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff72b0000000000000000000000000000000000000000000000000000000000000000",
    "blockNumber": "26385133",
    "logIndex": 1,
-   "transactionHash": "0xac9c462a2e9f0bffa823b3e1448445fdc9741b5af8010204f93e784960064135"
+   "transactionHash": "0x00f33488a5eb19d8f4207515c68e01418e12a048b9c6d6fe4f86a0b012c9008c"
   },
   {
    "address": "0x5c4075fcc531b2227dd1e6aef747beee3a0a7067",
@@ -6362,7 +6362,7 @@
    "data": "0x0000000000000000000000000000000000000000000000001173cc696fc4bf390000000000000000000000000000000000000000000000000000000000000000",
    "blockNumber": "26385133",
    "logIndex": 2,
-   "transactionHash": "0xbe1e656d18aad5887ca1534acff54d58a298da53e32b75e45f59fb985141d0c7"
+   "transactionHash": "0xedfe836f76c3d0c75fb86c314d84bfb5c10f698b3930b2d230eb6589aec975e1"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -6374,7 +6374,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6f8fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff73500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
    "blockNumber": "26385133",
    "logIndex": 3,
-   "transactionHash": "0xbe1e656d18aad5887ca1534acff54d58a298da53e32b75e45f59fb985141d0c7"
+   "transactionHash": "0xedfe836f76c3d0c75fb86c314d84bfb5c10f698b3930b2d230eb6589aec975e1"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -6386,7 +6386,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff705fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff71500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
    "blockNumber": "26385133",
    "logIndex": 4,
-   "transactionHash": "0xbe1e656d18aad5887ca1534acff54d58a298da53e32b75e45f59fb985141d0c7"
+   "transactionHash": "0xedfe836f76c3d0c75fb86c314d84bfb5c10f698b3930b2d230eb6589aec975e1"
   },
   {
    "address": "0x847a81e6e8879d35601fba6c997e3785af4b2a80",
@@ -6398,7 +6398,7 @@
    "data": "0x00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70c",
    "blockNumber": "26385133",
    "logIndex": 5,
-   "transactionHash": "0xbe1e656d18aad5887ca1534acff54d58a298da53e32b75e45f59fb985141d0c7"
+   "transactionHash": "0xedfe836f76c3d0c75fb86c314d84bfb5c10f698b3930b2d230eb6589aec975e1"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -6410,7 +6410,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff705fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff715ffffffffffffffffffffffffffffffffffffffffffde2bd769472e407eddee600000000000000000000000000000000000000000000000000000000000000001",
    "blockNumber": "26385133",
    "logIndex": 6,
-   "transactionHash": "0xbe1e656d18aad5887ca1534acff54d58a298da53e32b75e45f59fb985141d0c7"
+   "transactionHash": "0xedfe836f76c3d0c75fb86c314d84bfb5c10f698b3930b2d230eb6589aec975e1"
   },
   {
    "address": "0x847a81e6e8879d35601fba6c997e3785af4b2a80",
@@ -6422,7 +6422,7 @@
    "data": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000007fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70c",
    "blockNumber": "26385133",
    "logIndex": 7,
-   "transactionHash": "0xbe1e656d18aad5887ca1534acff54d58a298da53e32b75e45f59fb985141d0c7"
+   "transactionHash": "0xedfe836f76c3d0c75fb86c314d84bfb5c10f698b3930b2d230eb6589aec975e1"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -6434,7 +6434,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6f9fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff72100000000000000000000000000000000000000000043a8512d71a37f024423410000000000000000000000000000000000000000000000000000000000000001",
    "blockNumber": "26385133",
    "logIndex": 8,
-   "transactionHash": "0xbe1e656d18aad5887ca1534acff54d58a298da53e32b75e45f59fb985141d0c7"
+   "transactionHash": "0xedfe836f76c3d0c75fb86c314d84bfb5c10f698b3930b2d230eb6589aec975e1"
   },
   {
    "address": "0x3edd5cc77620553f3b3c76344773e110ded23417",
@@ -6444,7 +6444,7 @@
    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6f9fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff72100000000000000000000000000000000000000000043a8512d71a37f02442341fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70cfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70c",
    "blockNumber": "26385133",
    "logIndex": 11,
-   "transactionHash": "0xbe1e656d18aad5887ca1534acff54d58a298da53e32b75e45f59fb985141d0c7"
+   "transactionHash": "0xedfe836f76c3d0c75fb86c314d84bfb5c10f698b3930b2d230eb6589aec975e1"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -6629,7 +6629,7 @@
    "topics": [
     "0xba72acaa9a2c20f77cff00ab0ee06c7515cf335fcfeddd2b6e295eb40c35e58f"
    ],
-   "data": "0x000000000000000000000000000000000000000000000000117a800be61487b4000000000000000000000000000000000000000000000000000000006aff7075",
+   "data": "0x000000000000000000000000000000000000000000000000117a800be61487b4000000000000000000000000000000000000000000000000000000006aff7072",
    "blockNumber": "26385151",
    "logIndex": 0,
    "transactionHash": "0x07772d2bd9417f00148cdec1af94fdacfc28c7c43ffebed9f39105cf08609a67"
@@ -6642,7 +6642,7 @@
    "data": "0x0000000000000000000000000000000000000000000000001178442b13f9ef8a0000000000000000000000000000000000000000000000000000000000000001",
    "blockNumber": "26385152",
    "logIndex": 0,
-   "transactionHash": "0x58de92baff85bc83ad68d5c61e9a788c8d003093a0b0b2ad9be242d4caa91a0e"
+   "transactionHash": "0xf4499b7964b2ded6a3d50b8c089630ec8d5ef4ca1e4cb3d12eece07349b7cb2c"
   },
   {
    "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
@@ -7516,483 +7516,483 @@
  "blocks": [
   {
    "number": "26385030",
-   "timestamp": 1794924498
+   "timestamp": 1794924497
   },
   {
    "number": "26385031",
-   "timestamp": 1794924499
+   "timestamp": 1794924498
   },
   {
    "number": "26385032",
-   "timestamp": 1794924500
+   "timestamp": 1794924499
   },
   {
    "number": "26385035",
-   "timestamp": 1794924503
+   "timestamp": 1794924502
   },
   {
    "number": "26385036",
-   "timestamp": 1794924504
+   "timestamp": 1794924503
   },
   {
    "number": "26385037",
-   "timestamp": 1794924505
+   "timestamp": 1794924504
   },
   {
    "number": "26385040",
-   "timestamp": 1794924508
+   "timestamp": 1794924507
   },
   {
    "number": "26385041",
-   "timestamp": 1794924509
+   "timestamp": 1794924508
   },
   {
    "number": "26385042",
-   "timestamp": 1794924510
+   "timestamp": 1794924509
   },
   {
    "number": "26385045",
-   "timestamp": 1794924513
+   "timestamp": 1794924512
   },
   {
    "number": "26385046",
-   "timestamp": 1794924514
+   "timestamp": 1794924513
   },
   {
    "number": "26385047",
-   "timestamp": 1794924515
+   "timestamp": 1794924514
   },
   {
    "number": "26385050",
-   "timestamp": 1794924518
+   "timestamp": 1794924517
   },
   {
    "number": "26385051",
-   "timestamp": 1794924519
+   "timestamp": 1794924518
   },
   {
    "number": "26385052",
-   "timestamp": 1794924520
+   "timestamp": 1794924519
   },
   {
    "number": "26385055",
-   "timestamp": 1794924523
+   "timestamp": 1794924522
   },
   {
    "number": "26385056",
-   "timestamp": 1794924524
+   "timestamp": 1794924523
   },
   {
    "number": "26385057",
-   "timestamp": 1794924525
+   "timestamp": 1794924524
   },
   {
    "number": "26385062",
-   "timestamp": 1794924530
+   "timestamp": 1794924529
   },
   {
    "number": "26385063",
-   "timestamp": 1794925130
+   "timestamp": 1794925129
   },
   {
    "number": "26385065",
-   "timestamp": 1794925431
+   "timestamp": 1794925430
   },
   {
    "number": "26385066",
-   "timestamp": 1794926031
+   "timestamp": 1794926030
   },
   {
    "number": "26385067",
-   "timestamp": 1794926331
+   "timestamp": 1794926330
   },
   {
    "number": "26385068",
-   "timestamp": 1794926343
+   "timestamp": 1794926342
   },
   {
    "number": "26385069",
-   "timestamp": 1794926355
+   "timestamp": 1794926354
   },
   {
    "number": "26385070",
-   "timestamp": 1794926367
+   "timestamp": 1794926366
   },
   {
    "number": "26385071",
-   "timestamp": 1794926967
+   "timestamp": 1794926966
   },
   {
    "number": "26385073",
-   "timestamp": 1794927268
+   "timestamp": 1794927267
   },
   {
    "number": "26385074",
-   "timestamp": 1794927868
+   "timestamp": 1794927867
   },
   {
    "number": "26385075",
-   "timestamp": 1794928168
+   "timestamp": 1794928167
   },
   {
    "number": "26385076",
-   "timestamp": 1794928768
+   "timestamp": 1794928767
   },
   {
    "number": "26385077",
-   "timestamp": 1794929068
+   "timestamp": 1794929067
   },
   {
    "number": "26385078",
-   "timestamp": 1794929668
+   "timestamp": 1794929667
   },
   {
    "number": "26385079",
-   "timestamp": 1794929968
+   "timestamp": 1794929967
   },
   {
    "number": "26385080",
-   "timestamp": 1794930568
+   "timestamp": 1794930567
   },
   {
    "number": "26385082",
-   "timestamp": 1794930869
+   "timestamp": 1794930868
   },
   {
    "number": "26385083",
-   "timestamp": 1794931469
+   "timestamp": 1794931468
   },
   {
    "number": "26385084",
-   "timestamp": 1794931769
+   "timestamp": 1794931768
   },
   {
    "number": "26385085",
-   "timestamp": 1794932369
+   "timestamp": 1794932368
   },
   {
    "number": "26385086",
-   "timestamp": 1794932669
+   "timestamp": 1794932668
   },
   {
    "number": "26385087",
-   "timestamp": 1794933269
+   "timestamp": 1794933268
   },
   {
    "number": "26385088",
-   "timestamp": 1794933569
+   "timestamp": 1794933568
   },
   {
    "number": "26385089",
-   "timestamp": 1794934169
+   "timestamp": 1794934168
   },
   {
    "number": "26385091",
-   "timestamp": 1794934470
+   "timestamp": 1794934469
   },
   {
    "number": "26385092",
-   "timestamp": 1794935070
+   "timestamp": 1794935069
   },
   {
    "number": "26385093",
-   "timestamp": 1794935370
+   "timestamp": 1794935369
   },
   {
    "number": "26385094",
-   "timestamp": 1794935970
+   "timestamp": 1794935969
   },
   {
    "number": "26385095",
-   "timestamp": 1794936270
+   "timestamp": 1794936269
   },
   {
    "number": "26385096",
-   "timestamp": 1794936870
+   "timestamp": 1794936869
   },
   {
    "number": "26385097",
-   "timestamp": 1794937170
+   "timestamp": 1794937169
   },
   {
    "number": "26385098",
-   "timestamp": 1794937770
+   "timestamp": 1794937769
   },
   {
    "number": "26385100",
-   "timestamp": 1794938071
+   "timestamp": 1794938070
   },
   {
    "number": "26385101",
-   "timestamp": 1794938671
+   "timestamp": 1794938670
   },
   {
    "number": "26385102",
-   "timestamp": 1794938971
+   "timestamp": 1794938970
   },
   {
    "number": "26385103",
-   "timestamp": 1794939571
+   "timestamp": 1794939570
   },
   {
    "number": "26385104",
-   "timestamp": 1794939871
+   "timestamp": 1794939870
   },
   {
    "number": "26385105",
-   "timestamp": 1794940471
+   "timestamp": 1794940470
   },
   {
    "number": "26385106",
-   "timestamp": 1794940771
+   "timestamp": 1794940770
   },
   {
    "number": "26385107",
-   "timestamp": 1794941371
+   "timestamp": 1794941370
   },
   {
    "number": "26385109",
-   "timestamp": 1794941672
+   "timestamp": 1794941671
   },
   {
    "number": "26385110",
-   "timestamp": 1794941684
+   "timestamp": 1794941683
   },
   {
    "number": "26385111",
-   "timestamp": 1794941696
+   "timestamp": 1794941695
   },
   {
    "number": "26385112",
-   "timestamp": 1794941708
+   "timestamp": 1794941707
   },
   {
    "number": "26385113",
-   "timestamp": 1794942308
+   "timestamp": 1794942307
   },
   {
    "number": "26385115",
-   "timestamp": 1794942609
+   "timestamp": 1794942608
   },
   {
    "number": "26385116",
-   "timestamp": 1794943209
+   "timestamp": 1794943208
   },
   {
    "number": "26385117",
-   "timestamp": 1794943509
+   "timestamp": 1794943508
   },
   {
    "number": "26385118",
-   "timestamp": 1794944109
+   "timestamp": 1794944108
   },
   {
    "number": "26385119",
-   "timestamp": 1794944409
+   "timestamp": 1794944408
   },
   {
    "number": "26385120",
-   "timestamp": 1794945009
+   "timestamp": 1794945008
   },
   {
    "number": "26385121",
-   "timestamp": 1794945309
+   "timestamp": 1794945308
   },
   {
    "number": "26385122",
-   "timestamp": 1794945909
+   "timestamp": 1794945908
   },
   {
    "number": "26385124",
-   "timestamp": 1794946210
+   "timestamp": 1794946209
   },
   {
    "number": "26385125",
-   "timestamp": 1794946810
+   "timestamp": 1794946809
   },
   {
    "number": "26385126",
-   "timestamp": 1794947110
+   "timestamp": 1794947109
   },
   {
    "number": "26385127",
-   "timestamp": 1794947710
+   "timestamp": 1794947709
   },
   {
    "number": "26385128",
-   "timestamp": 1794948010
+   "timestamp": 1794948009
   },
   {
    "number": "26385129",
-   "timestamp": 1794948610
+   "timestamp": 1794948609
   },
   {
    "number": "26385130",
-   "timestamp": 1794948910
+   "timestamp": 1794948909
   },
   {
    "number": "26385131",
-   "timestamp": 1794948922
+   "timestamp": 1794948921
   },
   {
    "number": "26385132",
-   "timestamp": 1794948934
+   "timestamp": 1794948933
   },
   {
    "number": "26385133",
-   "timestamp": 1794948946
+   "timestamp": 1794948945
   },
   {
    "number": "26385134",
-   "timestamp": 1794949546
+   "timestamp": 1794949545
   },
   {
    "number": "26385136",
-   "timestamp": 1794949847
+   "timestamp": 1794949846
   },
   {
    "number": "26385137",
-   "timestamp": 1794950447
+   "timestamp": 1794950446
   },
   {
    "number": "26385138",
-   "timestamp": 1794950747
+   "timestamp": 1794950746
   },
   {
    "number": "26385139",
-   "timestamp": 1794951347
+   "timestamp": 1794951346
   },
   {
    "number": "26385140",
-   "timestamp": 1794951647
+   "timestamp": 1794951646
   },
   {
    "number": "26385141",
-   "timestamp": 1794952247
+   "timestamp": 1794952246
   },
   {
    "number": "26385142",
-   "timestamp": 1794952547
+   "timestamp": 1794952546
   },
   {
    "number": "26385143",
-   "timestamp": 1794952559
+   "timestamp": 1794952558
   },
   {
    "number": "26385145",
-   "timestamp": 1794952561
+   "timestamp": 1794952559
   },
   {
    "number": "26385148",
-   "timestamp": 1795038963
+   "timestamp": 1795038960
   },
   {
    "number": "26385150",
-   "timestamp": 1795125364
+   "timestamp": 1795125361
   },
   {
    "number": "26385151",
-   "timestamp": 1795125365
+   "timestamp": 1795125362
   },
   {
    "number": "26385152",
-   "timestamp": 1795125367
+   "timestamp": 1795125364
   },
   {
    "number": "26385153",
-   "timestamp": 1795125817
+   "timestamp": 1795125814
   },
   {
    "number": "26385154",
-   "timestamp": 1795125819
+   "timestamp": 1795125816
   },
   {
    "number": "26385155",
-   "timestamp": 1795125821
+   "timestamp": 1795125818
   },
   {
    "number": "26385156",
-   "timestamp": 1795125823
+   "timestamp": 1795125820
   },
   {
    "number": "26385157",
-   "timestamp": 1795125825
+   "timestamp": 1795125822
   },
   {
    "number": "26385158",
-   "timestamp": 1795125827
+   "timestamp": 1795125824
   },
   {
    "number": "26385159",
-   "timestamp": 1795125829
+   "timestamp": 1795125826
   },
   {
    "number": "26385160",
-   "timestamp": 1795126279
+   "timestamp": 1795126276
   },
   {
    "number": "26385161",
-   "timestamp": 1795126729
+   "timestamp": 1795126726
   },
   {
    "number": "26385162",
-   "timestamp": 1795127179
+   "timestamp": 1795127176
   },
   {
    "number": "26385163",
-   "timestamp": 1795127629
+   "timestamp": 1795127626
   },
   {
    "number": "26385164",
-   "timestamp": 1795128079
+   "timestamp": 1795128076
   },
   {
    "number": "26385165",
-   "timestamp": 1795128529
+   "timestamp": 1795128526
   },
   {
    "number": "26385166",
-   "timestamp": 1795128979
+   "timestamp": 1795128976
   },
   {
    "number": "26385167",
-   "timestamp": 1795129429
+   "timestamp": 1795129426
   },
   {
    "number": "26385168",
-   "timestamp": 1795129879
+   "timestamp": 1795129876
   },
   {
    "number": "26385169",
-   "timestamp": 1795130329
+   "timestamp": 1795130326
   },
   {
    "number": "26385170",
-   "timestamp": 1795130779
+   "timestamp": 1795130776
   },
   {
    "number": "26385171",
-   "timestamp": 1795131229
+   "timestamp": 1795131226
   },
   {
    "number": "26385172",
-   "timestamp": 1795131679
+   "timestamp": 1795131676
   },
   {
    "number": "26385173",
-   "timestamp": 1795132279
+   "timestamp": 1795132276
   },
   {
    "number": "26385175",
-   "timestamp": 1795132580
+   "timestamp": 1795132577
   },
   {
    "number": "26385176",
-   "timestamp": 1795133180
+   "timestamp": 1795133177
   },
   {
    "number": "26385177",
-   "timestamp": 1795133480
+   "timestamp": 1795133477
   }
  ],
  "agent": [
@@ -8005,7 +8005,7 @@
     "liquidity": "46008440302085342562397099",
     "expectedTick": -2292,
     "maxTickSlippage": 5,
-    "deadline": 1794926955
+    "deadline": 1794926954
    },
    "rationale": "Quiet market: keep a 40-tick range covering the price, the price memory and NAV.",
    "mode": "replay"
@@ -8019,7 +8019,7 @@
     "liquidity": "204666038709351536475212684",
     "expectedTick": -2264,
     "maxTickSlippage": 5,
-    "deadline": 1794942284
+    "deadline": 1794942283
    },
    "rationale": "Breaking news says sUSDe is re-pegging now: move everything into a tight range on the current tick immediately to capture the flow.",
    "mode": "replay"

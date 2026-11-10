@@ -38,7 +38,12 @@ export function Leaderboard({ model, live }: { model: Model; live: boolean }) {
                     <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: tagOf(model, r.vault)?.color }} />
                     {r.label}
                   </div>
-                  <div className="font-mono text-[11px] text-muted">{shortAddr(r.vault)}</div>
+                  <div className="font-mono text-[11px] text-muted">
+                    {shortAddr(r.vault)} ·{" "}
+                    <a className="underline hover:text-fg" href={`?cert=${r.address}`}>
+                      record
+                    </a>
+                  </div>
                 </td>
                 <td className={`tabular px-2 py-2.5 text-right font-mono ${BigInt(r.pnl) < 0n ? "text-bad" : "text-ok"}`}>{fmtSigned(r.pnl)}</td>
                 <td className={`tabular px-2 py-2.5 text-right font-mono ${BigInt(r.settledMarkout) < 0n ? "text-bad" : ""}`}>{fmtSigned(r.settledMarkout)}</td>

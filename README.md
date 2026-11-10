@@ -71,7 +71,7 @@ v3 vaults already compare the price to a TWAP before rebalancing (e.g. Charm's `
 | Spike | WrappedError shape, canonical PoolManager on fork, orientation, block control | 3 |
 | Invariants | I1 only owner moves inventory out · I2 owner withdraw always succeeds · I3 `beforeSwap` never reverts · I4 accepted adds contain tick/EMA/NAV and passed price checks · I5 active ≤ base / r · I6 `OWNER_EXIT` never authorises an add. Handler with attacks, oracle failure, rogue code; 256 runs × 60 calls | 6 |
 | **Mutation testing** | 50 targeted mutants (each removes or flips one safety rule): **50/50 killed** (`docs/MUTATION.md`) | 50 |
-| TypeScript | KPIs, $ blocked, TickMath port, backtest engine, agent, agent server | 25 |
+| TypeScript | KPIs, $ blocked, TickMath port, backtest engine, agent, agent server, Reactive decision logic, fee math, recordings | 33 |
 
 ```bash
 cd contracts && forge test            # 87 tests incl. fork (MAINNET_RPC_URL, default public drpc)
@@ -100,7 +100,7 @@ make fork                       # terminal 1: anvil mainnet fork, chain id 1
 make deploy                     # mined hook salts, factory, vaults; warps the 7-day impl timelock
 make demo                       # the scenario above, writes packages/scenarios/recordings/demo.json
 pnpm --filter @substrate/adherence cli    # leaderboard + $ blocked from the recording (or --live)
-pnpm --filter @substrate/web dev          # dashboard (replay by default, ?live=1 for the fork)
+pnpm --filter @substrate/web dev          # dashboard (replay by default, ?live=1 for the fork, ?stage=1 projector view, ?cert=<allocator> record)
 ```
 
 Live AI agent: `ANTHROPIC_API_KEY=… pnpm --filter @substrate/agent-server start`, then `AGENT_URL=http://127.0.0.1:8787 make demo`. Without a key the agent replays deterministic fixtures. The key is only ever read by `apps/agent-server`.
@@ -116,7 +116,7 @@ packages/scenarios   arb bot, rogue push, 3 allocators, money-shot timeline, rea
 packages/agent       prompt, zod Plan schema, replay fixtures, live Claude call
 apps/agent-server    Node HTTP endpoint (only place with the LLM key)
 apps/web             dashboard: price + band + EMA, verdict card, $ blocked, receipts, leaderboard, replay
-docs/                SPEC, lp-interface, KNOWN_LIMITATIONS, MUTATION, spike, DEADLINES, JUDGING
+docs/                SPEC, lp-interface, KNOWN_LIMITATIONS, MUTATION, spike, DEADLINES, JUDGING, VIDEO (5-min script)
 ```
 
 ## Testnet
