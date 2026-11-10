@@ -9,8 +9,9 @@ interface IMandateVault {
     event Withdrawn(uint16 bps, uint256 a0, uint256 a1);
     event ActiveSet(int24 L, int24 U, uint128 liq, int24 tick, int24 prevClose, int24 ema, int24 navTick);
     event BaseRebased(int24 L, int24 U, uint128 liq, address caller);
+    /// @param action 0 = REBALANCE (allocator setActive), 2 = REBASE (rebaseBase, incl. public / Reactive triggers)
     event PolicyViolationRejected(
-        uint8 reason, int24 tick, int24 prevClose, int24 ema, int24 navTick, int24 bandLo, int24 bandHi
+        uint8 reason, int24 tick, int24 prevClose, int24 ema, int24 navTick, int24 bandLo, int24 bandHi, uint8 action
     );
     event Migrated(address to);
     event MigrationReceived(address from);

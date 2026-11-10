@@ -256,7 +256,9 @@ abstract contract MandateFixture is Test {
         bool found;
         for (uint256 i; i < logs.length; ++i) {
             if (logs[i].emitter == address(v) && logs[i].topics[0] == IMandateVault.PolicyViolationRejected.selector) {
-                (uint8 reason,,,,,,) = abi.decode(logs[i].data, (uint8, int24, int24, int24, int24, int24, int24));
+                (uint8 reason,,,,,,, uint8 action) =
+                    abi.decode(logs[i].data, (uint8, int24, int24, int24, int24, int24, int24, uint8));
+                assertEq(action, 0, "setActive rejections are tagged REBALANCE");
                 assertEq(reason, want, "rejection reason");
                 found = true;
             }

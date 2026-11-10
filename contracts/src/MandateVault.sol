@@ -188,8 +188,13 @@ contract MandateVault is IMandateVault, IUnlockCallback, Initializable, Reentran
         emit Migrated(newVault);
     }
 
+    /// @dev A real rotation resets the active cooldown (the new allocator may act at once). Re-setting the same
+    ///      address does not, and the hook rate-limits resets to one per activeCooldown, so rotation can't be used
+    ///      to bypass the curator's cooldown.
     function setAllocator(address a) external onlyOwner {
-        emit AllocatorRotated(allocator, a);
+        address old = allocator;
+        emit AllocatorRotated(old, a);
+        if (a == old) return;
         allocator = a;
         try hook.resetCooldown(poolId) {}
         catch (bytes memory r) {
@@ -213,7 +218,7 @@ contract MandateVault is IMandateVault, IUnlockCallback, Initializable, Reentran
             Snapshot memory s = hook.snapshot(poolId);
             emit ActiveSet(plan.tickLower, plan.tickUpper, plan.liquidity, s.tick, s.prevClose, s.ema, s.navTick);
         } catch (bytes memory r) {
-            _onReject(r);
+            _onReject(r, Action.REBALANCE);
         }
     }
 
@@ -229,7 +234,7 @@ contract MandateVault is IMandateVault, IUnlockCallback, Initializable, Reentran
         try this.executeRebase() returns (uint128 baseLiq) {
             emit BaseRebased(baseL, baseU, baseLiq, msg.sender);
         } catch (bytes memory r) {
-            _onReject(r);
+            _onReject(r, Action.REBASE);
         }
     }
 
@@ -348,15 +353,29 @@ contract MandateVault is IMandateVault, IUnlockCallback, Initializable, Reentran
         if (a1 > 0) t1.safeTransfer(to, a1);
     }
 
-    function _onReject(bytes memory r) internal {
-        (bool ok, uint8 reason, int24 tick, int24 prevClose, int24 ema, int24 navTick, int24 bandLo, int24 bandHi) =
-            decodeRejection(r, address(hook));
-        if (!ok) {
+    struct Rejection {
+        bool ok;
+        uint8 reason;
+        int24 tick;
+        int24 prevClose;
+        int24 ema;
+        int24 navTick;
+        int24 bandLo;
+        int24 bandHi;
+    }
+
+    function _onReject(bytes memory r, Action action) internal {
+        Rejection memory x = _decodeRejection(r);
+        if (!x.ok) {
             assembly ("memory-safe") {
                 revert(add(r, 32), mload(r))
             }
         }
-        emit PolicyViolationRejected(reason, tick, prevClose, ema, navTick, bandLo, bandHi);
+        emit PolicyViolationRejected(x.reason, x.tick, x.prevClose, x.ema, x.navTick, x.bandLo, x.bandHi, uint8(action));
+    }
+
+    function _decodeRejection(bytes memory r) internal view returns (Rejection memory x) {
+        (x.ok, x.reason, x.tick, x.prevClose, x.ema, x.navTick, x.bandLo, x.bandHi) = decodeRejection(r, address(hook));
     }
 
     function _tryOracleUpdate() internal {

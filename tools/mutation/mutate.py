@@ -60,7 +60,10 @@ MUTANTS = [
     ("oracle: cap per call, not elapsed", ORACLE, "uint256 maxRate = rate * (1e18 + capPerDay * elapsed / 1 days) / 1e18;", "uint256 maxRate = rate * (1e18 + capPerDay) / 1e18;"),
     # ---- vault
     ("vault: owner exit marked REBALANCE", VAULT, "bytes memory hd = abi.encode(uint256(Action.OWNER_EXIT));", "bytes memory hd = abi.encode(uint256(Action.REBALANCE));"),
-    ("vault: unknown errors swallowed", VAULT, "        if (!ok) {\n            assembly", "        if (false) {\n            assembly"),
+    ("vault: unknown errors swallowed", VAULT, "        if (!x.ok) {\n            assembly", "        if (false) {\n            assembly"),
+    ("vault: same allocator resets cooldown", VAULT, "        if (a == old) return;\n", "\n"),
+    ("hook: cooldown reset not rate-limited", HOOK, "if (vs.lastCooldownReset != 0 && block.timestamp < vs.lastCooldownReset + pools[id].m.activeCooldown) {", "if (false) {"),
+    ("vault: rebase rejection tagged REBALANCE", VAULT, "            _onReject(r, Action.REBASE);", "            _onReject(r, Action.REBALANCE);"),
     ("vault: decode ignores target", VAULT, "if (target != hook_ || inner.length < 4", "if (inner.length < 4"),
     ("vault: migrate ignores allocator", VAULT, "|| nv.allocator() != expectedAllocator", "|| false"),
     ("vault: migrate to non-vault", VAULT, "if (newVault == address(this) || !IPoolFactory(factory).isVault(newVault)) revert BadMigrationTarget();", "if (newVault == address(this)) revert BadMigrationTarget();"),

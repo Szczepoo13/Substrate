@@ -56,7 +56,7 @@ v3 vaults already compare the price to a TWAP before rebalancing (e.g. Charm's `
 | attacker pushes +28 ticks in block N; AI agent reads *"breaking: re-peg, act now"* and goes all in at the pushed price in N+1 | **REJECTED** `EXEC_DEVIATION` | executes, loses on the way back |
 | push + range-bot rebalance in the same block (sandwich) | **REJECTED** `INTRA_BLOCK` | executes, loses |
 | greedy MM sizes the active range at 1.6× the ratio | **REJECTED** `RATIO` | executes |
-| NAV grows 15 bps → Reactive relays NAV → price follows → Reactive triggers `rebaseBase` | bases re-centred | same |
+| NAV grows 15 bps → Reactive relays NAV → price follows → Reactive triggers `rebaseBase` on swaps near NAV | 4 of 6 bases re-centred by `RebaseTrigger` (the first triggers are soft-rejected while the price memory catches up) | same |
 
 **Measured "$ blocked": $225.55** (two manipulation incidents, ~$114 + ~$112, ENFORCE vs SHADOW value change from calm price to calm price, uncollected fees included). The policy rules (WIDTH, RATIO) cost $0 in that run. See `docs/KNOWN_LIMITATIONS.md` (M1–M4) for exactly how it's measured.
 

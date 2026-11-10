@@ -55,7 +55,7 @@ test("computeReport: rejections, shadow would-reject, $ blocked", async () => {
     scenario: "unit",
   };
   const logs: SerializedLog[] = [
-    log(eV, "PolicyViolationRejected", mandateVaultAbi, { reason: 2, tick: -2283, prevClose: -2283, ema: -2292, navTick: -2292, bandLo: -2302, bandHi: -2261 }, 11, 1),
+    log(eV, "PolicyViolationRejected", mandateVaultAbi, { reason: 2, tick: -2283, prevClose: -2283, ema: -2292, navTick: -2292, bandLo: -2302, bandHi: -2261, action: 0 }, 11, 1),
     log(sHook, "HookVerdict", substrateMandateHookAbi, { id: H(2), vault: sV, approved: false, reason: 2, tick: -2283, prevClose: -2283, ema: -2292, navTick: -2292 }, 11, 2, 0),
     log(sV, "ActiveSet", mandateVaultAbi, { L: -2310, U: -2270, liq: 10n ** 20n, tick: -2283, prevClose: -2283, ema: -2292, navTick: -2292 }, 11, 2, 1),
   ];
@@ -151,4 +151,26 @@ test("pnl skips steps with capital flows (migration is not profit)", async () =>
   const rec: Recording = { version: 1, meta, frames, logs, blocks: [{ number: "3", timestamp: 36 }], agent: [] };
   const r = await computeReport(new JsonLogSource(rec), meta, frames);
   assert.equal(r.leaderboard[0].pnl, (7n * one).toString());
+});
+
+test("a refused REBASE is a verdict but not a blocked incident", async () => {
+  const eV = A(0xe1);
+  const sV = A(0x51);
+  const one = 10n ** 18n;
+  const meta = {
+    chainId: 1, poolManager: A(0x44), factory: A(0xf), enforceHook: A(0xe0), shadowHook: A(0x50), oracle: A(0x0c),
+    usde: A(0x0e), susde: A(0x0f), enforcePoolId: H(1), shadowPoolId: H(2),
+    allocators: [{ address: A(0xa1), label: "bot", enforceVault: eV, shadowVault: sV }], createdAt: "t", scenario: "unit",
+  };
+  const h = (v: Address, usd: bigint) => ({ vault: v, token0: usd.toString(), token1: "0", baseLiquidity: "0", activeLiquidity: "0", activeL: 0, activeU: 0, baseL: 0, baseU: 0, valueAtNav: "0" });
+  const ps = { tick: 0, prevClose: 0, ema: 0, navTick: 0, bandLo: -10, bandHi: 30, oracleFresh: true };
+  const fr = (b: number, e: bigint, s: bigint): Frame => ({ step: b, blockNumber: String(b), timestamp: b * 12, label: "", enforce: ps, shadow: ps, navRate: one.toString(), vaults: [h(eV, e), h(sV, s)] });
+  const frames = [fr(1, 100n * one, 100n * one), fr(3, 100n * one, 50n * one)];
+  const logs = [log(eV, "PolicyViolationRejected", mandateVaultAbi, { reason: 2, tick: 0, prevClose: 0, ema: 9, navTick: 0, bandLo: -10, bandHi: 30, action: 2 }, 2, 1)];
+  const rec: Recording = { version: 1, meta, frames, logs, blocks: [{ number: "2", timestamp: 24 }], agent: [] };
+  const r = await computeReport(new JsonLogSource(rec), meta, frames);
+  assert.equal(r.verdicts.length, 1);
+  assert.equal(r.verdicts[0].action, "REBASE");
+  assert.equal(r.blocked.incidents.length, 0);
+  assert.equal(r.blocked.totalUsd, 0);
 });

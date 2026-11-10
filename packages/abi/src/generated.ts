@@ -1061,6 +1061,7 @@ export const mandateVaultAbi = [
       { name: 'navTick', internalType: 'int24', type: 'int24', indexed: false },
       { name: 'bandLo', internalType: 'int24', type: 'int24', indexed: false },
       { name: 'bandHi', internalType: 'int24', type: 'int24', indexed: false },
+      { name: 'action', internalType: 'uint8', type: 'uint8', indexed: false },
     ],
     name: 'PolicyViolationRejected',
   },
@@ -3176,6 +3177,7 @@ export const substrateMandateHookAbi = [
       { name: 'activeL', internalType: 'int24', type: 'int24' },
       { name: 'activeU', internalType: 'int24', type: 'int24' },
       { name: 'lastActiveChange', internalType: 'uint64', type: 'uint64' },
+      { name: 'lastCooldownReset', internalType: 'uint64', type: 'uint64' },
     ],
     stateMutability: 'view',
   },
@@ -3308,6 +3310,7 @@ export const substrateMandateHookAbi = [
   { type: 'error', inputs: [], name: 'BadMandate' },
   { type: 'error', inputs: [], name: 'BadRate' },
   { type: 'error', inputs: [], name: 'BadSalt' },
+  { type: 'error', inputs: [], name: 'CooldownResetTooSoon' },
   { type: 'error', inputs: [], name: 'HookNotImplemented' },
   {
     type: 'error',

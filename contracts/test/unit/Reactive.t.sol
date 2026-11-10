@@ -243,19 +243,25 @@ contract ReactiveTest is LocalInfra {
         (cbs,) = _callbacks();
         vm.expectEmit(false, false, false, false, address(eVault));
         emit IMandateVault.BaseRebased(0, 0, 0, address(0));
-        _deliver(cbs[0]);
+        uint256 g = _deliver(cbs[0]);
         assertFalse(eVault.needsRebase(), "base re-centred on the new band");
+        // the callback gas limit must cover a full rebase through the trigger, with headroom
+        emit log_named_uint("trigger -> rebaseBase gas", g);
+        assertLt(g, uint256(rc.CALLBACK_GAS()) * 80 / 100, "fits in CALLBACK_GAS with 20% headroom");
     }
 
     /// @dev What the Reactive callback proxy does: replace the first address argument with the RVM id and call.
-    function _deliver(Vm.Log memory cb) internal {
+    function _deliver(Vm.Log memory cb) internal returns (uint256 gasUsed) {
         address target = address(uint160(uint256(cb.topics[2])));
         bytes memory payload = abi.decode(cb.data, (bytes));
         assembly {
             mstore(add(payload, 36), address()) // first arg slot after the 4-byte selector
         }
+        uint256 limit = rc.CALLBACK_GAS();
         vm.prank(proxy);
-        (bool ok, bytes memory r) = target.call(payload);
+        uint256 g0 = gasleft();
+        (bool ok, bytes memory r) = target.call{gas: limit}(payload);
+        gasUsed = g0 - gasleft();
         assertTrue(ok, string(r));
     }
 }

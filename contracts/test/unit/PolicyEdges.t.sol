@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
+import {Vm} from "forge-std/Test.sol";
 import {LocalInfra} from "../utils/MandateFixture.sol";
 import {RogueLP} from "../utils/RogueLP.sol";
 import {IMandateHook} from "../../src/interfaces/IMandateHook.sol";
 import {IPoolFactory} from "../../src/interfaces/IPoolFactory.sol";
+import {IMandateVault} from "../../src/interfaces/IMandateVault.sol";
 import {MandateVault} from "../../src/MandateVault.sol";
 import {SubstrateMandateHook} from "../../src/SubstrateMandateHook.sol";
 import {Plan, Reason, Snapshot, Action, Salts, PriceMemory} from "../../src/libraries/MandateTypes.sol";
@@ -200,5 +202,65 @@ contract PolicyEdgesTest is LocalInfra {
         vm.prank(allocator);
         vm.expectRevert();
         sVault.setActive(p);
+    }
+}
+
+/// @notice Code-review finding: allocator rotation must not be a way around the curator's cooldown.
+contract CooldownBypassTest is LocalInfra {
+    function test_SameAllocatorDoesNotResetCooldown() public {
+        _nextBlock();
+        _setActive(eVault, _containingPlan(eVault, 40));
+        _nextBlock();
+        vm.prank(lpOwner);
+        eVault.setAllocator(allocator); // same address: no reset
+        _expectRejected(eVault, Reason.COOLDOWN);
+        _setActive(eVault, _containingPlan(eVault, 44));
+    }
+
+    function test_RotationResetIsRateLimited() public {
+        address b = makeAddr("allocB");
+        _nextBlock();
+        _setActive(eVault, _containingPlan(eVault, 40));
+        vm.prank(lpOwner);
+        eVault.setAllocator(b); // first rotation: reset allowed
+        _nextBlock();
+        _setActive(eVault, _containingPlan(eVault, 44)); // b acts at once
+        (, uint128 a1) = eVault.positions();
+        assertGt(a1, 0);
+        // rotate back inside the cooldown: the hook refuses the reset, the vault records it
+        vm.expectEmit(false, false, false, false, address(eVault));
+        emit IMandateVault.CooldownResetFailed("");
+        vm.prank(lpOwner);
+        eVault.setAllocator(allocator);
+        assertEq(eVault.allocator(), allocator, "rotation itself still happens");
+        _nextBlock();
+        _expectRejected(eVault, Reason.COOLDOWN);
+        _setActive(eVault, _containingPlan(eVault, 40));
+    }
+}
+
+contract RejectionTagTest is LocalInfra {
+    function test_RebaseRejectionTaggedRebase() public {
+        _nextBlock();
+        _pushTo(eKey, _tick(eId) + 45); // out of band
+        _nextBlock();
+        vm.recordLogs();
+        vm.prank(lpOwner);
+        eVault.rebaseBase();
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        bool found;
+        for (uint256 i; i < logs.length; ++i) {
+            if (
+                logs[i].emitter == address(eVault)
+                    && logs[i].topics[0] == IMandateVault.PolicyViolationRejected.selector
+            ) {
+                (uint8 reason,,,,,,, uint8 action) =
+                    abi.decode(logs[i].data, (uint8, int24, int24, int24, int24, int24, int24, uint8));
+                assertEq(reason, uint8(Reason.OUT_OF_BAND));
+                assertEq(action, uint8(Action.REBASE), "rebase rejections are tagged REBASE");
+                found = true;
+            }
+        }
+        assertTrue(found);
     }
 }

@@ -29,10 +29,24 @@ export async function computeReport(source: LogSource, meta: RunMeta, frames: Fr
   ]);
   const byVault = new Map(vaults.map((v) => [lc(v.vault), v]));
 
+  // Never scan from genesis: on a fork the PoolManager carries all of mainnet's history.
+  const fromBlock = frames.length ? frames.reduce((m, f) => (BigInt(f.blockNumber) < m ? BigInt(f.blockNumber) : m), BigInt(frames[0].blockNumber)) : undefined;
   const logs = await source.getLogs({
     address: [...vaults.map((v) => v.vault), meta.enforceHook, meta.shadowHook, meta.poolManager],
+    fromBlock: fromBlock !== undefined && fromBlock > 0n ? fromBlock - 1n : fromBlock,
   });
   logs.sort((a, b) => (a.blockNumber === b.blockNumber ? a.logIndex - b.logIndex : a.blockNumber < b.blockNumber ? -1 : 1));
+  const ourPools = new Set([meta.enforcePoolId.toLowerCase(), meta.shadowPoolId.toLowerCase()]);
+
+  // SHADOW "would have rejected": HookVerdict(false) from the shadow hook, indexed once by tx + vault
+  const shadowFails = new Map<string, ReasonName>();
+  for (const l of logs) {
+    if (lc(l.address) !== lc(meta.shadowHook)) continue;
+    const ev = tryDecode(substrateMandateHookAbi, l);
+    if (ev?.eventName !== "HookVerdict") continue;
+    const a = ev.args as unknown as { vault: Address; approved: boolean; reason: number };
+    if (!a.approved) shadowFails.set(`${l.transactionHash}:${lc(a.vault)}`, REASONS[Number(a.reason)] ?? "BAD_ACTION");
+  }
 
   const verdicts: Verdict[] = [];
   const swaps: { poolId: Hex; blockNumber: bigint; tick: number }[] = [];
@@ -62,13 +76,14 @@ export async function computeReport(source: LogSource, meta: RunMeta, frames: Fr
           navTick: Number(a.navTick),
           bandLo: Number(a.bandLo),
           bandHi: Number(a.bandHi),
+          action: Number(a.action) === 2 ? "REBASE" : "REBALANCE",
         });
       } else if (ev.eventName === "ActiveSet") {
         const a = ev.args as unknown as ActiveArgs;
         accepted.set(addr, (accepted.get(addr) ?? 0) + 1);
         activeSets.push({ vault: addr, blockNumber: l.blockNumber });
         // in SHADOW a failing check is recorded by the hook's HookVerdict(false) in the same tx
-        const shadowFail = v.mode === "SHADOW" ? findShadowFail(logs, l, v.vault) : undefined;
+        const shadowFail = v.mode === "SHADOW" ? shadowFails.get(`${l.transactionHash}:${addr}`) : undefined;
         verdicts.push({
           ...(await base(source, l, v)),
           approved: !shadowFail,
@@ -90,14 +105,15 @@ export async function computeReport(source: LogSource, meta: RunMeta, frames: Fr
       const ev = tryDecode(iPoolManagerAbi, l);
       if (ev?.eventName === "Swap") {
         const a = ev.args as unknown as { id: Hex; tick: number };
-        swaps.push({ poolId: a.id, blockNumber: l.blockNumber, tick: Number(a.tick) });
+        if (ourPools.has(a.id.toLowerCase())) swaps.push({ poolId: a.id, blockNumber: l.blockNumber, tick: Number(a.tick) });
       }
     }
   }
 
   const timestamps = new Map<bigint, number>();
-  for (const s of swaps) timestamps.set(s.blockNumber, await source.getBlockTimestamp(s.blockNumber));
-  for (const a of activeSets) timestamps.set(a.blockNumber, await source.getBlockTimestamp(a.blockNumber));
+  const need = [...new Set([...swaps.map((s) => s.blockNumber), ...activeSets.map((a) => a.blockNumber)])];
+  const ts = await Promise.all(need.map((b) => source.getBlockTimestamp(b)));
+  need.forEach((b, i) => timestamps.set(b, ts[i]));
 
   const assetIs0 = meta.usde.toLowerCase() < meta.susde.toLowerCase();
   const kpis = vaults.map((v) =>
@@ -250,7 +266,8 @@ function blockedSummary(
   const incidents: BlockedIncident[] = [];
   const covered = new Map<string, number>(); // allocator -> last frame index already counted
   for (const v of verdicts) {
-    if (v.mode !== "ENFORCE" || v.approved) continue;
+    // "$ blocked" is about allocator moves; a refused rebase (e.g. a Reactive trigger while the memory catches up) isn't one
+    if (v.mode !== "ENFORCE" || v.approved || v.action === "REBASE") continue;
     const a = meta.allocators.find((x) => lc(x.enforceVault) === lc(v.vault));
     if (!a) continue;
     const b = BigInt(v.blockNumber);
@@ -273,6 +290,11 @@ function blockedSummary(
     if (s < prevEnd) s = prevEnd; // never count the same frames twice for one allocator
     if (e <= s) continue;
     covered.set(a.label, e);
+    // a deposit / withdrawal / migration in the window makes the twins incomparable (different size): skip it
+    const wFrom = BigInt(frames[s].blockNumber);
+    const wTo = BigInt(frames[e].blockNumber);
+    const flowIn = (vault: string) => (flowBlocks.get(lc(vault)) ?? []).some((x) => x > wFrom && x <= wTo);
+    if (flowIn(a.enforceVault) || flowIn(a.shadowVault)) continue;
     const window = frames.slice(s, e + 1);
     const eS = seriesFor(window, lc(a.enforceVault), assetIs0);
     const sS = seriesFor(window, lc(a.shadowVault), assetIs0);
@@ -370,6 +392,7 @@ interface RejArgs {
   navTick: number;
   bandLo: number;
   bandHi: number;
+  action: number;
 }
 interface ActiveArgs {
   L: number;
@@ -387,17 +410,6 @@ function tryDecode(abi: Abi, l: ChainLog) {
   } catch {
     return undefined;
   }
-}
-
-function findShadowFail(logs: ChainLog[], at: ChainLog, vault: Address): ReasonName | undefined {
-  for (const l of logs) {
-    if (l.transactionHash !== at.transactionHash) continue;
-    const ev = tryDecode(substrateMandateHookAbi, l);
-    if (ev?.eventName !== "HookVerdict") continue;
-    const a = ev.args as unknown as { vault: Address; approved: boolean; reason: number };
-    if (lc(a.vault) === lc(vault) && !a.approved) return REASONS[Number(a.reason)];
-  }
-  return undefined;
 }
 
 async function base(source: LogSource, l: ChainLog, v: VaultRef) {

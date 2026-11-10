@@ -17,6 +17,8 @@ export interface Verdict {
   navTick: number;
   bandLo?: number;
   bandHi?: number;
+  /** which vault path was refused: an allocator's setActive or a rebaseBase (owner, allocator, public / Reactive) */
+  action?: "REBALANCE" | "REBASE";
   /** what the allocator asked for, when known (ActiveSet / plan in the same tx) */
   range?: { tickLower: number; tickUpper: number; liquidity: string };
 }

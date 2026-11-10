@@ -16,7 +16,7 @@ export class Recorder {
   constructor(private w: World, public scenario: string) {}
 
   async start() {
-    this.startBlock = (await this.w.ctx.pub.getBlockNumber()) + 1n;
+    this.startBlock = (await this.w.ctx.pub.getBlockNumber({ cacheTime: 0 })) + 1n;
   }
 
   async frame(label: string): Promise<Frame> {
@@ -30,8 +30,8 @@ export class Recorder {
     ]);
     const vaults = [];
     for (const a of this.w.allocators) {
-      vaults.push(await holdings(ctx, a.enforceVault, enforce.tick, nav));
-      vaults.push(await holdings(ctx, a.shadowVault, shadow.tick, nav));
+      vaults.push(await holdings(ctx, a.enforceVault, nav));
+      vaults.push(await holdings(ctx, a.shadowVault, nav));
     }
     const f: Frame = {
       step: this.step++,

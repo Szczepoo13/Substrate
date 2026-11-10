@@ -29,6 +29,7 @@ contract SubstrateMandateHook is BaseHook, IMandateHook {
     using PoolIdLibrary for PoolKey;
 
     error BadMandate();
+    error CooldownResetTooSoon();
 
     struct PoolConfig {
         Mandate m;
@@ -45,6 +46,7 @@ contract SubstrateMandateHook is BaseHook, IMandateHook {
         int24 activeL;
         int24 activeU;
         uint64 lastActiveChange;
+        uint64 lastCooldownReset;
     }
 
     /// @dev Values computed once per liquidity callback.
@@ -135,9 +137,15 @@ contract SubstrateMandateHook is BaseHook, IMandateHook {
         emit ImplementationRemoved(codehash);
     }
 
+    /// @notice Allocator rotation: the vault clears its own active cooldown, at most once per activeCooldown.
     function resetCooldown(PoolId id) external {
         if (!_admitted(id, msg.sender)) revert OnlyVault();
-        vaultState[id][msg.sender].lastActiveChange = 0;
+        VaultState storage vs = vaultState[id][msg.sender];
+        if (vs.lastCooldownReset != 0 && block.timestamp < vs.lastCooldownReset + pools[id].m.activeCooldown) {
+            revert CooldownResetTooSoon();
+        }
+        vs.lastActiveChange = 0;
+        vs.lastCooldownReset = uint64(block.timestamp);
         emit CooldownReset(id, msg.sender);
     }
 

@@ -69,10 +69,7 @@ export async function fundableLiquidity(ctx: Ctx, vault: Address, poolId: Hex, l
   const [, aLiq] = (await ctx.pub.readContract({ address: vault, abi: mandateVaultAbi, functionName: "positions" })) as [bigint, bigint];
   const aL = (await ctx.pub.readContract({ address: vault, abi: mandateVaultAbi, functionName: "activeL" })) as number;
   const aU = (await ctx.pub.readContract({ address: vault, abi: mandateVaultAbi, functionName: "activeU" })) as number;
-  const [i0, i1] = await Promise.all([
-    ctx.pub.readContract({ address: ctx.d.usde, abi: erc20Abi, functionName: "balanceOf", args: [vault] }),
-    ctx.pub.readContract({ address: ctx.d.susde, abi: erc20Abi, functionName: "balanceOf", args: [vault] }),
-  ]);
+  const [i0, i1] = await idleByCurrency(ctx, vault);
   const [sp] = (await ctx.pub.readContract({
     address: ctx.d.poolManager,
     abi: [{ type: "function", name: "extsload", stateMutability: "view", inputs: [{ type: "bytes32" }], outputs: [{ type: "bytes32" }] }],
@@ -81,6 +78,14 @@ export async function fundableLiquidity(ctx: Ctx, vault: Address, poolId: Hex, l
   }).then((w) => [BigInt(w as Hex) & ((1n << 160n) - 1n)])) as [bigint];
   const [r0, r1] = amountsForLiquidity(sp, aLiq, aL, aU);
   return (liquidityForAmounts(sp, l, u, i0 + r0, i1 + r1) * pct) / 100n;
+}
+
+/** Idle balances in POOL order (currency0, currency1): never assume which token sorts first. */
+async function idleByCurrency(ctx: Ctx, vault: Address): Promise<[bigint, bigint]> {
+  const key = (await ctx.pub.readContract({ address: vault, abi: mandateVaultAbi, functionName: "poolKey" })) as PoolKeyT;
+  const bal = (t: Address) => ctx.pub.readContract({ address: t, abi: erc20Abi, functionName: "balanceOf", args: [vault] });
+  const [a, b] = await Promise.all([bal(key.currency0), bal(key.currency1)]);
+  return [a, b];
 }
 
 /** StateLibrary: pools mapping at slot 6, slot0 is the first word of Pool.State. */
@@ -180,7 +185,7 @@ export async function mandate(ctx: Ctx, hook: Address, poolId: Hex) {
 }
 
 /** Vault holdings read on chain: idle balances + both positions at the current pool price, valued at NAV. */
-export async function holdings(ctx: Ctx, vault: Address, poolTick: number, nav: bigint): Promise<VaultHoldings> {
+export async function holdings(ctx: Ctx, vault: Address, nav: bigint): Promise<VaultHoldings> {
   const read = (functionName: string) =>
     ctx.pub.readContract({ address: vault, abi: mandateVaultAbi, functionName: functionName as never }) as Promise<never>;
   const [[bLiq, aLiq], baseL, baseU, activeL, activeU] = (await Promise.all([
@@ -190,14 +195,10 @@ export async function holdings(ctx: Ctx, vault: Address, poolTick: number, nav: 
     read("activeL"),
     read("activeU"),
   ])) as [[bigint, bigint], number, number, number, number];
-  const [i0, i1] = await Promise.all([
-    ctx.pub.readContract({ address: ctx.d.usde, abi: erc20Abi, functionName: "balanceOf", args: [vault] }),
-    ctx.pub.readContract({ address: ctx.d.susde, abi: erc20Abi, functionName: "balanceOf", args: [vault] }),
-  ]);
+  const [i0, i1] = await idleByCurrency(ctx, vault);
   const poolId = (await ctx.pub.readContract({ address: vault, abi: mandateVaultAbi, functionName: "poolId" })) as Hex;
   const st = BigInt(poolStateSlot(poolId));
   const sp = BigInt(await extsload(ctx, st)) & ((1n << 160n) - 1n); // exact sqrtPriceX96, not the tick floor
-  poolTick;
   const [b0, b1] = amountsForLiquidity(sp, bLiq, baseL, baseU);
   const [a0, a1] = amountsForLiquidity(sp, aLiq, activeL, activeU);
   // fees owed but not collected yet belong to the vault too (otherwise a vault that rebalances "earns" them)
@@ -205,8 +206,10 @@ export async function holdings(ctx: Ctx, vault: Address, poolTick: number, nav: 
   const [fa0, fa1] = await pendingFees(ctx, st, vault, activeL, activeU, 1n);
   const t0 = i0 + b0 + a0 + fb0 + fa0;
   const t1 = i1 + b1 + a1 + fb1 + fa1;
-  // USD at NAV: USDe 1:1, sUSDe at nav/1e18 USDe
-  const valueAtNav = t0 + (t1 * nav) / 10n ** 18n;
+  // USD at NAV: the asset (USDe) 1:1, the yield token (sUSDe) at nav/1e18 USDe, whichever currency each one is
+  const assetIs0 = ctx.d.usde.toLowerCase() < ctx.d.susde.toLowerCase();
+  const [asset, yieldAmt] = assetIs0 ? [t0, t1] : [t1, t0];
+  const valueAtNav = asset + (yieldAmt * nav) / 10n ** 18n;
   return {
     vault,
     token0: t0.toString(),
