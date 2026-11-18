@@ -61,17 +61,31 @@ export function fmtNav(rate: string): string {
   return weiToNumber(rate).toLocaleString("en-US", { minimumFractionDigits: 6, maximumFractionDigits: 6 });
 }
 
+const EXPLORERS: Record<number, string> = {
+  1301: "https://sepolia.uniscan.xyz",
+  11155111: "https://sepolia.etherscan.io",
+  130: "https://uniscan.xyz",
+  5318007: "https://lasna.reactscan.net",
+};
+
 export function explorerTx(chainId: number, hash: string): string | undefined {
-  if (chainId === 1301) return `https://sepolia.uniscan.xyz/tx/${hash}`;
-  if (chainId === 11155111) return `https://sepolia.etherscan.io/tx/${hash}`;
-  if (chainId === 130) return `https://uniscan.xyz/tx/${hash}`;
-  return undefined;
+  const base = EXPLORERS[chainId];
+  return base ? `${base}/tx/${hash}` : undefined;
 }
+
+export function explorerAddress(chainId: number, address: string): string | undefined {
+  const base = EXPLORERS[chainId];
+  return base ? `${base}/address/${address}` : undefined;
+}
+
+/** Sourcify's file view of a verified contract */
+export const sourcifyUrl = (chainId: number, address: string): string => `https://repo.sourcify.dev/${chainId}/${address}`;
 
 export function chainName(chainId: number): string {
   if (chainId === 1) return "local mainnet fork (chain id 1)";
   if (chainId === 1301) return "Unichain Sepolia";
   if (chainId === 11155111) return "Ethereum Sepolia";
+  if (chainId === 5318007) return "Reactive Lasna";
   if (chainId === 31337) return "local anvil";
   return `chain ${chainId}`;
 }

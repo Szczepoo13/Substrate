@@ -153,7 +153,10 @@ export default function App() {
               <Reveal i={0}>
                 <p className="mb-8 mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">
                   A Uniswap v4 hook that holds every LP rebalance to the curator's mandate. Each move below hits two pools: one protected by the hook, and an
-                  unprotected twin that executes everything.
+                  unprotected twin that executes everything.{" "}
+                  <a href="#testnet" className="text-fg underline decoration-border underline-offset-4 transition-colors duration-150 hover:decoration-fg">
+                    It runs on Unichain Sepolia, with NAV relayed from Ethereum by Reactive Network.
+                  </a>
                 </p>
               </Reveal>
             )}
