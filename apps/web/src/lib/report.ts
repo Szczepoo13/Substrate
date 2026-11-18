@@ -3,5 +3,3 @@
  * `pnpm --filter @substrate/adherence cli`.
  */
 export { computeReport } from "@substrate/adherence";
-
-export const REPORT_SOURCE = "@substrate/adherence computeReport (same as the CLI)";

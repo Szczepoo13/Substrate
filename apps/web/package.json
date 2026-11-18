@@ -12,12 +12,12 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@radix-ui/react-tooltip": "^1.2.7",
     "@substrate/abi": "workspace:*",
     "@substrate/adherence": "workspace:*",
     "@tanstack/react-query": "^5.80.0",
-    "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "lucide-react": "1.66.0",
+    "motion": "14.9.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "recharts": "^2.15.3",

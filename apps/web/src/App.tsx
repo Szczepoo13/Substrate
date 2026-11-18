@@ -1,23 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { MotionConfig, motion } from "motion/react";
 import { useQuery } from "@tanstack/react-query";
+import { Maximize2, Minimize2, Moon, Sun } from "lucide-react";
 import { JsonLogSource } from "@adh/logsource.ts";
 import type { Recording } from "@adh/types.ts";
-import { computeReport, REPORT_SOURCE } from "@/lib/report";
+import { computeReport } from "@/lib/report";
 import { isLiveMode, loadRecording } from "@/lib/data";
 import { useLiveRecording } from "@/lib/live";
-import { buildModel, hrefWith } from "@/lib/view";
+import { buildModel, hrefWith, type Model } from "@/lib/view";
 import { chainName } from "@/lib/format";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Tip, TipProvider } from "@/components/ui/tooltip";
-import { PriceChart } from "@/components/PriceChart";
-import { VerdictCard } from "@/components/VerdictCard";
-import { BlockedCounter } from "@/components/BlockedCounter";
-import { Leaderboard, MigratePanel } from "@/components/Leaderboard";
-import { Receipts } from "@/components/Receipts";
-import { AgentPanel } from "@/components/AgentPanel";
-import { ReactivePanel } from "@/components/ReactivePanel";
-import { ReplayControls } from "@/components/ReplayControls";
+import { cn } from "@/lib/utils";
+import { Timeline, type Marker } from "@/components/Timeline";
+import { StoryChart } from "@/components/StoryChart";
+import { Verdict } from "@/components/Verdict";
+import { Saved } from "@/components/Saved";
+import { Details } from "@/components/Details";
 import { Certificate } from "@/components/Certificate";
 
 type Theme = "light" | "dark";
@@ -51,9 +48,57 @@ function param(name: string): string | null {
   return new URLSearchParams(window.location.search).get(name);
 }
 
+/** One-time entrance on page load. Never replays on data updates. */
+function Reveal({ i, children, className }: { i: number; children: ReactNode; className?: string }) {
+  return (
+    <motion.div
+      className={className}
+      initial={{ opacity: 0, y: 8, filter: "blur(4px)" }}
+      animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+      transition={{ type: "spring", duration: 0.5, bounce: 0, delay: 0.05 * i }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+/** The verdict moments on the protected pool, one marker per frame (a rejection wins over an approval). */
+function markersOf(model: Model): Marker[] {
+  const at = new Map<number, Marker["kind"]>();
+  for (const v of model.report.verdicts) {
+    if (v.mode !== "ENFORCE" || v.action === "REBASE") continue;
+    const i = model.frameIndexOfBlock(v.blockNumber);
+    if (at.get(i) !== "rejected") at.set(i, v.approved ? "approved" : "rejected");
+  }
+  return [...at].map(([idx, kind]) => ({ idx, kind }));
+}
+
+function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className="grid h-9 w-9 place-items-center rounded-full text-muted transition-[color,background-color,transform] duration-150 ease-[var(--ease-out)] hover:bg-card-2 hover:text-fg active:scale-95"
+    >
+      {children}
+    </button>
+  );
+}
+
+function Mark() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden>
+      <rect x="5" y="6" width="22" height="5" rx="1.5" fill="var(--accent)" />
+      <rect x="5" y="13.5" width="22" height="5" rx="1.5" fill="currentColor" />
+      <rect x="5" y="21" width="22" height="5" rx="1.5" fill="currentColor" opacity="0.45" />
+    </svg>
+  );
+}
+
 export default function App() {
   const live = isLiveMode();
-  // ?stage=1: Demo Day projector view (timeline, chart, verdict, $ blocked only; big type; autoplay)
+  // ?stage=1: Demo Day projector view (story only, bigger type, autoplay)
   const [stage, setStage] = useState(() => param("stage") === "1");
   // ?cert=<allocator address | vault | label>: printable allocator record
   const cert = param("cert");
@@ -72,10 +117,11 @@ export default function App() {
   });
 
   const model = useMemo(() => (rec && reportQ.data ? buildModel(rec, reportQ.data) : undefined), [rec, reportQ.data]);
+  const markers = useMemo(() => (model ? markersOf(model) : []), [model]);
 
   // ?step=N (or ?step=end) opens the replay at a given frame, handy for screenshots and the video
   const [idx, setIdx] = useState(() => {
-    const p = new URLSearchParams(window.location.search).get("step");
+    const p = param("step");
     return p === "end" ? Number.MAX_SAFE_INTEGER : Math.max(0, Number(p ?? 0) || 0);
   });
   const [playing, setPlaying] = useState(() => param("stage") === "1");
@@ -88,111 +134,80 @@ export default function App() {
   const at = Math.min(idx, Math.max(0, n - 1));
 
   const error = (live ? liveQ.error : replayQ.error) ?? reportQ.error;
+  const status = rec ? `${live ? "Live" : "Replay"} · ${chainName(rec.meta.chainId)}${synthetic ? " · illustrative data" : ""}` : "";
 
   return (
-    <TipProvider>
-      <div className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6">
-        <header className="mb-4 flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-3">
-            <div className="grid h-9 w-9 place-items-center rounded-lg bg-ok text-lg font-black text-white" aria-hidden>
-              ✓
-            </div>
-            <div>
-              <h1 className="text-lg font-bold tracking-tight sm:text-xl">Substrate Mandate Hook</h1>
-              <p className="text-xs text-muted">Uniswap v4 hook that checks every LP rebalance against the curator's mandate</p>
-            </div>
-          </div>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <Badge tone={live ? "ok" : "accent"}>{live ? "LIVE" : "REPLAY"}</Badge>
-            {rec && <Badge>{chainName(rec.meta.chainId)}</Badge>}
-            {synthetic && (
-              <Tip content="No recorded run found at /recordings/demo.json, so this is an illustrative fixture (apps/web/src/dev). Run `make demo` to record a real run.">
-                <span>
-                  <Badge tone="warn">⚠ synthetic data</Badge>
-                </span>
-              </Tip>
-            )}
-            {rec && !synthetic && !live && <Badge>scenario: {rec.meta.scenario}</Badge>}
-            <Tip content={`KPIs computed by ${REPORT_SOURCE}`}>
-              <span>
-                <Badge>KPIs from logs</Badge>
-              </span>
-            </Tip>
+    <MotionConfig reducedMotion="user">
+      <div className={cn("mx-auto max-w-[1180px] px-4 pb-12 sm:px-8", stage && "stage max-w-[1400px]")}>
+        <header className="flex h-16 items-center gap-3">
+          <a href={hrefWith({ cert: null })} className="flex items-center gap-2 text-fg">
+            <Mark />
+            <span className="font-display text-lg font-semibold">Substrate</span>
+          </a>
+          <span className="ml-auto hidden text-xs text-muted sm:inline" title={synthetic ? "No recorded run at /recordings/demo.json; run `make demo` to record one." : undefined}>
+            {status}
+          </span>
+          <div className="ml-auto flex items-center sm:ml-2">
             {!cert && (
-              <Button size="sm" variant="ghost" onClick={() => setStage((v) => !v)} aria-label="Toggle stage mode">
-                {stage ? "▣ Full view" : "▶ Stage"}
-              </Button>
+              <IconButton label={stage ? "Exit stage view" : "Stage view"} onClick={() => setStage((v) => !v)}>
+                {stage ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+              </IconButton>
             )}
-            {cert && (
-              <a className="text-xs underline" href={hrefWith({ cert: null })}>
-                ← dashboard
-              </a>
-            )}
-            <Button size="sm" variant="ghost" onClick={toggleTheme} aria-label="Toggle theme">
-              {theme === "dark" ? "☀ Light" : "☾ Dark"}
-            </Button>
+            <IconButton label={theme === "dark" ? "Light theme" : "Dark theme"} onClick={toggleTheme}>
+              {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+            </IconButton>
           </div>
         </header>
 
         {error ? (
-          <div className="rounded-xl border border-bad bg-bad-bg p-4 text-sm text-bad">
+          <div className="mt-6 rounded-2xl bg-bad-bg p-4 text-sm text-bad">
             {live ? "Live mode couldn't read the chain: " : "Couldn't load the run: "}
             {String((error as Error).message ?? error)}
             {live && <div className="mt-1 text-muted">Is anvil running (`make fork`) and deployed (`make deploy`)? RPC: {import.meta.env.VITE_RPC_URL ?? "http://127.0.0.1:8545"}</div>}
           </div>
         ) : !model ? (
-          <div className="grid h-[60vh] place-items-center text-sm text-muted">{live ? "Connecting to the chain…" : "Loading the recorded run…"}</div>
+          <div className="grid h-[60vh] place-items-center text-sm text-muted">{live ? "Connecting to the chain…" : "Loading the run…"}</div>
         ) : cert ? (
           <Certificate model={model} who={cert} />
-        ) : stage ? (
-          <main className="stage space-y-5">
-            <ReplayControls frames={model.rec.frames} idx={at} setIdx={setIdx} playing={playing} setPlaying={setPlaying} speed={speed} setSpeed={setSpeed} live={live} />
-            <div className="grid gap-5 lg:grid-cols-5">
-              <div className="min-w-0 lg:col-span-3">
-                <PriceChart model={model} idx={at} />
-              </div>
-              <div className="min-w-0 space-y-5 lg:col-span-2">
-                <VerdictCard model={model} idx={at} />
-                <BlockedCounter model={model} idx={at} />
-              </div>
-            </div>
-          </main>
         ) : (
-          <main className="space-y-4">
-            <ReplayControls frames={model.rec.frames} idx={at} setIdx={setIdx} playing={playing} setPlaying={setPlaying} speed={speed} setSpeed={setSpeed} live={live} />
-            <div className="grid gap-4 lg:grid-cols-3">
-              <div className="min-w-0 lg:col-span-2">
-                <PriceChart model={model} idx={at} />
+          <main>
+            {!stage && (
+              <Reveal i={0}>
+                <p className="mb-8 mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">
+                  A Uniswap v4 hook that holds every LP rebalance to the curator's mandate. Each move below hits two pools: one protected by the hook, and an
+                  unprotected twin that executes everything.
+                </p>
+              </Reveal>
+            )}
+            <Reveal i={1}>
+              <Timeline frames={model.rec.frames} idx={at} setIdx={setIdx} playing={playing} setPlaying={setPlaying} speed={speed} setSpeed={setSpeed} live={live} markers={markers} />
+            </Reveal>
+            <Reveal i={2}>
+              <div className="mt-6 grid overflow-hidden rounded-3xl bg-card shadow-[var(--shadow-card)] lg:grid-cols-[minmax(0,1fr)_340px]">
+                <div className="min-w-0 p-5 sm:p-6">
+                  <StoryChart model={model} idx={at} tall={stage} />
+                </div>
+                <div className="flex flex-col gap-8 border-t border-border p-5 sm:p-6 lg:border-l lg:border-t-0">
+                  <Verdict model={model} idx={at} />
+                  <div className="h-px bg-border" />
+                  <Saved model={model} idx={at} />
+                </div>
               </div>
-              <div className="min-w-0 space-y-4">
-                <VerdictCard model={model} idx={at} />
-                <BlockedCounter model={model} idx={at} />
-              </div>
-            </div>
-            <div className="grid gap-4 lg:grid-cols-3">
-              <div className="min-w-0 lg:col-span-2">
-                <Leaderboard model={model} live={live} />
-              </div>
-              <div className="min-w-0 space-y-4">
-                <AgentPanel model={model} idx={at} />
-                <MigratePanel model={model} idx={at} live={live} />
-              </div>
-            </div>
-            <div className="grid gap-4 lg:grid-cols-3">
-              <div className="min-w-0 lg:col-span-2">
-                <Receipts model={model} idx={at} />
-              </div>
-              <div className="min-w-0">
-                <ReactivePanel model={model} idx={at} />
-              </div>
-            </div>
-            <footer className="pb-6 pt-2 text-center text-xs text-muted">
-              Every number on this page is recomputed from on-chain logs and recorded holdings. Pool {model.rec.meta.enforcePoolId.slice(0, 10)}… · twin{" "}
-              {model.rec.meta.shadowPoolId.slice(0, 10)}…
-            </footer>
+            </Reveal>
+            {!stage && (
+              <Reveal i={3} className="mt-12">
+                <Details model={model} idx={at} />
+              </Reveal>
+            )}
+            {!stage && (
+              <footer className="mt-12 text-xs text-muted">
+                Every number here is recomputed from on-chain logs and recorded holdings.
+                <span className="sm:hidden"> {status}</span>
+              </footer>
+            )}
           </main>
         )}
       </div>
-    </TipProvider>
+    </MotionConfig>
   );
 }

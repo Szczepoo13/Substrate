@@ -1,10 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Printer } from "lucide-react";
 import type { Model } from "@/lib/view";
-import { Card, CardContent, CardHeader } from "./ui/card";
-import { Badge } from "./ui/badge";
-import { Button } from "./ui/button";
-import { fmtPct, fmtSigned, fmtUsd, shortAddr } from "@/lib/format";
+import { fmtPct, fmtUsdSigned, fmtUsd, shortAddr } from "@/lib/format";
 import { REASON_TEXT } from "@/lib/constants";
+import { cn } from "@/lib/utils";
 
 /** SHA-256 of the recorded logs: anyone re-running the export gets the same fingerprint for the same run. */
 function useFingerprint(model: Model): string | undefined {
@@ -23,9 +22,13 @@ function useFingerprint(model: Model): string | undefined {
   return h;
 }
 
+function H2({ children }: { children: ReactNode }) {
+  return <h2 className="font-display mb-3 mt-10 text-lg font-semibold">{children}</h2>;
+}
+
 /**
- * Allocator record ("certificate"): the mandate it ran under, what it did, what the hook refused, what the
- * refusals saved, and how to recompute all of it from the logs.
+ * Allocator record: the mandate it ran under, what it did, what the hook refused, what the refusals saved, and how
+ * to recompute all of it from the logs.
  */
 export function Certificate({ model, who }: { model: Model; who: string }) {
   const key = who.toLowerCase();
@@ -33,7 +36,7 @@ export function Certificate({ model, who }: { model: Model; who: string }) {
     (x) => x.address.toLowerCase() === key || x.enforceVault.toLowerCase() === key || x.label.toLowerCase() === key,
   );
   const fp = useFingerprint(model);
-  if (!a) return <div className="p-6 text-sm text-bad">No allocator "{who}" in this run.</div>;
+  if (!a) return <p className="py-10 text-sm text-bad">No allocator "{who}" in this run.</p>;
 
   const e = model.report.leaderboard.find((k) => k.vault.toLowerCase() === a.enforceVault.toLowerCase());
   const s = model.report.shadow.find((k) => k.vault.toLowerCase() === a.shadowVault.toLowerCase());
@@ -43,110 +46,91 @@ export function Certificate({ model, who }: { model: Model; who: string }) {
   const m = model.mandate;
 
   return (
-    <div className="mx-auto max-w-[900px] space-y-4 print:max-w-none">
-      <Card>
-        <CardHeader title="Allocator record" hint="verifiable from on-chain logs of the recorded run" />
-        <CardContent>
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <div className="text-3xl font-black tracking-tight">{a.label}</div>
-              <div className="font-mono text-xs text-muted">
-                allocator {a.address} · ENFORCE vault {shortAddr(a.enforceVault)} · SHADOW twin {shortAddr(a.shadowVault)}
-              </div>
-            </div>
-            <div className="text-right">
-              <Badge tone={rank === 1 ? "ok" : "accent"}>rank #{rank} of {model.report.leaderboard.length}</Badge>
-              <div className="mt-1 text-xs text-muted">{model.rec.meta.scenario} · {model.rec.meta.createdAt.slice(0, 10)}</div>
-            </div>
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label="PnL (flow-adjusted)" value={e ? fmtSigned(e.pnl) : "—"} />
-            <Stat label="Settled markout" value={e ? fmtSigned(e.settledMarkout) : "—"} />
-            <Stat label="Time in range" value={e ? fmtPct(e.timeInBandPct) : "—"} />
-            <Stat label="$ saved by the hook" value={fmtUsd(saved)} tone={saved > 0 ? "ok" : undefined} />
-          </div>
-          <div className="mt-3 text-xs text-muted">
-            SHADOW twin with the same moves, unblocked: PnL {s ? fmtSigned(s.pnl) : "—"} · accepted {s?.accepted ?? 0} · would-reject{" "}
-            {s?.rejectionsTotal ?? 0}
-          </div>
-        </CardContent>
-      </Card>
+    <article className="mx-auto max-w-[760px] py-6 print:max-w-none">
+      <p className="text-xs text-muted">
+        Allocator record · {model.rec.meta.scenario} · {model.rec.meta.createdAt.slice(0, 10)}
+      </p>
+      <h1 className="font-display mt-2 text-4xl font-semibold">{a.label}</h1>
+      <p className="mt-1 text-sm text-muted">
+        Rank {rank} of {model.report.leaderboard.length} on the protected pool.
+      </p>
 
-      <Card>
-        <CardHeader title="Mandate it ran under" hint="set by the curator, enforced by the hook on every add / remove" />
-        <CardContent>
-          <ul className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-            <li>NAV band: −{m.premiumTolBps} / +{m.maxDiscountBps} bps</li>
-            <li>|prevClose − EMA| ≤ {m.maxExecDeviationBps} bps</li>
-            <li>|tick − prevClose| ≤ {m.maxIntraBlockBps} bps</li>
-            <li>active width {m.minActiveWidth}–{m.maxActiveWidth} ticks, margin {m.activeMarginTicks}</li>
-            <li>active value ≤ base value / {m.maxActiveRatio}</li>
-            <li>cooldown {Math.round(m.activeCooldownSec / 3600)} h between range changes</li>
-          </ul>
-        </CardContent>
-      </Card>
+      <dl className="mt-8 grid grid-cols-2 gap-6 sm:grid-cols-4">
+        <Stat label="PnL at NAV" value={e ? fmtUsdSigned(e.pnl) : "–"} bad={!!e && BigInt(e.pnl) < 0n} />
+        <Stat label="Time in range" value={e ? fmtPct(e.timeInBandPct) : "–"} />
+        <Stat label="Saved by the hook" value={fmtUsd(saved)} />
+        <Stat label="Rejected moves" value={String(e?.rejectionsTotal ?? 0)} />
+      </dl>
+      <p className="mt-4 text-sm text-muted">
+        The same moves on the unprotected twin: PnL {s ? fmtUsdSigned(s.pnl) : "–"}, {s?.rejectionsTotal ?? 0} of them would have been rejected.
+      </p>
 
-      <Card>
-        <CardHeader title={`Moves (${mine.length})`} hint="ENFORCE = what the pool allowed; SHADOW = the same move without the hook" />
-        <CardContent>
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted">
-              <tr>
-                <th className="py-1">block</th>
-                <th>pool</th>
-                <th>result</th>
-                <th>tx</th>
-              </tr>
-            </thead>
-            <tbody>
-              {mine.map((v) => (
-                <tr key={v.txHash + v.vault} className="border-t border-border">
-                  <td className="py-1.5 font-mono text-xs">{v.blockNumber}</td>
-                  <td className="text-xs text-muted">{v.mode === "ENFORCE" ? "enforce" : "shadow"}</td>
-                  <td>
-                    {v.approved ? (
-                      <Badge tone="ok">APPROVED</Badge>
-                    ) : (
-                      <span title={v.reason ? REASON_TEXT[v.reason] : ""}>
-                        <Badge tone={v.mode === "ENFORCE" ? "bad" : "warn"}>
-                          {v.mode === "ENFORCE" ? "REJECTED" : "would reject"} · {v.reason}
-                        </Badge>
-                      </span>
-                    )}
-                  </td>
-                  <td className="font-mono text-xs text-muted">{v.txHash.slice(0, 12)}…</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </CardContent>
-      </Card>
+      <H2>Mandate it ran under</H2>
+      <ul className="space-y-1 text-sm">
+        <li>Price stays within −{m.premiumTolBps} / +{m.maxDiscountBps} bps of NAV.</li>
+        <li>Last block close within {m.maxExecDeviationBps} bps of the price memory.</li>
+        <li>No more than {m.maxIntraBlockBps} bps of movement inside the block.</li>
+        <li>
+          Active range {m.minActiveWidth} to {m.maxActiveWidth} bps wide, covering price, memory and NAV with {m.activeMarginTicks} bps to spare.
+        </li>
+        <li>Active position at most 1/{m.maxActiveRatio} of the base.</li>
+        <li>{Math.round(m.activeCooldownSec / 3600)} h between range changes.</li>
+      </ul>
 
-      <Card>
-        <CardHeader title="Verify it yourself" hint="same code as this page (@substrate/adherence computeReport)" />
-        <CardContent>
-          <div className="text-xs text-muted">recording fingerprint (SHA-256 of the logs)</div>
-          <div className="break-all font-mono text-xs">{fp ?? "computing…"}</div>
-          <pre className="mt-3 overflow-x-auto rounded-lg bg-card-2 p-3 text-xs">{`git clone --recurse-submodules https://github.com/Szczepoo13/Substrate.git && cd Substrate && pnpm install
+      <H2>Moves</H2>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-xs text-muted">
+            <th className="pb-2 font-normal">Block</th>
+            <th className="pb-2 font-normal">Pool</th>
+            <th className="pb-2 font-normal">Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          {mine.map((v) => (
+            <tr key={v.txHash + v.vault} className="border-t border-border">
+              <td className="tabular py-2 text-muted">{v.blockNumber}</td>
+              <td className="py-2 text-muted">{v.mode === "ENFORCE" ? "Protected" : "Twin"}</td>
+              <td className="py-2">
+                {v.approved ? (
+                  <span className="text-ok">Approved</span>
+                ) : (
+                  <>
+                    <span className={v.mode === "ENFORCE" ? "text-bad" : ""}>{v.mode === "ENFORCE" ? "Rejected" : "Executed, would be rejected"}</span>
+                    <span className="text-muted">: {v.reason ? REASON_TEXT[v.reason] : ""}</span>
+                  </>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <H2>Check it yourself</H2>
+      <p className="text-xs text-muted">Recording fingerprint (SHA-256 of the logs)</p>
+      <p className="mt-1 break-all font-mono text-xs">{fp ?? "computing…"}</p>
+      <pre className="mt-4 overflow-x-auto rounded-xl bg-card-2 p-4 text-xs leading-relaxed">{`git clone --recurse-submodules https://github.com/Szczepoo13/Substrate.git && cd Substrate && pnpm install
 make fork            # terminal 1: mainnet fork, chain id 1
 make deploy && make demo
 pnpm --filter @substrate/adherence cli -- --json   # same numbers as this page`}</pre>
-          <div className="mt-3 print:hidden">
-            <Button size="sm" onClick={() => window.print()}>
-              Print / save as PDF
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+      <p className="mt-4 font-mono text-[11px] text-muted">
+        allocator {a.address} · protected vault {shortAddr(a.enforceVault)} · twin {shortAddr(a.shadowVault)}
+      </p>
+      <button
+        onClick={() => window.print()}
+        className="mt-6 inline-flex items-center gap-2 rounded-full bg-fg px-4 py-2 text-sm font-medium text-bg transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] print:hidden"
+      >
+        <Printer size={15} /> Print or save as PDF
+      </button>
+    </article>
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: "ok" }) {
+function Stat({ label, value, bad }: { label: string; value: string; bad?: boolean }) {
   return (
-    <div className="rounded-lg bg-card-2 p-3">
-      <div className="text-[11px] uppercase tracking-wide text-muted">{label}</div>
-      <div className={`tabular mt-1 font-mono text-base font-semibold ${tone === "ok" ? "text-ok" : ""}`}>{value}</div>
+    <div>
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className={cn("font-display tabular mt-1 text-2xl font-semibold", bad && "text-bad")}>{value}</dd>
     </div>
   );
 }

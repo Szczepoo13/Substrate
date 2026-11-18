@@ -18,27 +18,18 @@ export function weiToNumber(v: string | bigint, decimals = 18): number {
   return (neg ? -1 : 1) * (whole + frac);
 }
 
-export function fmtNum(n: number, maxDecimals = 4): string {
-  const abs = Math.abs(n);
-  const d = abs >= 1000 ? 2 : abs >= 1 ? Math.min(3, maxDecimals) : maxDecimals;
-  return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: d });
-}
-
-export function fmtToken(v: string | bigint, symbol = "USD", maxDecimals = 4): string {
-  return `${fmtNum(weiToNumber(v), maxDecimals)} ${symbol}`.trim();
-}
-
-export function fmtSigned(v: string | bigint, symbol = "USD"): string {
-  const n = weiToNumber(v);
-  return `${n > 0 ? "+" : ""}${fmtToken(v, symbol)}`;
-}
-
 export function fmtUsd(n: number, decimals = 2): string {
   const sign = n < 0 ? "−" : "";
   return `${sign}$${Math.abs(n).toLocaleString("en-US", {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   })}`;
+}
+
+/** wei string -> "+$1,234.56" / "−$12.00" (display only). */
+export function fmtUsdSigned(v: string | bigint): string {
+  const n = weiToNumber(v);
+  return `${n > 0 ? "+" : ""}${fmtUsd(n)}`;
 }
 
 export function fmtPct(n: number): string {

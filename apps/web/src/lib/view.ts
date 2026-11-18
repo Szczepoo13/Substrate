@@ -1,10 +1,9 @@
 import type { Address } from "viem";
-import type { Frame, Mode, Recording } from "@adh/types.ts";
+import type { Mode, Recording } from "@adh/types.ts";
 import type { Report, Verdict } from "@adh/report-types.ts";
 import { ALLOCATOR_COLORS, DEMO_MANDATE, type MandateView } from "./constants";
 import { decodeAll, type DecodedEvent } from "./events";
 import { deserializeLog } from "@adh/logsource.ts";
-import { weiToNumber } from "./format";
 
 export interface VaultTag {
   label: string;
@@ -77,11 +76,13 @@ export function eventsUpTo(m: Model, idx: number, name?: string): DecodedEvent[]
   return m.events.filter((e) => e.blockNumber <= b && (!name || e.name === name));
 }
 
-/** "$ blocked so far" from recorded holdings: per allocator, (ENFORCE pnl - SHADOW pnl) since frame 0. */
 /** "$ blocked" as replay passes each incident's end block (manipulation incidents only, same numbers as the CLI). */
-export function blockedAt(m: Model, idx: number): { usd: number; per: { label: string; vault: string; usd: number }[]; done: number } {
+export function blockedAt(
+  m: Model,
+  idx: number,
+): { usd: number; per: { label: string; vault: string; usd: number }[]; done: number; passed: Report["blocked"]["incidents"] } {
   const frames = m.rec.frames;
-  if (!frames.length) return { usd: 0, per: [], done: 0 };
+  if (!frames.length) return { usd: 0, per: [], done: 0, passed: [] };
   const at = BigInt(frames[Math.min(idx, frames.length - 1)].blockNumber);
   const passed = m.report.blocked.incidents.filter((i) => i.kind === "manipulation" && BigInt(i.endBlock) <= at);
   const per = m.rec.meta.allocators.map((a) => ({
@@ -89,7 +90,7 @@ export function blockedAt(m: Model, idx: number): { usd: number; per: { label: s
     vault: a.enforceVault,
     usd: passed.filter((i) => i.label === a.label).reduce((x, i) => x + i.savedUsd, 0),
   }));
-  return { usd: passed.reduce((x, i) => x + i.savedUsd, 0), per, done: passed.length };
+  return { usd: passed.reduce((x, i) => x + i.savedUsd, 0), per, done: passed.length, passed };
 }
 
 /** Link to a page state, keeping the current query (rec=, live=, theme=) and changing only what's given. */

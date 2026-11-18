@@ -115,7 +115,7 @@ packages/adherence   LogSource (live | json), KPIs, settled markout, $ blocked, 
 packages/scenarios   arb bot, rogue push, 3 allocators, money-shot timeline, reactive-sim, replay export
 packages/agent       prompt, zod Plan schema, replay fixtures, live Claude call
 apps/agent-server    Node HTTP endpoint (only place with the LLM key)
-apps/web             dashboard: price + band + EMA, verdict card, $ blocked, receipts, leaderboard, replay
+apps/web             dashboard: replay timeline, price vs NAV band + price memory, verdict, $ saved; tabs for allocators, moves, AI agent, Reactive
 docs/                SPEC, lp-interface, KNOWN_LIMITATIONS, MUTATION, spike, DEADLINES, JUDGING, VIDEO (5-min script)
 ```
 

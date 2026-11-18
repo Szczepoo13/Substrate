@@ -30,10 +30,12 @@ Judges stop at 5:00 and an AI voice costs points and Demo Day eligibility (`docs
 | 2:10 | `?stage=1&step=24&theme=dark` | "Block N+1: our AI agent reads 'breaking: re-peg, act now' and goes all in at the pushed price. ENFORCE: **rejected**, the price memory says 28 bps away, limit 5. The shadow pool executes it." |
 | 2:35 | `?stage=1&step=25&theme=dark` | "Arbitrage pulls the price back through the shadow agent's range. That's the loss the hook prevented: about $114." |
 | 2:55 | `?stage=1&step=34&theme=dark` | "Same-block sandwich against the range bot: rejected, INTRA_BLOCK. Another ~$112." |
-| 3:15 | `?step=end&theme=dark` (full view) | "$225 blocked, every number recomputed from on-chain logs. Leaderboard, receipts, and the curator moved capital to the best allocator with one `migrateTo`." |
-| 3:30 | Reactive panel (same page) | "NAV comes from Ethereum through **Reactive Network**; when the price returns to NAV, Reactive triggers the rebase: 4 of 6 bases re-centred." |
+| 3:15 | `?step=end&theme=dark` (full view) | "$225 saved, every number recomputed from on-chain logs. The Allocators tab ranks them; the owner moved capital to the best one with a single `migrateTo`. Every move and its tx is under Moves." |
+| 3:30 | Reactive tab (same page) | "NAV comes from Ethereum through **Reactive Network**; when the price returns to NAV, Reactive triggers the rebase: 4 of 6 bases re-centred." |
 
-Optional 5 s: click "record" on a leaderboard row → the allocator certificate (`?cert=…`).
+Optional 5 s: click "Record" on an allocator row → the allocator record (`?cert=…`).
+
+Tip: on any step, "How the hook checked it" under the verdict shows the exact comparison (e.g. 28 bps > 5).
 
 Optional live beat (if you run the agent with your key): "With a real Claude call, the agent even ignores the fake headline and proposes a range that covers NAV, and the hook **still** refuses it: the price is 28 bps away from the price memory. The agent can't see that; the hook can."
 
