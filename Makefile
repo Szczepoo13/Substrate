@@ -10,7 +10,7 @@ LOCAL_PK := 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
 # testnet deployer = address of PRIVATE_KEY (empty if unset)
 DEPLOYER = $(shell [ -n "$(PRIVATE_KEY)" ] && cast wallet address --private-key $(PRIVATE_KEY) 2>/dev/null)
 
-.PHONY: build test fmt fork deploy demo all backtest replay-export testnet testnet-setup testnet-origin testnet-smoke testnet-fork reactive reactive-poke gas mutate
+.PHONY: build test fmt fork deploy demo all backtest replay-export testnet testnet-setup testnet-origin testnet-smoke testnet-attack testnet-fork reactive reactive-poke gas mutate
 
 build:
 	cd contracts && forge build
@@ -72,6 +72,10 @@ testnet-setup:
 # smoke test on the real testnet (after `make testnet`)
 testnet-smoke:
 	cd packages/scenarios && RPC_URL=$(UNICHAIN_SEPOLIA_RPC_URL) CHAIN_ID=1301 DEPLOYMENTS=../../contracts/deployments/unichain-sepolia.json npx tsx src/testnet-smoke.ts
+
+# the demo's attack on the live pools: push, AI agent plan (AGENT_URL = agent server for a real Claude call), verdicts
+testnet-attack:
+	cd packages/scenarios && RPC_URL=$(UNICHAIN_SEPOLIA_RPC_URL) CHAIN_ID=1301 DEPLOYMENTS=../../contracts/deployments/unichain-sepolia.json npx tsx src/testnet-attack.ts
 
 # rehearsal: the same testnet scripts + smoke test on an anvil fork of Unichain Sepolia (no faucet needed)
 UNI_FORK_RPC := http://127.0.0.1:8546

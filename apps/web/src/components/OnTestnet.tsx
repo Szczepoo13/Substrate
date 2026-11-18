@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, ArrowUpRight, Check } from "lucide-react";
 import type { ReactNode } from "react";
-import { createPublicClient, defineChain, http, type Address } from "viem";
-import { reactiveNavOracleAbi } from "@substrate/abi";
+import { createPublicClient, decodeEventLog, defineChain, http, type Address, type Hex } from "viem";
+import { mandateVaultAbi, reactiveNavOracleAbi } from "@substrate/abi";
+import { REASONS } from "@adh/types.ts";
+import { REASON_TEXT } from "@/lib/constants";
 import { chainName, explorerAddress, explorerTx, fmtNav, shortAddr, shortHash, sourcifyUrl } from "@/lib/format";
 
 const UNICHAIN_SEPOLIA = 1301;
@@ -15,6 +17,55 @@ interface Deployed {
   vaultImpl: Address;
   oracle: Address;
   rebaseTrigger: Address;
+  setup: { enforceVaults: Address[]; shadowVaults: Address[] };
+}
+
+interface LiveMove {
+  key: string;
+  tx: Hex;
+  block: bigint;
+  vault: string;
+  pool: "Protected" | "Twin";
+  approved: boolean;
+  reason?: string;
+  ts?: number;
+}
+
+const LABELS = ["range bot", "AI agent", "greedy MM"];
+/** how far back the live feed looks (1 block/s on Unichain Sepolia: ~14 h); public RPCs cap getLogs ranges */
+const LOOKBACK = 50_000n;
+
+/** The latest allocator moves on the live pools, decoded from the vaults' events. */
+async function liveMoves(d: Deployed): Promise<LiveMove[]> {
+  const vaults = [...d.setup.enforceVaults, ...d.setup.shadowVaults];
+  const bn = await client.getBlockNumber();
+  const logs = await client.getLogs({ address: vaults, fromBlock: bn > LOOKBACK ? bn - LOOKBACK : 0n, toBlock: bn });
+  const moves: LiveMove[] = [];
+  for (const l of logs) {
+    let ev: { eventName: string; args: Record<string, unknown> };
+    try {
+      ev = decodeEventLog({ abi: mandateVaultAbi, data: l.data, topics: l.topics }) as never;
+    } catch {
+      continue;
+    }
+    if (ev.eventName !== "ActiveSet" && ev.eventName !== "PolicyViolationRejected") continue;
+    if (ev.eventName === "PolicyViolationRejected" && Number(ev.args.action ?? 0) !== 0) continue; // a refused rebase isn't a move
+    const i = vaults.findIndex((v) => v.toLowerCase() === l.address.toLowerCase());
+    const protectedPool = i < d.setup.enforceVaults.length;
+    moves.push({
+      key: `${l.transactionHash}-${l.logIndex}`,
+      tx: l.transactionHash as Hex,
+      block: l.blockNumber as bigint,
+      vault: LABELS[i % d.setup.enforceVaults.length] ?? "allocator",
+      pool: protectedPool ? "Protected" : "Twin",
+      approved: ev.eventName === "ActiveSet",
+      reason: ev.eventName === "PolicyViolationRejected" ? REASONS[Number(ev.args.reason)] : undefined,
+    });
+  }
+  const latest = moves.sort((a, b) => (a.block === b.block ? 0 : a.block > b.block ? -1 : 1)).slice(0, 6);
+  const blocks = [...new Set(latest.map((m) => m.block))];
+  const times = await Promise.all(blocks.map((b) => client.getBlock({ blockNumber: b }).then((x) => Number(x.timestamp))));
+  return latest.map((m) => ({ ...m, ts: times[blocks.indexOf(m.block)] }));
 }
 interface Evidence {
   reactiveContract: { chainId: number; address: Address };
@@ -104,6 +155,13 @@ export function OnTestnet() {
     },
   });
 
+  const moves = useQuery({
+    queryKey: ["testnet-moves", files.data?.d.factory],
+    enabled: !!files.data,
+    refetchInterval: 15_000,
+    queryFn: () => liveMoves(files.data!.d),
+  });
+
   if (files.isError) return <p className="py-6 text-sm text-muted">No testnet deployment in this build.</p>;
   if (!files.data) return <p className="py-6 text-sm text-muted">Loading the testnet deployment…</p>;
   const { d, ev, smoke, beacon } = files.data;
@@ -136,6 +194,49 @@ export function OnTestnet() {
           {nav.data ? `Set by Reactive Network ${ago(nav.data.last)}, from Ethereum Sepolia.` : " "}{" "}
           <Ext href={explorerAddress(UNICHAIN_SEPOLIA, d.oracle)}>oracle</Ext>
         </p>
+      </div>
+
+      {/* the latest allocator moves on the live pools: `make testnet-attack` shows up here within seconds */}
+      <div>
+        <p className="text-sm font-medium">
+          Latest moves on the live pools <span className="ml-1 font-normal text-muted">from the vaults' events, refreshed every 15 s</span>
+        </p>
+        {moves.isError ? (
+          <p className="mt-2 text-sm text-muted">Couldn't read the vaults' events.</p>
+        ) : !moves.data ? (
+          <p className="mt-2 text-sm text-muted">Reading…</p>
+        ) : moves.data.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">No allocator moves in the last ~14 h. `make testnet-attack` runs the demo's attack on these pools.</p>
+        ) : (
+          <ul className="mt-2 text-sm">
+            {moves.data.map((m) => (
+              <li key={m.key} className="flex items-center justify-between gap-4 border-t border-border py-2 first:border-0">
+                <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                  {m.approved ? (
+                    <span className="text-ok">{m.pool === "Twin" ? "Executed" : "Approved"}</span>
+                  ) : (
+                    <span className="text-bad">Rejected</span>
+                  )}
+                  <span>
+                    {m.vault}, {m.pool.toLowerCase()} pool
+                  </span>
+                  {m.reason && (
+                    <span className="text-muted">
+                      <span className="font-mono text-xs">{m.reason}</span>
+                      <span className="hidden sm:inline">: {REASON_TEXT[m.reason as keyof typeof REASON_TEXT]}</span>
+                    </span>
+                  )}
+                </span>
+                <span className="flex shrink-0 items-center gap-3 text-xs text-muted">
+                  {m.ts !== undefined && <span className="hidden sm:inline">{ago(m.ts)}</span>}
+                  <Ext href={explorerTx(UNICHAIN_SEPOLIA, m.tx)} mono>
+                    {shortHash(m.tx)}
+                  </Ext>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       {/* the two Reactive flows, with the transactions that prove them */}

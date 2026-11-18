@@ -37,6 +37,8 @@ Optional 5 s: click "Record" on an allocator row → the allocator record (`?cer
 
 Tip: under the verdict, the reason code and the exact comparison are always shown (e.g. `EXEC_DEVIATION · |prevClose − EMA| ≈ 28 bps > 5`); "All values" opens the rest.
 
+Live beat on the real testnet (≈20 s): run `make testnet-attack AGENT_URL=http://127.0.0.1:8788` in a terminal next to the dashboard's "On testnet" tab; within seconds the tab shows "Rejected · AI agent, protected pool · EXEC_DEVIATION" and "Executed · twin", each with its Unichain Sepolia tx. Then the NAV relay row: "Ethereum Sepolia to Unichain Sepolia through Reactive in 3 seconds."
+
 Optional live beat (if you run the agent with your key): "With a real Claude call, the agent even ignores the fake headline and proposes a range that covers NAV, and the hook **still** refuses it: the price is 28 bps away from the price memory. The agent can't see that; the hook can."
 
 ## 3:40–4:20 Compared with existing solutions
