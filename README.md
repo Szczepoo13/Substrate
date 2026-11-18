@@ -83,7 +83,7 @@ Gas (single-tx forge measurements, include cold storage): `setActive` ≈ 300k, 
 
 ## Partner integrations
 
-**Reactive Network**: cross-chain NAV relay and automatic base rebase. In code:
+**Reactive Network**: cross-chain NAV relay and automatic base rebase. Both flows ran live, cross-chain, on 18.11.2026 (see [Testnet (live)](#testnet-live)). In code:
 - `contracts/src/reactive/NavBeacon.sol`: origin (Ethereum Sepolia) emits `NavPosted(rate, ts)` from the ERC-4626.
 - `contracts/src/reactive/SubstrateReactive.sol`: reactive contract (Lasna). Subscribes to `NavPosted`, the pool's PoolManager `Swap` (filtered by poolId) and vaults' `BaseRebased`; `react()` relays NAV and, when `|tick − navTick| ≤ 5`, triggers `rebaseBase` (debounced per vault).
 - `contracts/src/reactive/ReactiveNavOracle.sol` and `RebaseTrigger.sol`: destination (Unichain Sepolia) `AbstractCallback` receivers, authenticated by the callback proxy **and** the address of our SubstrateReactive on Lasna (reactive-lib-omni).
@@ -119,17 +119,36 @@ apps/web             dashboard: replay timeline, price vs NAV band + price memor
 docs/                SPEC, lp-interface, KNOWN_LIMITATIONS, MUTATION, spike, DEADLINES, JUDGING, VIDEO (5-min script)
 ```
 
-## Testnet
+## Testnet (live)
 
-Rehearsed on anvil forks of the real chains (no faucet needed; `make testnet-fork`):
+Deployed 18.11.2026 with one throwaway key; every contract is source-verified on [Sourcify](https://sourcify.dev). Both Reactive flows ran for real, cross-chain (hashes in `contracts/deployments/reactive-live.json`).
 
-| Leg | Chain (fork) | Result |
+| Chain | Contract | Address |
 |---|---|---|
-| Destination | Unichain Sepolia (1301): canonical PoolManager `0x00B036B5…62AC`, CREATE2 deployer, Reactive callback proxy `0x775c9B99…66C1` | deploy + setup + seed, then `testnet-smoke` **8/8**: approved move; soft reject `EXEC_DEVIATION` after a push; stranger refused by `ReactiveNavOracle`; the real proxy address with our RVM id passes auth (`NavCheckpoint`, `Triggered`); owner withdraw |
-| Origin | Ethereum Sepolia (11155111) | mock sUSDe (ERC-4626, NAV 1.2575) + `NavBeacon` |
-| Reactive | Lasna (5318007), real system contract | `SubstrateReactive` deployed, constructor subscriptions succeed, 3 vaults watched |
+| Unichain Sepolia (1301) | `SubstrateMandateHook` ENFORCE / SHADOW | [`0xf2A2…2A80`](https://sepolia.uniscan.xyz/address/0xf2A209a1A5761307c998274450324B51EB312A80) / [`0xF7fF…aa80`](https://sepolia.uniscan.xyz/address/0xF7fFd5F8F3E817D37D37DfEBfdf362815829aa80) |
+| | `PoolFactory`, vault implementation | [`0x3B28…d759`](https://sepolia.uniscan.xyz/address/0x3B28AD8eF3aaB2325151165D1eD1DDD7cC21d759), [`0x6440…B8aB`](https://sepolia.uniscan.xyz/address/0x6440AcA1184c820DC8943703Af272846B994B8aB) |
+| | `ReactiveNavOracle`, `RebaseTrigger` | [`0x14d0…0DD7`](https://sepolia.uniscan.xyz/address/0x14d0290912340a42f8e76BfF15b4aC5205e10DD7), [`0x5DFF…1784`](https://sepolia.uniscan.xyz/address/0x5DFF989F8039C1D3F8eb92379Bfa21c0068F1784) |
+| Ethereum Sepolia (11155111) | `NavBeacon` (mock sUSDe ERC-4626, NAV 1.2575) | [`0xD797…2b6e`](https://sepolia.etherscan.io/address/0xD7977FC63eE6e156898576B2A78B78a6b0CE2b6e) |
+| Reactive Lasna (5318007) | `SubstrateReactive` | [`0xb2B2…3F3b`](https://lasna.reactscan.net/address/0xb2B2Ac5bD14f701204D003173F6C659E58803F3b) |
 
-Not exercised by the rehearsal: Reactive Network actually executing `react()` in the RVM and delivering callbacks. That needs the real deploy: `make testnet-origin && make testnet && make reactive && make reactive-poke`, then `make testnet-smoke` (wallet needs Sepolia ETH, Unichain Sepolia ETH, lREACT). Deployed addresses and Reactive transaction hashes go here.
+**Reactive, live:**
+
+| Flow | What happened | Txs |
+|---|---|---|
+| NAV relay | `NavPosted` on Ethereum Sepolia → `react()` on Lasna → `receiveRate` through the callback proxy → `NavCheckpoint` on Unichain Sepolia, **3 s** after the origin block | [`0x600f…acc8`](https://sepolia.etherscan.io/tx/0x600f75c638a82aef26fa17068ba1ba52d6d6d6ca18e98bcc3564d7d57754acc8) → [`0x0e38…45d1`](https://sepolia.uniscan.xyz/tx/0x0e38e17efa20c7385389768d59cac9fae0c68982f5942c92cb6418355b9345d1) |
+| Rebase trigger | a swap back to NAV on the ENFORCE pool → `react()` → `RebaseTrigger.trigger` for each of the 3 vaults, **2 s** later (bases already covered the band: `Triggered(needed=false)`) | [`0xdaa3…04c4`](https://sepolia.uniscan.xyz/tx/0xdaa32c280f512487748d568394a62ec956c7a1d5ed82446165e201588f2504c4) → [`0x712b…378e`](https://sepolia.uniscan.xyz/tx/0x712bc6564d07fdada3cffda4ba466642e14a1b9fb684e1bbf3bba88594fc378e), [`0xf4b8…d180`](https://sepolia.uniscan.xyz/tx/0xf4b8684596bd925bb64ec20f5cfc08dc861312f93c82cc4731aa1c9b793dd180), [`0x2bce…2b1d`](https://sepolia.uniscan.xyz/tx/0x2bceacd9d283c1b5ee2d6bb2538eab64458c6ee7eaeb0786c669dcc838972b1d) |
+
+**Smoke test on the live pool** (`make testnet-smoke`, 5/5):
+
+| Step | Result | Tx |
+|---|---|---|
+| allocator sets a covering range | approved (`ActiveSet`) | [`0x5a6c…0ce3`](https://sepolia.uniscan.xyz/tx/0x5a6cd8f6263796240d4711ce7334b096a4938500bb5c92def55a4abced9d0ce3) |
+| push 15 bps to a discount | price moved, still inside the band | [`0xe2ba…68cc`](https://sepolia.uniscan.xyz/tx/0xe2baed4bb7a410e56e170fac11552fba4f306dd6e6c29ab46c30de6c49d468cc) |
+| allocator re-centres in a later block | **soft-rejected `EXEC_DEVIATION`**, the tx itself succeeds | [`0x098e…dcf5`](https://sepolia.uniscan.xyz/tx/0x098ebd9fbbd0e8598cb68b6235e3b68f369d92c2dea5f08562628f86826adcf5) |
+| price back to NAV | (also fires the Reactive rebase trigger above) | [`0xdaa3…04c4`](https://sepolia.uniscan.xyz/tx/0xdaa32c280f512487748d568394a62ec956c7a1d5ed82446165e201588f2504c4) |
+| owner withdraws 10% | `Withdrawn`, never checked | [`0xda4a…8663`](https://sepolia.uniscan.xyz/tx/0xda4a1842f93e6651d26f7c07ba2208e6e28870ef8639e5d321936b9b10f68663) |
+
+Reproduce: `make testnet-origin && make testnet && make reactive && make reactive-poke && make testnet-smoke` (Sepolia ETH, Unichain Sepolia ETH, lREACT). Rehearsal without a faucet: `make testnet-fork` (8/8 on an anvil fork of Unichain Sepolia, including the receivers' auth with the real callback proxy address).
 
 ## Credits
 
