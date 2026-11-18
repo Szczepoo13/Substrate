@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
-import { fmtUsd } from "@/lib/format";
+import { fmtUsd, fmtUsdSignedNum } from "@/lib/format";
 import { blockedAt, type Model } from "@/lib/view";
 
 function useCountUp(target: number, ms = 700) {
   const [v, setV] = useState(target);
   const shown = useRef(target); // the value on screen, so an interrupted count continues from where it is
+  const reduce = useReducedMotion();
   useEffect(() => {
+    if (reduce) {
+      shown.current = target;
+      setV(target);
+      return;
+    }
     const start = performance.now();
     const a = shown.current;
     let raf = 0;
@@ -19,11 +25,9 @@ function useCountUp(target: number, ms = 700) {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [target, ms]);
+  }, [target, ms, reduce]);
   return v;
 }
-
-const signedUsd = (n: number) => `${n > 0 ? "+" : ""}${fmtUsd(n)}`;
 
 /** "$ blocked": per rejected manipulation, protected minus twin value change, counted when the replay passes it. */
 export function Saved({ model, idx }: { model: Model; idx: number }) {
@@ -55,7 +59,7 @@ export function Saved({ model, idx }: { model: Model; idx: number }) {
               exit={{ opacity: 0 }}
               transition={{ duration: 1.6, times: [0, 0.15, 0.7, 1], ease: [0.23, 1, 0.32, 1] }}
             >
-              {signedUsd(pop.delta)}
+              {fmtUsdSignedNum(pop.delta)}
             </motion.span>
           )}
         </AnimatePresence>

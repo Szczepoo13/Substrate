@@ -7,15 +7,16 @@ import type { Recording } from "@adh/types.ts";
 import { computeReport } from "@/lib/report";
 import { isLiveMode, loadRecording } from "@/lib/data";
 import { useLiveRecording } from "@/lib/live";
-import { buildModel, hrefWith, type Model } from "@/lib/view";
+import { buildModel, hrefWith, markersOf } from "@/lib/view";
 import { chainName } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { Timeline, type Marker } from "@/components/Timeline";
+import { Timeline } from "@/components/Timeline";
 import { StoryChart } from "@/components/StoryChart";
 import { Verdict } from "@/components/Verdict";
 import { Saved } from "@/components/Saved";
 import { Details } from "@/components/Details";
 import { Certificate } from "@/components/Certificate";
+import { IconButton } from "@/components/IconButton";
 
 type Theme = "light" | "dark";
 
@@ -59,30 +60,6 @@ function Reveal({ i, children, className }: { i: number; children: ReactNode; cl
     >
       {children}
     </motion.div>
-  );
-}
-
-/** The verdict moments on the protected pool, one marker per frame (a rejection wins over an approval). */
-function markersOf(model: Model): Marker[] {
-  const at = new Map<number, Marker["kind"]>();
-  for (const v of model.report.verdicts) {
-    if (v.mode !== "ENFORCE" || v.action === "REBASE") continue;
-    const i = model.frameIndexOfBlock(v.blockNumber);
-    if (at.get(i) !== "rejected") at.set(i, v.approved ? "approved" : "rejected");
-  }
-  return [...at].map(([idx, kind]) => ({ idx, kind }));
-}
-
-function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      onClick={onClick}
-      aria-label={label}
-      title={label}
-      className="grid h-9 w-9 place-items-center rounded-full text-muted transition-[color,background-color,transform] duration-150 ease-[var(--ease-out)] hover:bg-card-2 hover:text-fg active:scale-95"
-    >
-      {children}
-    </button>
   );
 }
 

@@ -1,5 +1,5 @@
 import { decodeEventLog, type Abi, type Address, type Hex } from "viem";
-import { mandateVaultAbi, navOracleAbi, poolFactoryAbi, substrateMandateHookAbi } from "@substrate/abi";
+import { mandateVaultAbi, navOracleAbi, poolFactoryAbi, rebaseTriggerAbi, substrateMandateHookAbi } from "@substrate/abi";
 import type { ChainLog } from "@adh/types.ts";
 
 export interface DecodedEvent {
@@ -11,7 +11,7 @@ export interface DecodedEvent {
   txHash: Hex;
 }
 
-const ABIS: Abi[] = [mandateVaultAbi as Abi, substrateMandateHookAbi as Abi, navOracleAbi as Abi, poolFactoryAbi as Abi];
+const ABIS: Abi[] = [mandateVaultAbi as Abi, substrateMandateHookAbi as Abi, navOracleAbi as Abi, poolFactoryAbi as Abi, rebaseTriggerAbi as Abi];
 
 /** Decodes every log one of our ABIs knows; unknown logs (PoolManager Swap, ERC20 Transfer, ...) are skipped. */
 export function decodeAll(logs: ChainLog[]): DecodedEvent[] {

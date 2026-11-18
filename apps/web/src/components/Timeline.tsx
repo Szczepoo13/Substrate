@@ -4,14 +4,16 @@ import { Pause, Play, RotateCcw, SkipBack, SkipForward } from "lucide-react";
 import type { Frame } from "@adh/types.ts";
 import { cn } from "@/lib/utils";
 import { storyLine } from "@/lib/story";
+import type { Marker } from "@/lib/view";
+import { IconButton } from "./IconButton";
 
 const SPEEDS = [1, 2, 4];
 const EASE = [0.23, 1, 0.32, 1] as const;
+/** must match .timeline-range's thumb width: the thumb's centre travels from THUMB/2 to width - THUMB/2 */
+const THUMB = 14;
 
-export interface Marker {
-  idx: number;
-  kind: "rejected" | "approved";
-}
+/** keys inside these keep their own meaning (activate a button, move between tabs, type) */
+const OWN_KEYS = 'input, textarea, select, button, a, [role="tab"], [contenteditable="true"]';
 
 /** Playback + scrubber with the story's verdict moments marked on the track. Space / arrows control it. */
 export function Timeline({
@@ -38,7 +40,10 @@ export function Timeline({
   const n = frames.length;
   const f = frames[idx];
   const atEnd = idx >= n - 1;
-  const pct = (i: number) => (n > 1 ? (i / (n - 1)) * 100 : 0);
+  // same position as the native thumb's centre, so markers and progress line up with it
+  const at = (i: number) => `calc(${THUMB / 2}px + (100% - ${THUMB}px) * ${n > 1 ? i / (n - 1) : 0})`;
+  const m = markers.find((x) => x.idx === idx);
+  const line = f ? storyLine(f.label, m && { approved: m.kind === "approved", twinExecuted: m.twinExecuted }) : "–";
 
   useEffect(() => {
     if (!playing || live) return;
@@ -52,7 +57,8 @@ export function Timeline({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (live || (e.target as HTMLElement)?.tagName === "INPUT") return;
+      if (live || e.metaKey || e.ctrlKey || e.altKey) return;
+      if ((e.target as HTMLElement | null)?.closest?.(OWN_KEYS)) return;
       if (e.key === " ") {
         e.preventDefault();
         setPlaying(!playing);
@@ -75,31 +81,29 @@ export function Timeline({
             >
               {playing ? <Pause size={16} fill="currentColor" /> : atEnd ? <RotateCcw size={16} /> : <Play size={16} fill="currentColor" className="ml-0.5" />}
             </button>
-            <IconBtn label="Previous step" onClick={() => setIdx(Math.max(0, idx - 1))} disabled={idx === 0}>
+            <IconButton label="Previous step" onClick={() => setIdx(Math.max(0, idx - 1))} disabled={idx === 0}>
               <SkipBack size={15} />
-            </IconBtn>
-            <IconBtn label="Next step" onClick={() => setIdx(Math.min(n - 1, idx + 1))} disabled={atEnd}>
+            </IconButton>
+            <IconButton label="Next step" onClick={() => setIdx(Math.min(n - 1, idx + 1))} disabled={atEnd}>
               <SkipForward size={15} />
-            </IconBtn>
+            </IconButton>
 
-            {/* track with the verdict moments; click a marker to jump there */}
+            {/* rail, progress and verdict marks are drawn under a transparent range input: a click anywhere on the
+                track (a mark included) jumps there, and only the native thumb sits on top */}
             <div className="relative order-last mx-1 h-10 basis-full sm:order-none sm:basis-0 sm:flex-1">
-              <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-card-2" />
-              <div className="absolute left-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-fg/80" style={{ width: `${pct(idx)}%` }} />
-              {markers.map((m) => (
-                <button
-                  key={`${m.kind}-${m.idx}`}
-                  aria-label={`Jump to ${m.kind} at step ${m.idx + 1}`}
-                  onClick={() => {
-                    setPlaying(false);
-                    setIdx(m.idx);
-                  }}
+              <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-card-2" aria-hidden />
+              <div className="absolute left-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-fg/80" style={{ width: at(idx) }} aria-hidden />
+              {markers.map((x) => (
+                <span
+                  key={x.idx}
+                  aria-hidden
+                  data-marker={x.kind}
                   className={cn(
-                    "absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-bg transition-transform duration-150 ease-[var(--ease-out)] hover:scale-125",
-                    m.kind === "rejected" ? "bg-bad" : "bg-ok",
-                    m.idx > idx && "opacity-35",
+                    "pointer-events-none absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-bg",
+                    x.kind === "rejected" ? "bg-bad" : "bg-ok",
+                    x.idx > idx && "opacity-35",
                   )}
-                  style={{ left: `${pct(m.idx)}%` }}
+                  style={{ left: at(x.idx) }}
                 />
               ))}
               <input
@@ -112,6 +116,7 @@ export function Timeline({
                   setIdx(Number(e.target.value));
                 }}
                 aria-label="Scrub timeline"
+                aria-valuetext={`Step ${idx + 1} of ${n}: ${line}`}
                 className="timeline-range absolute inset-0 h-10 w-full"
               />
             </div>
@@ -137,9 +142,10 @@ export function Timeline({
       </div>
 
       <div className="mt-5 min-h-[2.5rem]">
+        {/* keyed by the text: stretches of identical lines (calm, cooldown, markout) don't re-animate every step */}
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.p
-            key={f?.step ?? -1}
+            key={line}
             data-story
             className="font-display max-w-3xl text-xl font-medium leading-snug sm:text-2xl"
             initial={{ opacity: 0, y: 6, filter: "blur(3px)" }}
@@ -147,7 +153,7 @@ export function Timeline({
             exit={{ opacity: 0, transition: { duration: 0.1 } }}
             transition={{ duration: 0.22, ease: EASE }}
           >
-            {f ? storyLine(f.label) : "–"}
+            {line}
           </motion.p>
         </AnimatePresence>
         <p className="mt-1 text-xs text-muted">
@@ -155,18 +161,5 @@ export function Timeline({
         </p>
       </div>
     </div>
-  );
-}
-
-function IconBtn({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
-  return (
-    <button
-      aria-label={label}
-      onClick={onClick}
-      disabled={disabled}
-      className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted transition-[color,background-color,transform] duration-150 ease-[var(--ease-out)] hover:bg-card-2 hover:text-fg active:scale-95 disabled:pointer-events-none disabled:opacity-30"
-    >
-      {children}
-    </button>
   );
 }

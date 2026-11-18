@@ -26,10 +26,14 @@ export function fmtUsd(n: number, decimals = 2): string {
   })}`;
 }
 
+/** 1234.56 -> "+$1,234.56", -12 -> "−$12.00", 0 -> "$0.00" */
+export function fmtUsdSignedNum(n: number): string {
+  return `${n > 0 ? "+" : ""}${fmtUsd(n)}`;
+}
+
 /** wei string -> "+$1,234.56" / "−$12.00" (display only). */
 export function fmtUsdSigned(v: string | bigint): string {
-  const n = weiToNumber(v);
-  return `${n > 0 ? "+" : ""}${fmtUsd(n)}`;
+  return fmtUsdSignedNum(weiToNumber(v));
 }
 
 /** {WIDTH: 1, RATIO: 2} -> "WIDTH, RATIO ×2" */

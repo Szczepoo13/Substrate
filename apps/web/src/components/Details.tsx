@@ -70,7 +70,7 @@ function Allocators({ model, idx }: { model: Model; idx: number }) {
         </thead>
         <tbody>
           {model.report.leaderboard.map((r) => (
-            <motion.tr key={r.vault} layout="position" transition={{ type: "spring", duration: 0.45, bounce: 0 }} className="border-t border-border">
+            <tr key={r.vault} className="border-t border-border">
               <td className="py-3">
                 <span className="flex items-center gap-2 font-medium">
                   <Dot color={tagOf(model, r.vault)?.color} />
@@ -92,7 +92,7 @@ function Allocators({ model, idx }: { model: Model; idx: number }) {
                   Record <ArrowUpRight size={12} />
                 </a>
               </td>
-            </motion.tr>
+            </tr>
           ))}
         </tbody>
       </table>
@@ -209,7 +209,16 @@ function Reactive({ model, idx }: { model: Model; idx: number }) {
   // the oracle checkpoints on every update; only a change of NAV is news
   const navs = eventsUpTo(model, idx, "NavCheckpoint")
     .filter((e) => e.address.toLowerCase() === model.rec.meta.oracle.toLowerCase())
-    .filter((e, i, all) => i === 0 || str(e.args.rate) !== str(all[i - 1].args.rate));
+    .filter((e, i, all) => i === 0 || !!e.args.capped || str(e.args.rate) !== str(all[i - 1].args.rate));
+  // who re-centred a base: the Reactive RebaseTrigger (its Triggered event is in the same tx), an allocator, or anyone
+  const viaReactive = new Set(eventsUpTo(model, idx, "Triggered").map((e) => e.txHash));
+  const allocators = new Map(model.rec.meta.allocators.map((a) => [a.address.toLowerCase(), a.label]));
+  const callerOf = (e: (typeof navs)[number]) => {
+    const c = str(e.args.caller);
+    if (viaReactive.has(e.txHash)) return "by Reactive RebaseTrigger";
+    const a = allocators.get(c.toLowerCase());
+    return a ? `by ${a}` : `by ${shortAddr(c)}`;
+  };
   const rebases = eventsUpTo(model, idx, "BaseRebased");
   const items = [...navs.map((e) => ({ e, kind: "nav" as const })), ...rebases.map((e) => ({ e, kind: "rebase" as const }))].sort((a, b) =>
     a.e.blockNumber === b.e.blockNumber ? b.e.logIndex - a.e.logIndex : a.e.blockNumber < b.e.blockNumber ? 1 : -1,
@@ -231,7 +240,8 @@ function Reactive({ model, idx }: { model: Model; idx: number }) {
                   <Dot color={tag?.color} />
                   Base re-centred
                   <span className="text-muted">
-                    {tag ? `${tag.label}, ${tag.mode === "ENFORCE" ? "protected" : "twin"}` : shortAddr(e.address)} · [{num(e.args.L)}, {num(e.args.U)})
+                    {tag ? `${tag.label}, ${tag.mode === "ENFORCE" ? "protected" : "twin"}` : shortAddr(e.address)} · [{num(e.args.L)}, {num(e.args.U)}) ·{" "}
+                    {callerOf(e)}
                   </span>
                 </>
               )}

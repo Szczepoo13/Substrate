@@ -95,3 +95,26 @@ export function hrefWith(changes: Record<string, string | null>): string {
   const q = p.toString();
   return q ? `?${q}` : window.location.pathname;
 }
+
+/** A verdict moment on the timeline. */
+export interface Marker {
+  idx: number;
+  kind: "rejected" | "approved";
+  twinExecuted: boolean;
+}
+
+/** The allocator verdicts on the protected pool, one marker per frame (a rejection wins over an approval), with
+ *  whether the twin executed the same allocator's move in that block. */
+export function markersOf(model: Model): Marker[] {
+  const at = new Map<number, Marker>();
+  for (const v of model.report.verdicts) {
+    if (v.mode !== "ENFORCE" || v.action === "REBASE") continue;
+    const idx = model.frameIndexOfBlock(v.blockNumber);
+    if (at.get(idx)?.kind === "rejected") continue;
+    const twinExecuted = model.report.verdicts.some(
+      (s) => s.mode === "SHADOW" && s.action !== "REBASE" && s.blockNumber === v.blockNumber && s.allocatorLabel === v.allocatorLabel,
+    );
+    at.set(idx, { idx, kind: v.approved ? "approved" : "rejected", twinExecuted });
+  }
+  return [...at.values()].sort((a, b) => a.idx - b.idx);
+}
