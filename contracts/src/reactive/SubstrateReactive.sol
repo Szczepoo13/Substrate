@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
-import {IReactive} from "reactive-lib/interfaces/IReactive.sol";
-import {AbstractReactive} from "reactive-lib/abstract-base/AbstractReactive.sol";
+import {AbstractReactive} from "reactive-omni/base/AbstractReactive.sol";
+import {ISystemContract} from "reactive-omni/interfaces/ISystemContract.sol";
 import {MandateLib} from "../libraries/MandateLib.sol";
 
 /// @title SubstrateReactive (Reactive Network)
@@ -11,9 +11,11 @@ import {MandateLib} from "../libraries/MandateLib.sol";
 ///   2. PoolManager Swap of the pool with |tick - navTick| <= maxPublicRebaseNavBps -> RebaseTrigger.trigger(vault),
 ///      debounced to at most once per `debounceBlocks` (origin-chain blocks of the Swap) per vault.
 ///   BaseRebased from a vault resets that vault's debounce window.
-/// @dev The RVM keeps the last NAV it relayed, so it can turn a Swap tick into a distance from NAV without
-///      reading the destination chain. The RebaseTrigger re-checks everything on chain.
-contract SubstrateReactive is IReactive, AbstractReactive {
+/// @dev reactive-lib-omni: subscriptions live in the system contract (0x8888…8888), which also calls react() and
+///      takes the callback requests; the callback proxy injects this contract's address as the first argument, and
+///      the receivers accept only that address. The contract keeps the last NAV it relayed, so it can turn a Swap
+///      tick into a distance from NAV without reading the destination chain. The RebaseTrigger re-checks everything.
+contract SubstrateReactive is AbstractReactive {
     uint64 public constant CALLBACK_GAS = 1_000_000;
 
     // keccak256("NavPosted(uint256,uint64)")
@@ -79,55 +81,55 @@ contract SubstrateReactive is IReactive, AbstractReactive {
             isWatched[_vaults[i]] = true;
         }
 
-        if (!vm) {
-            service.subscribe(
-                originChainId, beacon, NAV_POSTED_TOPIC, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE
+        SYSTEM.subscribe(originChainId, beacon, NAV_POSTED_TOPIC, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        SYSTEM.subscribe(destChainId, poolManager, SWAP_TOPIC, uint256(poolId), REACTIVE_IGNORE, REACTIVE_IGNORE);
+        for (uint256 i; i < _vaults.length; ++i) {
+            SYSTEM.subscribe(
+                destChainId, _vaults[i], BASE_REBASED_TOPIC, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE
             );
-            service.subscribe(destChainId, poolManager, SWAP_TOPIC, uint256(poolId), REACTIVE_IGNORE, REACTIVE_IGNORE);
-            for (uint256 i; i < _vaults.length; ++i) {
-                service.subscribe(
-                    destChainId, _vaults[i], BASE_REBASED_TOPIC, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE
-                );
-            }
         }
+    }
+
+    /// @notice Settles an outstanding debt to the system contract from this contract's balance.
+    function coverDebt() external {
+        _coverDebt();
     }
 
     function vaultCount() external view returns (uint256) {
         return vaults.length;
     }
 
-    function react(LogRecord calldata log) external vmOnly {
-        if (log.topic_0 == NAV_POSTED_TOPIC && log._contract == beacon && log.chain_id == originChainId) {
+    function react(LogRecord calldata log) external onlySystem {
+        if (log.topic0 == NAV_POSTED_TOPIC && log.contractAddress == beacon && log.chainId == originChainId) {
             (uint256 rate, uint64 ts) = abi.decode(log.data, (uint256, uint64));
             lastRate = cappedRate(rate, ts);
             if (ts > lastRateTs) lastRateTs = ts;
-            emit Callback(
-                destChainId,
-                navReceiver,
-                CALLBACK_GAS,
-                abi.encodeWithSignature("receiveRate(address,uint256,uint64)", address(0), rate, ts)
-            );
+            _callback(navReceiver, abi.encodeWithSignature("receiveRate(address,uint256,uint64)", address(0), rate, ts));
         } else if (
-            log.topic_0 == SWAP_TOPIC && log._contract == poolManager && log.chain_id == destChainId
-                && bytes32(log.topic_1) == poolId
+            log.topic0 == SWAP_TOPIC && log.contractAddress == poolManager && log.chainId == destChainId
+                && bytes32(log.topic1) == poolId
         ) {
             if (lastRate == 0) return;
             (,,,, int24 tick,) = abi.decode(log.data, (int128, int128, uint160, uint128, int24, uint24));
             if (!nearNav(tick, lastRate)) return;
             for (uint256 i; i < vaults.length; ++i) {
                 address v = vaults[i];
-                if (lastTriggerBlock[v] != 0 && log.block_number < lastTriggerBlock[v] + debounceBlocks) continue;
-                lastTriggerBlock[v] = log.block_number;
-                emit Callback(
-                    destChainId,
-                    trigger,
-                    CALLBACK_GAS,
-                    abi.encodeWithSignature("trigger(address,address)", address(0), v)
-                );
+                if (lastTriggerBlock[v] != 0 && log.blockNumber < lastTriggerBlock[v] + debounceBlocks) continue;
+                lastTriggerBlock[v] = log.blockNumber;
+                _callback(trigger, abi.encodeWithSignature("trigger(address,address)", address(0), v));
             }
-        } else if (log.topic_0 == BASE_REBASED_TOPIC && log.chain_id == destChainId && isWatched[log._contract]) {
-            lastTriggerBlock[log._contract] = log.block_number;
+        } else if (log.topic0 == BASE_REBASED_TOPIC && log.chainId == destChainId && isWatched[log.contractAddress]) {
+            lastTriggerBlock[log.contractAddress] = log.blockNumber;
         }
+    }
+
+    /// @dev The first argument of `payload` is a placeholder the callback proxy replaces with this contract's address.
+    function _callback(address recipient, bytes memory payload) internal {
+        SYSTEM.requestCallbackV_1_0(
+            ISystemContract.CallbackConfiguration_V_1_0({
+                chainId: destChainId, recipient: recipient, gasLimit: CALLBACK_GAS, payload: payload
+            })
+        );
     }
 
     /// @notice What ReactiveNavOracle.receiveRate will store for (raw, ts): old/equal ts and out-of-range rates

@@ -29,7 +29,7 @@ Scope: `contracts/src/**` (SubstrateMandateHook, MandateVault, PoolFactory, NavO
 |---|---|
 | Pool-local price memory | EMA of block closes (Q32.32, tau 600 s) written on the first swap of a block; input clamped against drag (`maxMovePerSecQ`) and anchored to the NAV band. Same-block push → `INTRA_BLOCK`; push in N, move in N+1 → `EXEC_DEVIATION`. Slow drag is possible but costs the attacker every tick and containment keeps NAV covered (E3, `test_DragWithCoverage`). |
 | NAV | ERC-4626 `convertToAssets`; growth capped per elapsed time (donations can't move the band, `test_DonationCapped`); out-of-range reads (e.g. 0) are ignored, never stored (C17). Freshness enforced (`maxOracleAge`). |
-| Cross-chain NAV (Reactive) | `ReactiveNavOracle.receiveRate` accepts only the Reactive callback proxy **and** the expected RVM id, applies the same cap, ignores non-increasing timestamps and clamps future ones (C14). The RVM tracks the same capped value (C18). |
+| Cross-chain NAV (Reactive) | `ReactiveNavOracle.receiveRate` accepts only the Reactive callback proxy **and** callbacks requested by our SubstrateReactive (the proxy injects the requesting contract's address; reactive-lib-omni, C19), applies the same cap, ignores non-increasing timestamps and clamps future ones (C14). The reactive contract tracks the same capped value (C18); its `react()` runs only when the system contract delivers a log. |
 | Rounding | Always against the allocator: floor/ceil EMA for containment, Q32.32 comparison for deviation, conservative headroom in the vault's REBASE sizing (C7, C9). |
 
 ## 4. Admin and centralisation

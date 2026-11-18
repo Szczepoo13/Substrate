@@ -2007,6 +2007,14 @@ export const navOracleAbi = [
     ],
     name: 'NavCheckpoint',
   },
+  {
+    type: 'event',
+    anonymous: false,
+    inputs: [
+      { name: 'raw', internalType: 'uint256', type: 'uint256', indexed: false },
+    ],
+    name: 'NavIgnored',
+  },
 ] as const
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -2357,12 +2365,27 @@ export const reactiveNavOracleAbi = [
     type: 'constructor',
     inputs: [
       { name: 'callbackProxy', internalType: 'address', type: 'address' },
+      { name: 'callbackSender', internalType: 'address', type: 'address' },
       { name: 'initialRate', internalType: 'uint256', type: 'uint256' },
       { name: '_capPerDay', internalType: 'uint256', type: 'uint256' },
     ],
     stateMutability: 'payable',
   },
   { type: 'receive', stateMutability: 'payable' },
+  {
+    type: 'function',
+    inputs: [],
+    name: '_CALLBACK_SENDER',
+    outputs: [{ name: '', internalType: 'address', type: 'address' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: '_SERVICE_PROVIDER',
+    outputs: [{ name: '', internalType: 'contract IPayable', type: 'address' }],
+    stateMutability: 'view',
+  },
   {
     type: 'function',
     inputs: [],
@@ -2386,7 +2409,7 @@ export const reactiveNavOracleAbi = [
   },
   {
     type: 'function',
-    inputs: [{ name: 'amount', internalType: 'uint256', type: 'uint256' }],
+    inputs: [{ name: 'amount_', internalType: 'uint256', type: 'uint256' }],
     name: 'pay',
     outputs: [],
     stateMutability: 'nonpayable',
@@ -2401,7 +2424,7 @@ export const reactiveNavOracleAbi = [
   {
     type: 'function',
     inputs: [
-      { name: 'rvm', internalType: 'address', type: 'address' },
+      { name: 'sender', internalType: 'address', type: 'address' },
       { name: 'raw', internalType: 'uint256', type: 'uint256' },
       { name: 'ts', internalType: 'uint64', type: 'uint64' },
     ],
@@ -2444,6 +2467,31 @@ export const reactiveNavOracleAbi = [
     ],
     name: 'NavCheckpoint',
   },
+  {
+    type: 'error',
+    inputs: [
+      { name: 'sender_', internalType: 'address', type: 'address' },
+      { name: 'expectedSender_', internalType: 'address', type: 'address' },
+    ],
+    name: 'CallbackNotAuthorized',
+  },
+  {
+    type: 'error',
+    inputs: [
+      { name: 'required_', internalType: 'uint256', type: 'uint256' },
+      { name: 'available_', internalType: 'uint256', type: 'uint256' },
+    ],
+    name: 'InsufficientFunds',
+  },
+  {
+    type: 'error',
+    inputs: [
+      { name: 'sender_', internalType: 'address', type: 'address' },
+      { name: 'provider_', internalType: 'address', type: 'address' },
+    ],
+    name: 'NotAuthorized',
+  },
+  { type: 'error', inputs: [], name: 'TransferFailed' },
 ] as const
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -2455,6 +2503,7 @@ export const rebaseTriggerAbi = [
     type: 'constructor',
     inputs: [
       { name: 'callbackProxy', internalType: 'address', type: 'address' },
+      { name: 'callbackSender', internalType: 'address', type: 'address' },
       {
         name: '_factory',
         internalType: 'contract IPoolFactory',
@@ -2464,6 +2513,20 @@ export const rebaseTriggerAbi = [
     stateMutability: 'payable',
   },
   { type: 'receive', stateMutability: 'payable' },
+  {
+    type: 'function',
+    inputs: [],
+    name: '_CALLBACK_SENDER',
+    outputs: [{ name: '', internalType: 'address', type: 'address' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: '_SERVICE_PROVIDER',
+    outputs: [{ name: '', internalType: 'contract IPayable', type: 'address' }],
+    stateMutability: 'view',
+  },
   {
     type: 'function',
     inputs: [],
@@ -2482,7 +2545,7 @@ export const rebaseTriggerAbi = [
   },
   {
     type: 'function',
-    inputs: [{ name: 'amount', internalType: 'uint256', type: 'uint256' }],
+    inputs: [{ name: 'amount_', internalType: 'uint256', type: 'uint256' }],
     name: 'pay',
     outputs: [],
     stateMutability: 'nonpayable',
@@ -2490,7 +2553,7 @@ export const rebaseTriggerAbi = [
   {
     type: 'function',
     inputs: [
-      { name: 'rvm', internalType: 'address', type: 'address' },
+      { name: 'sender', internalType: 'address', type: 'address' },
       { name: 'vault', internalType: 'address', type: 'address' },
     ],
     name: 'trigger',
@@ -2513,6 +2576,31 @@ export const rebaseTriggerAbi = [
     ],
     name: 'Triggered',
   },
+  {
+    type: 'error',
+    inputs: [
+      { name: 'sender_', internalType: 'address', type: 'address' },
+      { name: 'expectedSender_', internalType: 'address', type: 'address' },
+    ],
+    name: 'CallbackNotAuthorized',
+  },
+  {
+    type: 'error',
+    inputs: [
+      { name: 'required_', internalType: 'uint256', type: 'uint256' },
+      { name: 'available_', internalType: 'uint256', type: 'uint256' },
+    ],
+    name: 'InsufficientFunds',
+  },
+  {
+    type: 'error',
+    inputs: [
+      { name: 'sender_', internalType: 'address', type: 'address' },
+      { name: 'provider_', internalType: 'address', type: 'address' },
+    ],
+    name: 'NotAuthorized',
+  },
+  { type: 'error', inputs: [], name: 'TransferFailed' },
 ] as const
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

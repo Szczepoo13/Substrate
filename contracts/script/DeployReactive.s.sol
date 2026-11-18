@@ -4,8 +4,9 @@ pragma solidity ^0.8.26;
 import {SubstrateReactive} from "../src/reactive/SubstrateReactive.sol";
 import {DeployLib} from "./DeployLib.sol";
 
-/// @notice REACTIVE (Lasna, chain 5318007). Deploy with the SAME key that deployed ReactiveNavOracle and
-///         RebaseTrigger on Unichain Sepolia: the RVM id (= this deployer) is what the callback receivers check.
+/// @notice REACTIVE (Lasna, chain 5318007), reactive-lib-omni. The receivers on Unichain Sepolia were bound to the
+///         address this contract gets here (`reactiveSender`, predicted from the deployer's Lasna nonce): the
+///         script checks the prediction still holds before broadcasting, and fails instead of deploying elsewhere.
 ///   forge script script/DeployReactive.s.sol --rpc-url $REACTIVE_RPC_URL --private-key $PRIVATE_KEY --broadcast
 ///   (REACTIVE_FUNDING_WEI, default 1 lREACT, pays for react() execution)
 contract DeployReactive is DeployLib {
@@ -34,9 +35,16 @@ contract DeployReactive is DeployLib {
             capPerDay: 1e15 // = ReactiveNavOracle's cap in DeployTestnet.s.sol
         });
 
+        address expected = vm.parseJsonAddress(dst, ".reactiveSender");
         vm.startBroadcast();
+        (, address me,) = vm.readCallers();
+        require(
+            vm.computeCreateAddress(me, vm.getNonce(me)) == expected,
+            "Lasna nonce moved since `make testnet`: the receivers expect another address; redeploy them"
+        );
         SubstrateReactive rc = new SubstrateReactive{value: funding}(c, eV);
         vm.stopBroadcast();
+        require(address(rc) == expected, "deployed at an unexpected address");
 
         string memory j = "reactive";
         vm.serializeUint(j, "chainId", block.chainid);

@@ -86,7 +86,7 @@ Gas (single-tx forge measurements, include cold storage): `setActive` ≈ 300k, 
 **Reactive Network**: cross-chain NAV relay and automatic base rebase. In code:
 - `contracts/src/reactive/NavBeacon.sol`: origin (Ethereum Sepolia) emits `NavPosted(rate, ts)` from the ERC-4626.
 - `contracts/src/reactive/SubstrateReactive.sol`: reactive contract (Lasna). Subscribes to `NavPosted`, the pool's PoolManager `Swap` (filtered by poolId) and vaults' `BaseRebased`; `react()` relays NAV and, when `|tick − navTick| ≤ 5`, triggers `rebaseBase` (debounced per vault).
-- `contracts/src/reactive/ReactiveNavOracle.sol` and `RebaseTrigger.sol`: destination (Unichain Sepolia) `AbstractCallback` receivers, authenticated by callback proxy **and** RVM id.
+- `contracts/src/reactive/ReactiveNavOracle.sol` and `RebaseTrigger.sol`: destination (Unichain Sepolia) `AbstractCallback` receivers, authenticated by the callback proxy **and** the address of our SubstrateReactive on Lasna (reactive-lib-omni).
 - Tests: `contracts/test/unit/Reactive.t.sol` (receiver auth, `react()` logic, end-to-end against a real vault). Fork stand-in: `packages/scenarios/src/reactive-sim.ts`.
 - Deploy: `make testnet-origin`, `make testnet`, `make reactive`, `make reactive-poke` (proxy addresses from the Reactive docs).
 
@@ -133,7 +133,7 @@ Not exercised by the rehearsal: Reactive Network actually executing `react()` in
 
 ## Credits
 
-Built on [Uniswap v4-template](https://github.com/uniswapfoundation/v4-template), [OpenZeppelin uniswap-hooks](https://github.com/OpenZeppelin/uniswap-hooks) (`BaseHook`, `CurrencySettler`), Uniswap v4-core / v4-periphery libraries (`StateLibrary`, `TickMath`, `LiquidityAmounts`, `HookMiner`), OpenZeppelin Contracts, [hookmate](https://github.com/akshatmittal/hookmate) (pre-built canonical v4 bytecode for local tests) and [Reactive Network reactive-lib](https://github.com/Reactive-Network/reactive-lib). All Substrate contracts, tests and off-chain code were written during the Hookathon.
+Built on [Uniswap v4-template](https://github.com/uniswapfoundation/v4-template), [OpenZeppelin uniswap-hooks](https://github.com/OpenZeppelin/uniswap-hooks) (`BaseHook`, `CurrencySettler`), Uniswap v4-core / v4-periphery libraries (`StateLibrary`, `TickMath`, `LiquidityAmounts`, `HookMiner`), OpenZeppelin Contracts, [hookmate](https://github.com/akshatmittal/hookmate) (pre-built canonical v4 bytecode for local tests) and [Reactive Network reactive-lib-omni](https://github.com/Reactive-Network/reactive-lib-omni) (`AbstractReactive`, `AbstractCallback`, `AbstractPayer`). All Substrate contracts, tests and off-chain code were written during the Hookathon.
 
 ## Limitations
 

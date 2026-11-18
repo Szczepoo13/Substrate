@@ -3,7 +3,10 @@ pragma solidity ^0.8.26;
 
 import {Vm} from "forge-std/Test.sol";
 import {LocalInfra} from "../utils/MandateFixture.sol";
-import {IReactive} from "reactive-lib/interfaces/IReactive.sol";
+import {IReactive} from "reactive-omni/interfaces/IReactive.sol";
+import {AbstractPayer} from "reactive-omni/base/AbstractPayer.sol";
+import {AbstractCallback} from "reactive-omni/base/AbstractCallback.sol";
+import {MockReactiveSystem} from "../utils/MockReactiveSystem.sol";
 import {ReactiveNavOracle} from "../../src/reactive/ReactiveNavOracle.sol";
 import {RebaseTrigger} from "../../src/reactive/RebaseTrigger.sol";
 import {SubstrateReactive} from "../../src/reactive/SubstrateReactive.sol";
@@ -16,8 +19,11 @@ import {IERC4626} from "@openzeppelin/contracts/interfaces/IERC4626.sol";
 import {PoolId} from "@uniswap/v4-core/src/types/PoolId.sol";
 
 /// @notice Reactive add-on: receiver auth, react() logic, and the full flow against a real vault.
-/// @dev In forge the system contract has no code, so AbstractReactive runs in "VM" mode (no subscriptions, react ok).
+/// @dev reactive-lib-omni: the system contract (0x8888…8888) holds the subscriptions, calls react() and takes
+///      callback requests; here a MockReactiveSystem is etched there. The callback proxy injects the address of the
+///      reactive contract that requested the callback, and the receivers accept only that address.
 contract ReactiveTest is LocalInfra {
+    address constant SYSTEM = 0x8888888888888888888888888888888888888888;
     address proxy = makeAddr("callbackProxy");
     ReactiveNavOracle rOracle;
     RebaseTrigger trig;
@@ -28,9 +34,12 @@ contract ReactiveTest is LocalInfra {
 
     function setUp() public override {
         super.setUp();
-        // all deployed by this contract => rvm_id == address(this) for callback contracts and the reactive contract
-        rOracle = new ReactiveNavOracle(proxy, oracle.rate(), 1e15);
-        trig = new RebaseTrigger(proxy, IPoolFactory(address(factory)));
+        vm.etch(SYSTEM, address(new MockReactiveSystem()).code);
+        // the receivers are deployed first and bound to the reactive contract's address, predicted from the
+        // deployer's nonce (the deploy scripts do the same across chains): receivers, beacon, then the RC
+        address predicted = vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 3);
+        rOracle = new ReactiveNavOracle(proxy, predicted, oracle.rate(), 1e15);
+        trig = new RebaseTrigger(proxy, predicted, IPoolFactory(address(factory)));
         beacon = new NavBeacon(IERC4626(address(susde)));
         address[] memory vs = new address[](1);
         vs[0] = address(eVault);
@@ -52,40 +61,97 @@ contract ReactiveTest is LocalInfra {
             }),
             vs
         );
+        assertEq(address(rc), predicted, "receivers bound to the reactive contract");
+    }
+
+    /// @dev the same config setUp uses
+    function _cfg() internal view returns (SubstrateReactive.Config memory) {
+        return SubstrateReactive.Config({
+            originChainId: ORIGIN,
+            destChainId: DEST,
+            beacon: address(beacon),
+            poolManager: address(pm),
+            poolId: PoolId.unwrap(eId),
+            navReceiver: address(rOracle),
+            trigger: address(trig),
+            maxPublicRebaseNavBps: 5,
+            yieldIsCurrency1: true,
+            debounceBlocks: 10,
+            initialRate: oracle.rate(),
+            initialRateTs: uint64(block.timestamp),
+            capPerDay: 1e15
+        });
+    }
+
+    // ------------------------------------------------------------ subscriptions
+
+    /// The constructor subscribes through the CURRENT system contract (0x8888…): NavPosted on the origin beacon,
+    /// the pool's Swaps on the destination PoolManager, and BaseRebased of each watched vault.
+    function test_SubscribesThroughSystemContract() public {
+        address[] memory vs = new address[](2);
+        vs[0] = address(eVault);
+        vs[1] = address(sVault);
+        vm.recordLogs();
+        SubstrateReactive c = new SubstrateReactive(_cfg(), vs);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        uint256 n;
+        for (uint256 i; i < logs.length; ++i) {
+            if (logs[i].emitter != SYSTEM || logs[i].topics[0] != MockReactiveSystem.Subscribed.selector) continue;
+            assertEq(address(uint160(uint256(logs[i].topics[1]))), address(c), "subscriber");
+            (uint256 chainId, address target, uint256 t0, uint256 t1,,) =
+                abi.decode(logs[i].data, (uint256, address, uint256, uint256, uint256, uint256));
+            if (n == 0) {
+                assertEq(chainId, ORIGIN);
+                assertEq(target, address(beacon));
+                assertEq(t0, c.NAV_POSTED_TOPIC());
+            } else if (n == 1) {
+                assertEq(chainId, DEST);
+                assertEq(target, address(pm));
+                assertEq(t0, c.SWAP_TOPIC());
+                assertEq(t1, uint256(PoolId.unwrap(eId)), "only this pool's swaps");
+            } else {
+                assertEq(chainId, DEST);
+                assertEq(target, vs[n - 2]);
+                assertEq(t0, c.BASE_REBASED_TOPIC());
+            }
+            ++n;
+        }
+        assertEq(n, 2 + vs.length, "one subscription per flow + one per vault");
     }
 
     // ------------------------------------------------------------ receivers
 
     function test_ReactiveReceiverAuth() public {
         uint256 r0 = rOracle.rate();
-        // not the proxy
-        vm.expectRevert("Authorized sender only");
-        rOracle.receiveRate(address(this), r0 + 1, uint64(block.timestamp));
-        // the proxy, but a foreign RVM id
+        address other = makeAddr("otherReactiveContract");
+        // not the proxy (even with the right sender in the payload)
+        vm.expectRevert(abi.encodeWithSelector(AbstractPayer.NotAuthorized.selector, address(this), proxy));
+        rOracle.receiveRate(address(rc), r0 + 1, uint64(block.timestamp));
+        // the proxy, but a callback requested by another reactive contract
         vm.prank(proxy);
-        vm.expectRevert("Authorized RVM ID only");
-        rOracle.receiveRate(makeAddr("otherRvm"), r0 + 1, uint64(block.timestamp));
+        vm.expectRevert(abi.encodeWithSelector(AbstractCallback.CallbackNotAuthorized.selector, other, address(rc)));
+        rOracle.receiveRate(other, r0 + 1, uint64(block.timestamp));
         // trigger: same two checks
-        vm.expectRevert("Authorized sender only");
-        trig.trigger(address(this), address(eVault));
+        vm.expectRevert(abi.encodeWithSelector(AbstractPayer.NotAuthorized.selector, address(this), proxy));
+        trig.trigger(address(rc), address(eVault));
         vm.prank(proxy);
-        vm.expectRevert("Authorized RVM ID only");
-        trig.trigger(makeAddr("otherRvm"), address(eVault));
+        vm.expectRevert(abi.encodeWithSelector(AbstractCallback.CallbackNotAuthorized.selector, other, address(rc)));
+        trig.trigger(other, address(eVault));
 
-        // correct proxy + rvm id: accepted, growth-capped by elapsed time
+        // correct proxy + sender: accepted, growth-capped by elapsed time
         vm.warp(block.timestamp + 12 hours);
         vm.prank(proxy);
-        rOracle.receiveRate(address(this), r0 * 2, uint64(block.timestamp));
+        rOracle.receiveRate(address(rc), r0 * 2, uint64(block.timestamp));
         assertEq(rOracle.rate(), r0 * (1e18 + 1e15 * 12 hours / 1 days) / 1e18, "capped");
         // older / equal timestamps are ignored (monotonic)
         uint256 r1 = rOracle.rate();
         vm.prank(proxy);
-        rOracle.receiveRate(address(this), r0 / 2, uint64(block.timestamp - 1));
+        rOracle.receiveRate(address(rc), r0 / 2, uint64(block.timestamp - 1));
         assertEq(rOracle.rate(), r1);
         // a future timestamp is clamped to now, a falling rate is accepted as-is
         vm.warp(block.timestamp + 1);
         vm.prank(proxy);
-        rOracle.receiveRate(address(this), r0 - 1, uint64(block.timestamp + 1 days));
+        rOracle.receiveRate(address(rc), r0 - 1, uint64(block.timestamp + 1 days));
         assertEq(rOracle.rate(), r0 - 1);
         assertEq(rOracle.lastUpdate(), block.timestamp);
         rOracle.update(); // no-op
@@ -95,7 +161,7 @@ contract ReactiveTest is LocalInfra {
     function test_TriggerIgnoresNonVaults() public {
         vm.recordLogs();
         vm.prank(proxy);
-        trig.trigger(address(this), stranger);
+        trig.trigger(address(rc), stranger);
         Vm.Log[] memory logs = vm.getRecordedLogs();
         assertEq(logs.length, 1);
         assertEq(logs[0].topics[0], RebaseTrigger.Triggered.selector);
@@ -108,12 +174,18 @@ contract ReactiveTest is LocalInfra {
         pure
         returns (IReactive.LogRecord memory l)
     {
-        l.chain_id = chain;
-        l._contract = c;
-        l.topic_0 = t0;
-        l.topic_1 = t1;
+        l.chainId = chain;
+        l.contractAddress = c;
+        l.topic0 = t0;
+        l.topic1 = t1;
         l.data = data;
-        l.block_number = blk;
+        l.blockNumber = blk;
+    }
+
+    /// @dev the system contract is the only caller of react()
+    function _react(IReactive.LogRecord memory l) internal {
+        vm.prank(SYSTEM);
+        rc.react(l);
     }
 
     function _swapLog(int24 tick, uint256 blk) internal view returns (IReactive.LogRecord memory) {
@@ -131,7 +203,9 @@ contract ReactiveTest is LocalInfra {
         Vm.Log[] memory logs = vm.getRecordedLogs();
         out = new Vm.Log[](logs.length);
         for (uint256 i; i < logs.length; ++i) {
-            if (logs[i].topics[0] == IReactive.Callback.selector) out[n++] = logs[i];
+            if (logs[i].emitter == SYSTEM && logs[i].topics[0] == MockReactiveSystem.CallbackRequested.selector) {
+                out[n++] = logs[i];
+            }
         }
     }
 
@@ -139,7 +213,7 @@ contract ReactiveTest is LocalInfra {
         uint256 rate = oracle.rate() + 1e12;
         uint64 ts = uint64(block.timestamp + 1 days);
         vm.recordLogs();
-        rc.react(_log(ORIGIN, address(beacon), rc.NAV_POSTED_TOPIC(), 0, abi.encode(rate, ts), 1));
+        _react(_log(ORIGIN, address(beacon), rc.NAV_POSTED_TOPIC(), 0, abi.encode(rate, ts), 1));
         (Vm.Log[] memory cbs, uint256 n) = _callbacks();
         assertEq(n, 1);
         assertEq(uint256(cbs[0].topics[1]), DEST, "destination chain");
@@ -150,8 +224,8 @@ contract ReactiveTest is LocalInfra {
 
         // a NavPosted from another contract or chain is ignored
         vm.recordLogs();
-        rc.react(_log(ORIGIN, stranger, rc.NAV_POSTED_TOPIC(), 0, abi.encode(rate, ts + 1), 2));
-        rc.react(_log(DEST, address(beacon), rc.NAV_POSTED_TOPIC(), 0, abi.encode(rate, ts + 1), 2));
+        _react(_log(ORIGIN, stranger, rc.NAV_POSTED_TOPIC(), 0, abi.encode(rate, ts + 1), 2));
+        _react(_log(DEST, address(beacon), rc.NAV_POSTED_TOPIC(), 0, abi.encode(rate, ts + 1), 2));
         (, n) = _callbacks();
         assertEq(n, 0);
     }
@@ -160,25 +234,25 @@ contract ReactiveTest is LocalInfra {
     function test_ReactTracksCappedRate() public {
         uint256 r0 = rc.lastRate();
         uint64 ts = uint64(block.timestamp + 1 days);
-        rc.react(_log(ORIGIN, address(beacon), rc.NAV_POSTED_TOPIC(), 0, abi.encode(r0 * 103 / 100, ts), 1)); // +3%
+        _react(_log(ORIGIN, address(beacon), rc.NAV_POSTED_TOPIC(), 0, abi.encode(r0 * 103 / 100, ts), 1)); // +3%
         assertEq(rc.lastRate(), r0 * (1e18 + 1e15) / 1e18, "capped at +0.1% for one day");
         // the receiver ends up with the same number
         vm.warp(ts);
         vm.prank(proxy);
-        rOracle.receiveRate(address(this), r0 * 103 / 100, ts);
+        rOracle.receiveRate(address(rc), r0 * 103 / 100, ts);
         assertEq(rOracle.rate(), rc.lastRate(), "RVM and oracle agree");
         // an older post doesn't move it
-        rc.react(_log(ORIGIN, address(beacon), rc.NAV_POSTED_TOPIC(), 0, abi.encode(r0 / 2, ts - 1), 2));
+        _react(_log(ORIGIN, address(beacon), rc.NAV_POSTED_TOPIC(), 0, abi.encode(r0 / 2, ts - 1), 2));
         assertEq(rc.lastRate(), r0 * (1e18 + 1e15) / 1e18);
     }
 
     function test_ReactTriggersOnlyNearNavAndDebounces() public {
         (int24 nav,) = MandateLib.navTicks(rc.lastRate(), true);
         vm.recordLogs();
-        rc.react(_swapLog(nav + 20, 100)); // far: nothing
-        rc.react(_swapLog(nav + 3, 101)); // near: trigger
-        rc.react(_swapLog(nav, 105)); // within debounce: nothing
-        rc.react(_swapLog(nav, 111)); // after debounce: trigger
+        _react(_swapLog(nav + 20, 100)); // far: nothing
+        _react(_swapLog(nav + 3, 101)); // near: trigger
+        _react(_swapLog(nav, 105)); // within debounce: nothing
+        _react(_swapLog(nav, 111)); // after debounce: trigger
         (Vm.Log[] memory cbs, uint256 n) = _callbacks();
         assertEq(n, 2);
         bytes memory payload = abi.decode(cbs[0].data, (bytes));
@@ -187,45 +261,27 @@ contract ReactiveTest is LocalInfra {
         // another pool's swap is ignored
         vm.recordLogs();
         IReactive.LogRecord memory other = _swapLog(nav, 500);
-        other.topic_1 = uint256(PoolId.unwrap(sId));
-        rc.react(other);
+        other.topic1 = uint256(PoolId.unwrap(sId));
+        _react(other);
         (, n) = _callbacks();
         assertEq(n, 0);
 
         // a real BaseRebased resets the window
         vm.recordLogs();
-        rc.react(_log(DEST, address(eVault), rc.BASE_REBASED_TOPIC(), 0, "", 600));
-        rc.react(_swapLog(nav, 605));
+        _react(_log(DEST, address(eVault), rc.BASE_REBASED_TOPIC(), 0, "", 600));
+        _react(_swapLog(nav, 605));
         (, n) = _callbacks();
         assertEq(n, 0, "debounced after a rebase");
     }
 
-    function test_ReactOnlyInVm() public {
-        // with the system contract present, react() must refuse (Reactive Network copy, not the RVM)
-        vm.etch(address(0x0000000000000000000000000000000000fffFfF), hex"00");
-        address[] memory vs = new address[](0);
-        vm.mockCall(address(0x0000000000000000000000000000000000fffFfF), bytes(""), bytes(""));
-        SubstrateReactive top = new SubstrateReactive(
-            SubstrateReactive.Config(
-                ORIGIN,
-                DEST,
-                address(beacon),
-                address(pm),
-                PoolId.unwrap(eId),
-                address(rOracle),
-                address(trig),
-                5,
-                true,
-                10,
-                1e18,
-                0,
-                1e15
-            ),
-            vs
-        );
+    function test_ReactOnlyFromSystem() public {
+        // react() runs only when the system contract delivers a log: nobody else can feed it fake events
         IReactive.LogRecord memory l = _swapLog(0, 1);
-        vm.expectRevert("VM only");
-        top.react(l);
+        vm.expectRevert(abi.encodeWithSelector(AbstractPayer.NotAuthorized.selector, address(this), SYSTEM));
+        rc.react(l);
+        vm.prank(stranger);
+        vm.expectRevert(abi.encodeWithSelector(AbstractPayer.NotAuthorized.selector, stranger, SYSTEM));
+        rc.react(l);
     }
 
     // ------------------------------------------------------------ end to end (fork stand-in)
@@ -245,9 +301,7 @@ contract ReactiveTest is LocalInfra {
         // flow 1: NAV relay
         uint256 posted = beacon.poke();
         vm.recordLogs();
-        rc.react(
-            _log(ORIGIN, address(beacon), rc.NAV_POSTED_TOPIC(), 0, abi.encode(posted, uint64(block.timestamp)), 1)
-        );
+        _react(_log(ORIGIN, address(beacon), rc.NAV_POSTED_TOPIC(), 0, abi.encode(posted, uint64(block.timestamp)), 1));
         (Vm.Log[] memory cbs,) = _callbacks();
         _deliver(cbs[0]);
         assertGt(rOracle.rate(), 0);
@@ -260,7 +314,7 @@ contract ReactiveTest is LocalInfra {
         vm.roll(block.number + 300);
         oracle.update();
         vm.recordLogs();
-        rc.react(_swapLog(nav, block.number));
+        _react(_swapLog(nav, block.number));
         (cbs,) = _callbacks();
         vm.expectEmit(false, false, false, false, address(eVault));
         emit IMandateVault.BaseRebased(0, 0, 0, address(0));
@@ -271,12 +325,14 @@ contract ReactiveTest is LocalInfra {
         assertLt(g, uint256(rc.CALLBACK_GAS()) * 80 / 100, "fits in CALLBACK_GAS with 20% headroom");
     }
 
-    /// @dev What the Reactive callback proxy does: replace the first address argument with the RVM id and call.
+    /// @dev What the Reactive callback proxy does: replace the first address argument with the address of the
+    ///      reactive contract that requested the callback, then call.
     function _deliver(Vm.Log memory cb) internal returns (uint256 gasUsed) {
         address target = address(uint160(uint256(cb.topics[2])));
         bytes memory payload = abi.decode(cb.data, (bytes));
+        address sender = address(rc);
         assembly {
-            mstore(add(payload, 36), address()) // first arg slot after the 4-byte selector
+            mstore(add(payload, 36), sender) // first arg slot after the 4-byte selector
         }
         uint256 limit = rc.CALLBACK_GAS();
         vm.prank(proxy);

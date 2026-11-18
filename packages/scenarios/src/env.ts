@@ -61,6 +61,8 @@ export interface Deployments {
   /** testnet deployments only (DeployTestnet.s.sol) */
   rebaseTrigger?: Address;
   callbackProxy?: Address;
+  /** SubstrateReactive's address on Lasna, which the receivers accept callbacks from (testnet deploys) */
+  reactiveSender?: Address;
   setup: {
     enforcePoolId: Hex;
     shadowPoolId: Hex;

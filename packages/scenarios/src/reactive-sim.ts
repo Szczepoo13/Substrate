@@ -2,8 +2,9 @@
  * Fork stand-in for Reactive Network (SPEC §9): re-implements SubstrateReactive.react() in TypeScript and calls the
  * real destination receivers (ReactiveNavOracle, RebaseTrigger) from an impersonated callback-proxy address.
  *
- * Flow 1: NAV accrues on sUSDe -> NavBeacon.poke() emits NavPosted -> receiveRate(rvm, rate, ts) on ReactiveNavOracle.
- * Flow 2: pool Swap with |tick - navTick| <= maxPublicRebaseNavBps -> RebaseTrigger.trigger(rvm, vault), debounced.
+ * Flow 1: NAV accrues on sUSDe -> NavBeacon.poke() emits NavPosted -> receiveRate(sender, rate, ts) on ReactiveNavOracle.
+ * Flow 2: pool Swap with |tick - navTick| <= maxPublicRebaseNavBps -> RebaseTrigger.trigger(sender, vault), debounced.
+ * `sender` is what the callback proxy injects (reactive-lib-omni): the reactive contract's address on Reactive.
  */
 import { readFileSync } from "node:fs";
 import { decodeEventLog, encodeFunctionData, erc20Abi, parseAbiItem, type Address, type Hex } from "viem";
@@ -17,6 +18,8 @@ import type { Recorder } from "./recorder.ts";
 
 /** A fixed address we impersonate as the Reactive callback proxy on the fork. */
 export const FAKE_PROXY: Address = "0x00000000000000000000000000000000c0ffee01";
+/** Stands in for SubstrateReactive's address on the Reactive Network: the receivers accept only callbacks from it. */
+export const FAKE_REACTIVE: Address = "0x00000000000000000000000000000000c0ffee02";
 const DEBOUNCE_BLOCKS = 30n;
 const CAP_PER_DAY = 10n ** 15n; // = the ReactiveNavOracle deployed below
 
@@ -52,8 +55,8 @@ export class ReactiveSim {
     const { ctx } = this.w;
     const rate = (await ctx.pub.readContract({ address: ctx.d.oracle, abi: navOracleAbi, functionName: "rate" })) as bigint;
     this.beacon = await deploy(ctx, "NavBeacon", navBeaconAbi, [ctx.d.susde]);
-    this.navReceiver = await deploy(ctx, "ReactiveNavOracle", reactiveNavOracleAbi, [FAKE_PROXY, rate, CAP_PER_DAY]);
-    this.trigger = await deploy(ctx, "RebaseTrigger", rebaseTriggerAbi, [FAKE_PROXY, ctx.d.factory]);
+    this.navReceiver = await deploy(ctx, "ReactiveNavOracle", reactiveNavOracleAbi, [FAKE_PROXY, FAKE_REACTIVE, rate, CAP_PER_DAY]);
+    this.trigger = await deploy(ctx, "RebaseTrigger", rebaseTriggerAbi, [FAKE_PROXY, FAKE_REACTIVE, ctx.d.factory]);
     this.maxPublicRebaseNavBps = Number((await mandate(ctx, ctx.d.enforceHook, ctx.d.setup.enforcePoolId)).maxPublicRebaseNavBps);
     if (!Number.isFinite(this.maxPublicRebaseNavBps)) throw new Error("mandate.maxPublicRebaseNavBps unreadable");
     this.logic = new ReactiveLogic(
@@ -76,7 +79,7 @@ export class ReactiveSim {
     this.cursor = await ctx.pub.getBlockNumber({ cacheTime: 0 });
   }
 
-  /** What the callback proxy does: the first address argument becomes the RVM id (= deployer of the receivers). */
+  /** What the callback proxy does: the first address argument becomes the requesting reactive contract's address. */
   private async callback(target: Address, data: Hex) {
     const { ctx } = this.w;
     const b = await ctx.pub.getBlock();
@@ -130,8 +133,8 @@ export class ReactiveSim {
       for (const cb of this.logic.apply(e)) {
         const data =
           cb.kind === "receiveRate"
-            ? encodeFunctionData({ abi: reactiveNavOracleAbi, functionName: "receiveRate", args: [accounts.owner.address, cb.rate, cb.ts] })
-            : encodeFunctionData({ abi: rebaseTriggerAbi, functionName: "trigger", args: [accounts.owner.address, cb.vault as Address] });
+            ? encodeFunctionData({ abi: reactiveNavOracleAbi, functionName: "receiveRate", args: [FAKE_REACTIVE, cb.rate, cb.ts] })
+            : encodeFunctionData({ abi: rebaseTriggerAbi, functionName: "trigger", args: [FAKE_REACTIVE, cb.vault as Address] });
         await this.callback(cb.kind === "receiveRate" ? this.navReceiver : this.trigger, data);
         callbacks++;
       }

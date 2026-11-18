@@ -54,9 +54,14 @@ testnet-origin:
 	# Sepolia reprices state creation (node estimates ~6.6x forge 1.4.2's local EVM): give 10x gas limits
 	@cd contracts && forge script script/DeployTestnet.s.sol:DeployOrigin --rpc-url $(SEPOLIA_RPC_URL) --private-key $(PRIVATE_KEY) --broadcast --slow --gas-estimate-multiplier 1000
 
-# 2) destination: hooks, factory, Reactive receivers on Unichain Sepolia; then pools/vaults and seeding
+# the address SubstrateReactive will get on Lasna (next CREATE of the deployer there): the receivers are bound to it
+REACTIVE_SENDER = $(shell cast compute-address $(DEPLOYER) --nonce $$(cast nonce $(DEPLOYER) --rpc-url $(REACTIVE_RPC_URL)) 2>/dev/null | awk '{print $$NF}')
+
+# 2) destination: hooks, factory, Reactive receivers on Unichain Sepolia; then pools/vaults and seeding.
+#    Run `make reactive` next, before any other Lasna tx from this key (the prediction is checked there).
 testnet:
-	@cd contracts && forge script script/DeployTestnet.s.sol:DeployTestnet --rpc-url $(UNICHAIN_SEPOLIA_RPC_URL) --private-key $(PRIVATE_KEY) --broadcast --slow
+	@test -n "$(REACTIVE_SENDER)" || (echo "can't predict the Lasna address (REACTIVE_RPC_URL?)" && exit 1)
+	@cd contracts && REACTIVE_SENDER=$(REACTIVE_SENDER) forge script script/DeployTestnet.s.sol:DeployTestnet --rpc-url $(UNICHAIN_SEPOLIA_RPC_URL) --private-key $(PRIVATE_KEY) --broadcast --slow
 	$(MAKE) testnet-setup
 
 # pools, vaults, approvals, seeding (re-runnable on its own if a public RPC hiccups mid-way)
@@ -73,13 +78,12 @@ UNI_FORK_RPC := http://127.0.0.1:8546
 testnet-fork:
 	@cast chain-id --rpc-url $(UNI_FORK_RPC) | grep -q 1301 || (echo "start it first: anvil --fork-url $(UNICHAIN_SEPOLIA_RPC_URL) --chain-id 1301 --port 8546" && exit 1)
 	cast rpc anvil_setBalance $(DEPLOYER) 0x56BC75E2D63100000 --rpc-url $(UNI_FORK_RPC) >/dev/null
-	@cd contracts && forge script script/DeployTestnet.s.sol:DeployTestnet --rpc-url $(UNI_FORK_RPC) --private-key $(PRIVATE_KEY) --broadcast --slow
-	mv contracts/deployments/unichain-sepolia.json contracts/deployments/local-unichain-fork.json
+	@cd contracts && REACTIVE_SENDER=$(REACTIVE_SENDER) DEPLOYMENTS_OUT=./deployments/local-unichain-fork.json forge script script/DeployTestnet.s.sol:DeployTestnet --rpc-url $(UNI_FORK_RPC) --private-key $(PRIVATE_KEY) --broadcast --slow
 	@cd contracts && DEPLOYMENTS=./deployments/local-unichain-fork.json ALLOCATOR_BOT=$(DEPLOYER) ALLOCATOR_AGENT=$(DEPLOYER) ALLOCATOR_GREEDY=$(DEPLOYER) forge script script/Setup.s.sol --rpc-url $(UNI_FORK_RPC) --private-key $(PRIVATE_KEY) --broadcast --slow
 	@cd contracts && DEPLOYMENTS=./deployments/local-unichain-fork.json forge script script/Seed.s.sol --rpc-url $(UNI_FORK_RPC) --private-key $(PRIVATE_KEY) --broadcast --slow
 	cd packages/scenarios && FORK=1 RPC_URL=$(UNI_FORK_RPC) CHAIN_ID=1301 DEPLOYMENTS=../../contracts/deployments/local-unichain-fork.json npx tsx src/testnet-smoke.ts
 
-# 3) reactive contract on Lasna (same key as step 2: the receivers check the RVM id = deployer)
+# 3) reactive contract on Lasna (same key as step 2, at the address the receivers were bound to)
 reactive:
 	@cd contracts && forge script script/DeployReactive.s.sol --rpc-url $(REACTIVE_RPC_URL) --private-key $(PRIVATE_KEY) --broadcast --slow
 

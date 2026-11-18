@@ -55,6 +55,9 @@ contract DeployOrigin is DeployLib {
 ///         ENFORCE + SHADOW hooks with the vault implementation listed at genesis (a testnet can't warp 7 days).
 ///   forge script script/DeployTestnet.s.sol:DeployTestnet --rpc-url $UNICHAIN_SEPOLIA_RPC_URL --private-key $PRIVATE_KEY --broadcast --verify
 ///   then: DEPLOYMENTS=./deployments/unichain-sepolia.json forge script script/Setup.s.sol ... and script/Seed.s.sol
+///   REACTIVE_SENDER: the address SubstrateReactive WILL have on Lasna (`make testnet` predicts it from the
+///   deployer's Lasna nonce); the receivers accept callbacks only from it, and DeployReactive refuses to deploy
+///   anywhere else.
 contract DeployTestnet is DeployLib, ReactiveAddrs {
     IPoolManager pm;
     MockUSDe usde;
@@ -66,6 +69,7 @@ contract DeployTestnet is DeployLib, ReactiveAddrs {
     ReactiveNavOracle oracle;
     RebaseTrigger trigger;
     SwapHelper swapper;
+    address reactiveSender;
 
     function run() external {
         require(block.chainid == 1301, "run on Unichain Sepolia");
@@ -79,6 +83,7 @@ contract DeployTestnet is DeployLib, ReactiveAddrs {
     function _deploy(address deployer) internal {
         uint256 initialRate = vm.envOr("NAV_INITIAL_RATE", uint256(1.2575e18));
         uint256 callbackFunding = vm.envOr("CALLBACK_FUNDING_WEI", uint256(0.01 ether));
+        reactiveSender = vm.envAddress("REACTIVE_SENDER");
         vm.startBroadcast();
         usde = new MockUSDe();
         susde = new MockERC20Plain("Mock Staked USDe (Unichain)", "sUSDe");
@@ -88,8 +93,11 @@ contract DeployTestnet is DeployLib, ReactiveAddrs {
         enforce = deployHook(pm, address(factory), IMandateHook.Mode.ENFORCE, deployer, genesis, 0);
         shadow = deployHook(pm, address(factory), IMandateHook.Mode.SHADOW, deployer, genesis, 0);
         factory.wire(IMandateHook(address(enforce)), IMandateHook(address(shadow)), address(impl));
-        oracle = new ReactiveNavOracle{value: callbackFunding}(PROXY_UNICHAIN_SEPOLIA, initialRate, 1e15);
-        trigger = new RebaseTrigger{value: callbackFunding}(PROXY_UNICHAIN_SEPOLIA, IPoolFactory(address(factory)));
+        oracle =
+            new ReactiveNavOracle{value: callbackFunding}(PROXY_UNICHAIN_SEPOLIA, reactiveSender, initialRate, 1e15);
+        trigger = new RebaseTrigger{
+            value: callbackFunding
+        }(PROXY_UNICHAIN_SEPOLIA, reactiveSender, IPoolFactory(address(factory)));
         swapper = new SwapHelper(pm);
         factory.setCurator(deployer, true);
         factory.setToken(address(usde), true);
@@ -108,10 +116,12 @@ contract DeployTestnet is DeployLib, ReactiveAddrs {
         vm.serializeAddress(j, "oracle", address(oracle));
         vm.serializeAddress(j, "rebaseTrigger", address(trigger));
         vm.serializeAddress(j, "callbackProxy", PROXY_UNICHAIN_SEPOLIA);
+        vm.serializeAddress(j, "reactiveSender", reactiveSender);
         vm.serializeAddress(j, "swapHelper", address(swapper));
         vm.serializeAddress(j, "usde", address(usde));
         vm.serializeAddress(j, "susde", address(susde));
         string memory out = vm.serializeAddress(j, "deployer", deployer);
-        vm.writeJson(out, "./deployments/unichain-sepolia.json");
+        // the rehearsal on an anvil fork writes elsewhere, so it never clobbers the live testnet's file
+        vm.writeJson(out, vm.envOr("DEPLOYMENTS_OUT", string("./deployments/unichain-sepolia.json")));
     }
 }
