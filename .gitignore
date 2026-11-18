@@ -10,3 +10,4 @@ contracts/deployments/local*.json
 *.log
 .DS_Store
 .vercel
+__pycache__/

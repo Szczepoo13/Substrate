@@ -167,6 +167,29 @@ contract ReactiveTest is LocalInfra {
         assertEq(logs[0].topics[0], RebaseTrigger.Triggered.selector);
     }
 
+    /// coverDebt() settles exactly the debt the service provider reports, from the contract's own balance:
+    /// the reactive contract pays the system contract, each receiver pays its callback proxy.
+    function test_CoverDebtPaysTheProvider() public {
+        vm.etch(proxy, address(new MockReactiveSystem()).code); // the callback proxy reports and collects debt too
+        address payable[3] memory payers = [payable(address(rc)), payable(address(rOracle)), payable(address(trig))];
+        address[3] memory providers = [SYSTEM, proxy, proxy];
+        for (uint256 i; i < 3; ++i) {
+            vm.deal(payers[i], 1 ether);
+            MockReactiveSystem(payable(providers[i])).setDebt(payers[i], 0.1 ether);
+            uint256 before = providers[i].balance;
+            if (i == 0) rc.coverDebt();
+            else if (i == 1) rOracle.coverDebt();
+            else trig.coverDebt();
+            assertEq(providers[i].balance - before, 0.1 ether, "paid the provider");
+            assertEq(payers[i].balance, 0.9 ether, "from its own balance");
+            assertEq(MockReactiveSystem(payable(providers[i])).debt(payers[i]), 0, "debt settled");
+        }
+        // more debt than balance: refuses instead of paying part
+        MockReactiveSystem(payable(SYSTEM)).setDebt(address(rc), 2 ether);
+        vm.expectRevert(abi.encodeWithSelector(AbstractPayer.InsufficientFunds.selector, 2 ether, 0.9 ether));
+        rc.coverDebt();
+    }
+
     // ------------------------------------------------------------ react()
 
     function _log(uint256 chain, address c, uint256 t0, uint256 t1, bytes memory data, uint256 blk)

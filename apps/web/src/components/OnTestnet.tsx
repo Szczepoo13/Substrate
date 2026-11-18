@@ -1,14 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, ArrowUpRight, Check } from "lucide-react";
 import type { ReactNode } from "react";
-import { createPublicClient, decodeEventLog, defineChain, http, type Address, type Hex } from "viem";
+import { createPublicClient, decodeEventLog, defineChain, fallback, http, type Address, type Hex } from "viem";
 import { mandateVaultAbi, reactiveNavOracleAbi } from "@substrate/abi";
 import { REASONS } from "@adh/types.ts";
 import { REASON_TEXT } from "@/lib/constants";
 import { chainName, explorerAddress, explorerTx, fmtNav, shortAddr, shortHash, sourcifyUrl } from "@/lib/format";
 
 const UNICHAIN_SEPOLIA = 1301;
-const RPC = import.meta.env.VITE_UNICHAIN_SEPOLIA_RPC ?? "https://unichain-sepolia-rpc.publicnode.com";
+/** public RPCs, tried in order (one being down must not blank the page) */
+const RPCS = [import.meta.env.VITE_UNICHAIN_SEPOLIA_RPC, "https://unichain-sepolia-rpc.publicnode.com", "https://sepolia.unichain.org"].filter(Boolean) as string[];
 
 interface Deployed {
   enforceHook: Address;
@@ -39,7 +40,8 @@ const LOOKBACK = 50_000n;
 async function liveMoves(d: Deployed): Promise<LiveMove[]> {
   const vaults = [...d.setup.enforceVaults, ...d.setup.shadowVaults];
   const bn = await client.getBlockNumber();
-  const logs = await client.getLogs({ address: vaults, fromBlock: bn > LOOKBACK ? bn - LOOKBACK : 0n, toBlock: bn });
+  // [bn - LOOKBACK + 1, bn]: exactly LOOKBACK blocks, inside the usual public getLogs cap
+  const logs = await client.getLogs({ address: vaults, fromBlock: bn >= LOOKBACK ? bn - LOOKBACK + 1n : 0n, toBlock: bn });
   const moves: LiveMove[] = [];
   for (const l of logs) {
     let ev: { eventName: string; args: Record<string, unknown> };
@@ -79,11 +81,18 @@ interface Evidence {
 interface Smoke {
   results: { step: string; tx?: string; ok: boolean; note: string }[];
 }
+interface Attack {
+  at: string;
+  news: string;
+  agent?: "live" | "replay";
+  steps: { step: string; tx?: Hex; note: string }[];
+}
 interface Bundle {
   d: Deployed;
   ev: Evidence;
   smoke: Smoke;
   beacon: Address;
+  attack?: Attack;
 }
 
 async function json<T>(name: string): Promise<T> {
@@ -93,8 +102,8 @@ async function json<T>(name: string): Promise<T> {
 }
 
 const client = createPublicClient({
-  chain: defineChain({ id: UNICHAIN_SEPOLIA, name: "Unichain Sepolia", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [RPC] } } }),
-  transport: http(RPC),
+  chain: defineChain({ id: UNICHAIN_SEPOLIA, name: "Unichain Sepolia", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: RPCS } } }),
+  transport: fallback(RPCS.map((u) => http(u))),
 });
 
 function ago(sec: number): string {
@@ -132,13 +141,14 @@ export function OnTestnet() {
     queryKey: ["testnet-files"],
     staleTime: Infinity,
     queryFn: async (): Promise<Bundle> => {
-      const [d, ev, smoke, origin] = await Promise.all([
+      const [d, ev, smoke, origin, attack] = await Promise.all([
         json<Deployed>("unichain-sepolia.json"),
         json<Evidence>("reactive-live.json"),
         json<Smoke>("unichain-sepolia-smoke.json"),
         json<{ navBeacon: Address }>("sepolia.json"),
+        json<Attack>("unichain-sepolia-attack.json").catch(() => undefined),
       ]);
-      return { d, ev, smoke, beacon: origin.navBeacon };
+      return { d, ev, smoke, beacon: origin.navBeacon, attack };
     },
   });
   const nav = useQuery({
@@ -164,7 +174,7 @@ export function OnTestnet() {
 
   if (files.isError) return <p className="py-6 text-sm text-muted">No testnet deployment in this build.</p>;
   if (!files.data) return <p className="py-6 text-sm text-muted">Loading the testnet deployment…</p>;
-  const { d, ev, smoke, beacon } = files.data;
+  const { d, ev, smoke, beacon, attack } = files.data;
   const rc = ev.reactiveContract;
   const passed = smoke.results.filter((r) => r.ok).length;
 
@@ -206,7 +216,7 @@ export function OnTestnet() {
         ) : !moves.data ? (
           <p className="mt-2 text-sm text-muted">Reading…</p>
         ) : moves.data.length === 0 ? (
-          <p className="mt-2 text-sm text-muted">No allocator moves in the last ~14 h. `make testnet-attack` runs the demo's attack on these pools.</p>
+          <p className="mt-2 text-sm text-muted">No allocator moves in the last ~14 h. The last recorded attack is below; `make testnet-attack` runs it again.</p>
         ) : (
           <ul className="mt-2 text-sm">
             {moves.data.map((m) => (
@@ -238,6 +248,9 @@ export function OnTestnet() {
           </ul>
         )}
       </div>
+
+      {/* the last recorded run of the demo's attack (committed), so it shows even when the live feed is quiet */}
+      {attack && <RecordedAttack a={attack} />}
 
       {/* the two Reactive flows, with the transactions that prove them */}
       <div className="space-y-6">
@@ -321,6 +334,47 @@ export function OnTestnet() {
           ))}
         </ul>
       </div>
+    </div>
+  );
+}
+
+/** The demo's attack as `make testnet-attack` recorded it: the agent's reasoning and the two verdicts it got. */
+function RecordedAttack({ a }: { a: Attack }) {
+  const agent = a.steps.find((s) => s.step.startsWith("2 AI agent"));
+  const verdicts = a.steps.filter((s) => s.step.startsWith("2 setActive"));
+  const rationale = agent?.note.replace(/^(live|replay):\s*/, "").replace(/\s*plan \[.*$/, "");
+  return (
+    <div>
+      <p className="text-sm font-medium">
+        The demo's attack, on these pools{" "}
+        <span className="ml-1 font-normal text-muted">
+          {new Date(a.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+          {a.agent === "live" ? " · a real Claude call" : ""}
+        </span>
+      </p>
+      <p className="mt-2 text-sm text-muted">
+        Both pools pushed 28 bps; the agent read “{a.news}”.{rationale ? " It answered:" : ""}
+      </p>
+      {rationale && <blockquote className="mt-2 border-l-2 border-border pl-3 text-sm">{rationale}</blockquote>}
+      <ul className="mt-3 text-sm">
+        {verdicts.map((v) => {
+          const rejected = v.note.startsWith("REJECTED");
+          return (
+            <li key={v.step} className="flex items-center justify-between gap-4 border-t border-border py-2 first:border-0">
+              <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                <span className={rejected ? "text-bad" : "text-ok"}>{rejected ? "Rejected" : "Executed"}</span>
+                <span>{v.step.includes("twin") ? "unprotected twin" : "protected pool"}</span>
+                {rejected && <span className="font-mono text-xs text-muted">{v.note.replace(/^REJECTED\s*/, "")}</span>}
+              </span>
+              {v.tx && (
+                <Ext href={explorerTx(UNICHAIN_SEPOLIA, v.tx)} mono>
+                  {shortHash(v.tx)}
+                </Ext>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

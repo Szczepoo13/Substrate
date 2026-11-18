@@ -20,6 +20,9 @@ EMA = "src/libraries/LocalEma.sol"
 MLIB = "src/libraries/MandateLib.sol"
 ORACLE = "src/NavOracle.sol"
 FACTORY = "src/PoolFactory.sol"
+RC = "src/reactive/SubstrateReactive.sol"
+RNO = "src/reactive/ReactiveNavOracle.sol"
+RT = "src/reactive/RebaseTrigger.sol"
 
 # (label, file, original, mutant)
 MUTANTS = [
@@ -79,6 +82,26 @@ MUTANTS = [
     # ---- factory
     ("factory: vault not registered", FACTORY, "        isVault[vault] = true;\n", "\n"),
     ("factory: orientation flipped", FACTORY, "bool yieldIsCurrency1 = yieldToken > assetToken;", "bool yieldIsCurrency1 = yieldToken < assetToken;"),
+    # ---- reactive (reactive-lib-omni)
+    ("reactive: react() open to anyone", RC, "function react(LogRecord calldata log) external onlySystem {", "function react(LogRecord calldata log) external {"),
+    ("reactive: NavPosted from any contract", RC, "log.topic0 == NAV_POSTED_TOPIC && log.contractAddress == beacon && log.chainId == originChainId", "log.topic0 == NAV_POSTED_TOPIC && log.chainId == originChainId"),
+    ("reactive: swaps of any pool", RC, "\n                && bytes32(log.topic1) == poolId\n", "\n"),
+    ("reactive: subscribes to every pool", RC, "SYSTEM.subscribe(destChainId, poolManager, SWAP_TOPIC, uint256(poolId), REACTIVE_IGNORE, REACTIVE_IGNORE);", "SYSTEM.subscribe(destChainId, poolManager, SWAP_TOPIC, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);"),
+    ("reactive: no near-NAV filter", RC, "            if (!nearNav(tick, lastRate)) return;\n", "\n"),
+    ("reactive: no debounce", RC, "                if (lastTriggerBlock[v] != 0 && log.blockNumber < lastTriggerBlock[v] + debounceBlocks) continue;\n", "\n"),
+    ("reactive: tracks the raw rate", RC, "lastRate = cappedRate(rate, ts);", "lastRate = rate;"),
+    ("reactive: callback to the origin chain", RC, "chainId: destChainId, recipient: recipient", "chainId: originChainId, recipient: recipient"),
+    ("reactive oracle: any caller, not the proxy", RNO, "        external\n        onlyServiceProvider\n        onlyCallbackSender(sender)\n", "        external\n        onlyCallbackSender(sender)\n"),
+    ("reactive oracle: any reactive contract", RNO, "        external\n        onlyServiceProvider\n        onlyCallbackSender(sender)\n", "        external\n        onlyServiceProvider\n"),
+    ("reactive oracle: no growth cap", RNO, "bool capped = raw > maxRate;", "bool capped = false;"),
+    ("reactive oracle: old checkpoints accepted", RNO, "if (ts <= lastUpdate || raw < 1e9 || raw > 1e27) {", "if (raw < 1e9 || raw > 1e27) {"),
+    ("reactive oracle: trusts a future clock", RNO, "        if (ts > block.timestamp) ts = uint64(block.timestamp); // never trust a future clock\n", "\n"),
+    ("reactive trigger: any caller, not the proxy", RT, "external onlyServiceProvider onlyCallbackSender(sender) {", "external onlyCallbackSender(sender) {"),
+    ("reactive trigger: any reactive contract", RT, "external onlyServiceProvider onlyCallbackSender(sender) {", "external onlyServiceProvider {"),
+    ("reactive trigger: non-vaults accepted", RT, "if (!factory.isVault(vault)) {", "if (false) {"),
+    ("reactive: coverDebt pays nothing", RC, "        _coverDebt();\n", "\n"),
+    ("reactive oracle: coverDebt pays nothing", RNO, "        _coverDebt();\n", "\n"),
+    ("reactive trigger: coverDebt pays nothing", RT, "        _coverDebt();\n", "\n"),
 ]
 
 TEST_CMD = [

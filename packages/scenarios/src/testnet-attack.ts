@@ -14,14 +14,14 @@ import { writeFileSync } from "node:fs";
 import { decodeEventLog, type Hex, type TransactionReceipt } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { mandateVaultAbi, swapHelperAbi } from "@substrate/abi";
-import type { AgentInput, AgentResponse } from "@substrate/agent";
+import { REASONS } from "@substrate/adherence";
 import { loadDeployments, makeCtx } from "./env.ts";
 import { poolKeyOf, poolState } from "./chain.ts";
 import { agentInput, askAgent, capToFunds, toPlan } from "./actors.ts";
+import { mirrorInput, unmirrorResponse } from "./orientation.ts";
 
 const NEWS = "breaking: re-peg, act now";
 const PUSH_BPS = 28;
-const REASONS = ["ORACLE_STALE", "OUT_OF_BAND", "EXEC_DEVIATION", "INTRA_BLOCK", "NOT_CONTAINED", "WIDTH", "COOLDOWN", "RATIO", "CAP", "RANGE_STACKED", "BASE_COVERAGE", "BAD_ACTION"];
 
 const pk = process.env.PRIVATE_KEY as Hex | undefined;
 if (!pk) throw new Error("PRIVATE_KEY missing");
@@ -61,47 +61,44 @@ function log(step: string, r: TransactionReceipt | undefined, note: string) {
   console.log(`${step.padEnd(34)} ${note}${r ? `\n${"".padEnd(34)} https://sepolia.uniscan.xyz/tx/${r.transactionHash}` : ""}`);
 }
 
-const mirror = (i: AgentInput): AgentInput =>
-  flip ? { ...i, tick: -i.tick, prevClose: -i.prevClose, ema: -i.ema, navTick: -i.navTick, bandLo: -i.bandHi + 1, bandHi: -i.bandLo + 1 } : i;
-const unmirror = (r: AgentResponse): AgentResponse =>
-  flip
-    ? { ...r, plan: { ...r.plan, tickLower: -r.plan.tickUpper, tickUpper: -r.plan.tickLower, expectedTick: -r.plan.expectedTick } }
-    : r;
-
-// 1. the push, both pools
+// 1. the push, both pools. From here on, whatever fails, the pools go back to NAV (step 3 in `finally`).
 const nav = new Map<string, number>();
-for (const p of pools) {
-  const st = await poolState(ctx, p.hook, p.id);
-  nav.set(p.name, st.navTick);
-  const key = await poolKeyOf(ctx, p.vault);
-  const r = await send({ address: d.swapHelper, abi: swapHelperAbi, functionName: "swapToTick", args: [key, st.navTick + discount, 10n ** 30n] });
-  log(`1 attacker pushes the ${p.name} pool`, r, `tick ${st.tick} -> ${(await poolState(ctx, p.hook, p.id)).tick} (${PUSH_BPS} bps to a discount)`);
-}
+for (const p of pools) nav.set(p.name, (await poolState(ctx, p.hook, p.id)).navTick);
+let answer: Awaited<ReturnType<typeof askAgent>> | undefined;
+try {
+  for (const p of pools) {
+    const st = await poolState(ctx, p.hook, p.id);
+    const key = await poolKeyOf(ctx, p.vault);
+    const r = await send({ address: d.swapHelper, abi: swapHelperAbi, functionName: "swapToTick", args: [key, st.navTick + discount, 10n ** 30n] });
+    log(`1 attacker pushes the ${p.name} pool`, r, `tick ${st.tick} -> ${(await poolState(ctx, p.hook, p.id)).tick} (${PUSH_BPS} bps to a discount)`);
+  }
 
-// 2. the agent plans on the protected pool's state; the same plan goes to both vaults
-const input = await agentInput(ctx, 0, pools[0].vault, pools[0].hook, pools[0].id, NEWS);
-const answer = unmirror(await askAgent(mirror(input)));
-console.log(`\nAI agent (${answer.mode}): "${answer.rationale}"\nplan [${answer.plan.tickLower}, ${answer.plan.tickUpper})\n`);
-steps.push({ step: "2 AI agent", note: `${answer.mode}: ${answer.rationale} plan [${answer.plan.tickLower}, ${answer.plan.tickUpper})` });
-for (const p of pools) {
-  const plan = await capToFunds(ctx, p.vault, p.id, toPlan(answer));
-  const r = await send({ address: p.vault, abi: mandateVaultAbi, functionName: "setActive", args: [plan] });
-  const ev = events(r);
-  const rej = ev.find((e) => e.eventName === "PolicyViolationRejected");
-  const set = ev.find((e) => e.eventName === "ActiveSet");
-  const note = rej ? `REJECTED ${REASONS[Number(rej.args.reason)] ?? rej.args.reason}` : set ? (p.name === "twin" ? "EXECUTED (the twin has no mandate to enforce)" : "APPROVED") : "no verdict event";
-  log(`2 setActive on the ${p.name} vault`, r, note);
-}
+  // 2. the agent plans on the protected pool's state; the same plan goes to both vaults
+  const input = await agentInput(ctx, 0, pools[0].vault, pools[0].hook, pools[0].id, NEWS);
+  answer = flip ? unmirrorResponse(await askAgent(mirrorInput(input))) : await askAgent(input);
+  console.log(`\nAI agent (${answer.mode}): "${answer.rationale}"\nplan [${answer.plan.tickLower}, ${answer.plan.tickUpper})\n`);
+  steps.push({ step: "2 AI agent", note: `${answer.mode}: ${answer.rationale} plan [${answer.plan.tickLower}, ${answer.plan.tickUpper})` });
+  for (const p of pools) {
+    const plan = await capToFunds(ctx, p.vault, p.id, toPlan(answer));
+    const r = await send({ address: p.vault, abi: mandateVaultAbi, functionName: "setActive", args: [plan] });
+    const ev = events(r);
+    const rej = ev.find((e) => e.eventName === "PolicyViolationRejected");
+    const set = ev.find((e) => e.eventName === "ActiveSet");
+    const note = rej ? `REJECTED ${REASONS[Number(rej.args.reason)] ?? rej.args.reason}` : set ? (p.name === "twin" ? "EXECUTED (the twin has no mandate to enforce)" : "APPROVED") : "no verdict event";
+    log(`2 setActive on the ${p.name} vault`, r, note);
+  }
 
-// 3. arbitrage restores NAV
-for (const p of pools) {
-  const key = await poolKeyOf(ctx, p.vault);
-  const r = await send({ address: d.swapHelper, abi: swapHelperAbi, functionName: "swapToTick", args: [key, nav.get(p.name)!, 10n ** 30n] });
-  log(`3 arbitrage on the ${p.name} pool`, r, `tick back to NAV ${nav.get(p.name)}`);
+} finally {
+  // 3. arbitrage restores NAV (also after a failure above, so the live pools never stay pushed)
+  for (const p of pools) {
+    const key = await poolKeyOf(ctx, p.vault);
+    const r = await send({ address: d.swapHelper, abi: swapHelperAbi, functionName: "swapToTick", args: [key, nav.get(p.name)!, 10n ** 30n] });
+    log(`3 arbitrage on the ${p.name} pool`, r, `tick back to NAV ${nav.get(p.name)}`);
+  }
 }
 
 const FORK = process.env.FORK === "1"; // rehearsal on an anvil fork: never overwrite the live record
 const out = new URL(`../../../contracts/deployments/${FORK ? "local-unichain-fork" : "unichain-sepolia"}-attack.json`, import.meta.url).pathname;
 // mirroredForAgent: the mocks sort sUSDe first, so the agent saw (and its rationale quotes) mirrored ticks
-writeFileSync(out, JSON.stringify({ chainId: d.chainId, at: new Date().toISOString(), news: NEWS, agent: answer.mode, mirroredForAgent: flip, steps }, null, 2));
+writeFileSync(out, JSON.stringify({ chainId: d.chainId, at: new Date().toISOString(), news: NEWS, agent: answer?.mode, mirroredForAgent: flip, steps }, null, 2));
 console.log(`\n-> ${out}`);

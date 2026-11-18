@@ -18,10 +18,20 @@ contract MockReactiveSystem {
         uint256 topic3
     );
 
-    receive() external payable {}
+    mapping(address => uint256) public debts;
 
-    function debt(address) external pure returns (uint256) {
-        return 0;
+    /// @dev like the real system contract / callback proxy: a payment from a debtor settles its debt first
+    receive() external payable {
+        uint256 d = debts[msg.sender];
+        debts[msg.sender] = msg.value >= d ? 0 : d - msg.value;
+    }
+
+    function setDebt(address c, uint256 amount) external {
+        debts[c] = amount;
+    }
+
+    function debt(address c) external view returns (uint256) {
+        return debts[c];
     }
 
     function subscribe(uint256 chainId, address c, uint256 t0, uint256 t1, uint256 t2, uint256 t3) external {
