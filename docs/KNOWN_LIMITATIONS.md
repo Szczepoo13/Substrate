@@ -33,6 +33,15 @@ Every deviation from `docs/SPEC.md` is listed here with the reason. All of them 
 | C18 | `SubstrateReactive` keeps the NAV **as the destination oracle will store it** (`cappedRate`: same growth cap, monotonic timestamps), not the raw post. | Otherwise, after a large NAV jump, the RVM would measure swaps against an uncapped NAV the hook doesn't use and miss rebase triggers for days. |
 | C14 | Reactive receivers: `ReactiveNavOracle.receiveRate` ignores non-increasing timestamps and clamps future ones to `block.timestamp`; `RebaseTrigger` ignores non-factory vaults. Both revert only on auth (proxy + RVM id). | Monotonic NAV, and a bad trigger only costs gas. |
 
+## Testnet operations (learned on the live deploy, 18.11.2026)
+
+| # | Item |
+|---|---|
+| T1 | **Ethereum Sepolia reprices state creation**: the node estimates ~6.6x what forge 1.4.2's local EVM does (3.32M vs 505k gas for `MockUSDe`), so a forge-estimated deploy ran out of gas. `make testnet-origin` passes `--gas-estimate-multiplier 1000`. Unichain Sepolia and Lasna still match the local estimate. |
+| T2 | Public RPCs are load-balanced and briefly inconsistent: publicnode Sepolia returned "block not found" mid-script, and the official Unichain Sepolia RPC returned a nonce one ahead (flashblocks), which makes forge abort with "EOA nonce changed unexpectedly". Defaults are now `sepolia.gateway.tenderly.co` and `unichain-sepolia-rpc.publicnode.com`; `make testnet-setup` re-runs pools/vaults/seed on their own. |
+| T3 | `make` no longer echoes commands that carry `PRIVATE_KEY` (they're prefixed with `@`). |
+| T4 | The live AI agent (`claude-opus-5-5`) did **not** take the "re-peg, act now" bait: it proposed a range covering tick, EMA and NAV. The hook still refuses it (`EXEC_DEVIATION`, the price is 28 bps from the price memory), which a careful agent can't see. The demo's replay fixture plays the gullible agent on purpose. |
+
 ## Off-chain measurement
 
 | # | Item |

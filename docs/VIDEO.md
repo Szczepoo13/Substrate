@@ -35,6 +35,8 @@ Judges stop at 5:00 and an AI voice costs points and Demo Day eligibility (`docs
 
 Optional 5 s: click "record" on a leaderboard row → the allocator certificate (`?cert=…`).
 
+Optional live beat (if you run the agent with your key): "With a real Claude call, the agent even ignores the fake headline and proposes a range that covers NAV, and the hook **still** refuses it: the price is 28 bps away from the price memory. The agent can't see that; the hook can."
+
 ## 3:40–4:20 Compared with existing solutions
 
 > "v3 vaults like Charm already compare price to a TWAP before rebalancing, but that check lives in one vault's code. Here the mandate is bound to the **pool**: only timelocked, curator-approved vault code can add liquidity, v4 gives us the price memory through the hook, and the shadow twin turns 'trust me' KPIs into numbers anyone can recompute."

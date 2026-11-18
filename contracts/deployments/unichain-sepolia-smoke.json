@@ -1,0 +1,36 @@
+{
+  "chainId": 1301,
+  "fork": false,
+  "results": [
+    {
+      "step": "1 setActive (covering range)",
+      "tx": "0x62729dd1fcf55adafa8fb7251e5d14b5c70c96b47fa1779ebdafe0edbdd458bb",
+      "ok": true,
+      "note": "APPROVED"
+    },
+    {
+      "step": "2a push +15 ticks",
+      "tx": "0x7df3f222be11d44a044d8f20c19b18b8f7836fa1b8e7f6fe7be85c1f99490c92",
+      "ok": true,
+      "note": "tick -2292 -> -2277"
+    },
+    {
+      "step": "2b setActive after the push",
+      "tx": "0x1bce1f3d61c1b098334446976964897ed97615d731534b2ed360bc30c6309873",
+      "ok": true,
+      "note": "soft-rejected, reason code 2"
+    },
+    {
+      "step": "3 price back to NAV",
+      "tx": "0x9deb6687d8207c840ea4638a44d7b4c028ef5acbd4abce60ec61b7e445ab88a3",
+      "ok": true,
+      "note": "tick -2292"
+    },
+    {
+      "step": "5 owner withdraw 10%",
+      "tx": "0x6d2d3cfbb4c1d32f2d550d012b5cf42542117907d91713bd15768882a7b68584",
+      "ok": true,
+      "note": "Withdrawn"
+    }
+  ]
+}
