@@ -1,5 +1,6 @@
 import { motion } from "motion/react";
 import { useMemo, useState } from "react";
+import { ArrowUp } from "lucide-react";
 import { Area, ComposedChart, Line, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from "recharts";
 import type { Mode } from "@adh/types.ts";
 import { cn } from "@/lib/utils";
@@ -13,30 +14,33 @@ interface Row {
   bad?: number;
 }
 
-/** Price vs the NAV band and the hook's price memory. Ticks are shown as bps from NAV (1 tick ≈ 1 bp). */
-export function StoryChart({ model, idx, tall }: { model: Model; idx: number; tall?: boolean }) {
+/** Price vs the NAV band and the hook's price memory, in bps from NAV (1 tick ≈ 1 bp). Up always means sUSDe is
+ *  cheaper than NAV, whichever token sorts first (a discount is a higher tick only when sUSDe is currency1). */
+export function StoryChart({ model, idx, rejectedAt, tall }: { model: Model; idx: number; rejectedAt: number[]; tall?: boolean }) {
   const [mode, setMode] = useState<Mode>("ENFORCE");
   const frames = model.rec.frames;
+  const dir = model.yieldIsCurrency1 ? 1 : -1;
 
   const rows = useMemo<Row[]>(() => {
     const r: Row[] = frames.map((f, i) => {
       const p = mode === "ENFORCE" ? f.enforce : f.shadow;
-      const rel = (t: number) => t - p.navTick; // distance from NAV, so the band stays put when NAV grows
-      const band: [number, number] = [rel(p.bandLo), rel(p.bandHi)]; // the allowed zone is known for the whole run
+      const rel = (t: number) => dir * (t - p.navTick); // distance from NAV, so the band stays put when NAV grows
+      const ends = [rel(p.bandLo), rel(p.bandHi)];
+      const band: [number, number] = [Math.min(...ends), Math.max(...ends)]; // the allowed zone is known for the whole run
       return i > idx ? { step: i, band } : { step: i, price: rel(p.tick), memory: rel(p.ema), band };
     });
     if (mode !== "ENFORCE") return r; // the twin executes everything: nothing to mark
-    for (const v of model.report.verdicts) {
-      if (v.mode !== "ENFORCE" || v.approved || v.action === "REBASE") continue;
-      const i = model.frameIndexOfBlock(v.blockNumber);
-      if (i > idx || !r[i] || r[i].price === undefined) continue;
-      r[i].bad = r[i].price;
-    }
+    for (const i of rejectedAt) if (i <= idx && r[i]?.price !== undefined) r[i].bad = r[i].price;
     return r;
-  }, [frames, idx, mode, model]);
+  }, [frames, idx, mode, dir, rejectedAt]);
 
-  const cur = frames[Math.min(idx, frames.length - 1)];
-  const ticks = cur ? [cur.enforce.bandLo - cur.enforce.navTick, 0, cur.enforce.bandHi - cur.enforce.navTick - 1] : [0];
+  // band edges as axis labels ([lo, hi) in ticks, so the last tick inside is hi - 1)
+  const cur = frames[Math.min(idx, frames.length - 1)]?.enforce;
+  const ticks = cur
+    ? dir > 0
+      ? [cur.bandLo - cur.navTick, 0, cur.bandHi - 1 - cur.navTick]
+      : [cur.navTick - (cur.bandHi - 1), 0, cur.navTick - cur.bandLo]
+    : [0];
 
   return (
     <div>
@@ -46,6 +50,9 @@ export function StoryChart({ model, idx, tall }: { model: Model; idx: number; ta
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-4 rounded-[3px]" style={{ background: "var(--band)", boxShadow: "inset 0 0 0 1px var(--band-line)" }} />
           NAV band
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <ArrowUp size={12} /> sUSDe cheaper than NAV
         </span>
         <div className="relative ml-auto flex text-xs font-medium" role="tablist" aria-label="Pool">
           {(["ENFORCE", "SHADOW"] as Mode[]).map((m) => (
@@ -114,14 +121,14 @@ function Key({ line, label, dashed }: { line: string; label: string; dashed?: bo
 function Tip({ active, payload }: { active?: boolean; payload?: { payload: Row }[] }) {
   const r = payload?.[0]?.payload;
   if (!active || !r || r.price === undefined) return null;
-  const bps = (v?: number) => (v === undefined ? "–" : `${v > 0 ? "+" : ""}${v} bps`);
+  const vsNav = (v?: number) => (v === undefined ? "–" : v === 0 ? "at NAV" : `${Math.abs(v)} bps ${v > 0 ? "below" : "above"} NAV`);
   return (
     <div className="rounded-lg bg-card px-3 py-2 text-xs shadow-[var(--shadow-pop)]">
       <div className="text-muted">Step {r.step + 1}</div>
       <div className="mt-1 tabular">
-        Price <span className="font-medium">{bps(r.price)}</span> from NAV
+        sUSDe <span className="font-medium">{vsNav(r.price)}</span>
       </div>
-      <div className="tabular text-muted">Memory {bps(r.memory)}</div>
+      <div className="tabular text-muted">Price memory {vsNav(r.memory)}</div>
     </div>
   );
 }

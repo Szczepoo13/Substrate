@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Printer } from "lucide-react";
 import type { Model } from "@/lib/view";
-import { fmtPct, fmtUsdSigned, fmtUsd, shortAddr } from "@/lib/format";
+import { fmtPct, fmtUsd, fmtUsdSigned, reasonsOf, shortAddr, weiToNumber } from "@/lib/format";
 import { REASON_TEXT } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -57,21 +57,29 @@ export function Certificate({ model, who }: { model: Model; who: string }) {
 
       <dl className="mt-8 grid grid-cols-2 gap-6 sm:grid-cols-4">
         <Stat label="PnL at NAV" value={e ? fmtUsdSigned(e.pnl) : "–"} bad={!!e && BigInt(e.pnl) < 0n} />
+        <Stat label="Settled markout" value={e ? fmtUsdSigned(e.settledMarkout) : "–"} bad={!!e && BigInt(e.settledMarkout) < 0n} />
         <Stat label="Time in range" value={e ? fmtPct(e.timeInBandPct) : "–"} />
         <Stat label="Saved by the hook" value={fmtUsd(saved)} />
-        <Stat label="Rejected moves" value={String(e?.rejectionsTotal ?? 0)} />
       </dl>
+      {e && (
+        <p className="tabular mt-4 text-sm text-muted">
+          Own depth within ±10 / ±25 bps of NAV: {fmtUsd(weiToNumber(e.depth10))} / {fmtUsd(weiToNumber(e.depth25))}. Rejected moves:{" "}
+          {e.rejectionsTotal ? `${e.rejectionsTotal} (${reasonsOf(e.rejections)})` : "none"}.
+        </p>
+      )}
       <p className="mt-4 text-sm text-muted">
         The same moves on the unprotected twin: PnL {s ? fmtUsdSigned(s.pnl) : "–"}, {s?.rejectionsTotal ?? 0} of them would have been rejected.
       </p>
 
       <H2>Mandate it ran under</H2>
       <ul className="space-y-1 text-sm">
-        <li>Price stays within −{m.premiumTolBps} / +{m.maxDiscountBps} bps of NAV.</li>
+        <li>
+          sUSDe trades at most {m.maxDiscountBps} bps below NAV and {m.premiumTolBps} bps above it.
+        </li>
         <li>Last block close within {m.maxExecDeviationBps} bps of the price memory.</li>
         <li>No more than {m.maxIntraBlockBps} bps of movement inside the block.</li>
         <li>
-          Active range {m.minActiveWidth} to {m.maxActiveWidth} bps wide, covering price, memory and NAV with {m.activeMarginTicks} bps to spare.
+          Active range {m.minActiveWidth} to {m.maxActiveWidth} ticks (≈ bps) wide, covering price, memory and NAV with {m.activeMarginTicks} bps to spare.
         </li>
         <li>Active position at most 1/{m.maxActiveRatio} of the base.</li>
         <li>{Math.round(m.activeCooldownSec / 3600)} h between range changes.</li>

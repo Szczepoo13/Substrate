@@ -2,7 +2,7 @@ import { motion } from "motion/react";
 import { useState, type ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { REASON_TEXT } from "@/lib/constants";
-import { explorerTx, fmtNav, fmtPct, fmtUsdSigned, shortAddr, shortHash } from "@/lib/format";
+import { explorerTx, fmtNav, fmtPct, fmtUsdSigned, reasonsOf, shortAddr, shortHash } from "@/lib/format";
 import { num, str } from "@/lib/events";
 import { cn } from "@/lib/utils";
 import { eventsUpTo, hrefWith, movesUpTo, type Model, tagOf, verdictsUpTo } from "@/lib/view";
@@ -62,6 +62,7 @@ function Allocators({ model, idx }: { model: Model; idx: number }) {
           <tr>
             <Th>Allocator</Th>
             <Th right>PnL at NAV</Th>
+            <Th right hideSm>Settled markout</Th>
             <Th right hideSm>Time in range</Th>
             <Th right>Rejected</Th>
             <Th right>{""}</Th>
@@ -77,8 +78,12 @@ function Allocators({ model, idx }: { model: Model; idx: number }) {
                 </span>
               </td>
               <td className={cn("tabular py-3 text-right", BigInt(r.pnl) < 0n && "text-bad")}>{fmtUsdSigned(r.pnl)}</td>
+              <td className={cn("tabular hidden py-3 text-right sm:table-cell", BigInt(r.settledMarkout) < 0n && "text-bad")}>{fmtUsdSigned(r.settledMarkout)}</td>
               <td className="tabular hidden py-3 text-right sm:table-cell">{fmtPct(r.timeInBandPct)}</td>
-              <td className="tabular py-3 text-right">{r.rejectionsTotal}</td>
+              <td className="tabular py-3 text-right" title={reasonsOf(r.rejections)}>
+                {r.rejectionsTotal}
+                {r.rejectionsTotal > 0 && <span className="ml-1.5 hidden font-mono text-[11px] text-muted md:inline">{reasonsOf(r.rejections)}</span>}
+              </td>
               <td className="py-3 text-right">
                 <a
                   href={hrefWith({ cert: r.address, step: null, stage: null })}

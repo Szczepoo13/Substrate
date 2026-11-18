@@ -27,7 +27,7 @@ export function storyLine(label: string): string {
   const plain = s
     .replace(/\bENFORCE\b/g, "protected pool")
     .replace(/\bSHADOW\b/g, "twin")
-    .replace(/\bticks?\b/g, "bps");
+    .replace(/\b(\d+)[- ]ticks?\b/g, "$1 bps");
   const line = plain.charAt(0).toUpperCase() + plain.slice(1);
   return /[.!?]$/.test(line) ? line : `${line}.`;
 }

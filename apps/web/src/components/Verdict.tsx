@@ -16,9 +16,9 @@ export function explain(v: V, m: MandateView): { line: string; ok: boolean }[] {
   const pass = (reason: string, computed: boolean) => (v.approved ? true : v.reason === reason ? false : computed);
   const sign = (ok: boolean) => (ok ? "≤" : ">");
   const execOk = pass("EXEC_DEVIATION", d(v.prevClose, v.ema) <= m.maxExecDeviationBps);
-  const exec = { line: `|prevClose − EMA| ≈ ${d(v.prevClose, v.ema)} bps ${sign(execOk)} ${m.maxExecDeviationBps}`, ok: execOk };
+  const exec = { line: `|prevClose − EMA| ≈ |${v.prevClose} − ${v.ema}| ≈ ${d(v.prevClose, v.ema)} bps ${sign(execOk)} ${m.maxExecDeviationBps}`, ok: execOk };
   const intraOk = pass("INTRA_BLOCK", d(v.tick, v.prevClose) <= m.maxIntraBlockBps);
-  const intra = { line: `|tick − prevClose| = ${d(v.tick, v.prevClose)} bps ${sign(intraOk)} ${m.maxIntraBlockBps}`, ok: intraOk };
+  const intra = { line: `|tick − prevClose| = |${v.tick} − ${v.prevClose}| = ${d(v.tick, v.prevClose)} bps ${sign(intraOk)} ${m.maxIntraBlockBps}`, ok: intraOk };
   const inBand = v.bandLo !== undefined && v.bandHi !== undefined && v.tick >= v.bandLo && v.tick < v.bandHi;
   const bandOk = pass("OUT_OF_BAND", inBand);
   const band = v.bandLo !== undefined && v.bandHi !== undefined
@@ -30,8 +30,8 @@ export function explain(v: V, m: MandateView): { line: string; ok: boolean }[] {
   const covers = !!v.range && v.range.tickLower <= lo && v.range.tickUpper > hi;
   const coverOk = pass("NOT_CONTAINED", v.range ? covers : v.reason !== "NOT_CONTAINED");
   const cover = v.range
-    ? { line: `range [${v.range.tickLower}, ${v.range.tickUpper}) ${coverOk ? "covers" : "misses"} [${lo}, ${hi}]`, ok: coverOk }
-    : { line: `range must cover [${lo}, ${hi}]`, ok: coverOk };
+    ? { line: `range [${v.range.tickLower}, ${v.range.tickUpper}) ${coverOk ? "covers" : "misses"} [${lo}, ${hi}] (tick, EMA, NAV ± ${m.activeMarginTicks})`, ok: coverOk }
+    : { line: `range must cover [${lo}, ${hi}] (tick, EMA, NAV ± ${m.activeMarginTicks})`, ok: coverOk };
 
   switch (v.reason) {
     case "EXEC_DEVIATION":
@@ -65,6 +65,7 @@ export function Verdict({ model, idx }: { model: Model; idx: number }) {
   const twin = latest && [...all].reverse().find((v) => v.mode === "SHADOW" && v.blockNumber === latest.blockNumber && v.allocatorLabel === latest.allocatorLabel);
   const key = latest ? `${latest.txHash}:${latest.vault}` : "none";
   const rejected = !!latest && !latest.approved;
+  const checks = latest ? explain(latest, model.mandate) : [];
 
   return (
     <section aria-live="polite" aria-label="Last verdict">
@@ -95,6 +96,15 @@ export function Verdict({ model, idx }: { model: Model; idx: number }) {
             </motion.div>
 
             <p className="mt-3 text-[15px] leading-relaxed">{latest.reason ? REASON_PLAIN[latest.reason] : REASON_PLAIN.APPROVED}</p>
+            <p className="tabular mt-2 font-mono text-xs text-muted">
+              {latest.reason ? (
+                <>
+                  <span className="text-bad">{latest.reason}</span> · {checks.find((c) => !c.ok)?.line ?? REASON_TEXT[latest.reason]}
+                </>
+              ) : (
+                `${checks.length} of ${checks.length} checks passed`
+              )}
+            </p>
             <p className="mt-2 flex items-center gap-1.5 text-sm text-muted">
               <span className="h-2 w-2 rounded-full" style={{ background: tagOf(model, latest.vault)?.color }} />
               {latest.allocatorLabel}
@@ -108,7 +118,7 @@ export function Verdict({ model, idx }: { model: Model; idx: number }) {
               aria-expanded={open}
               className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-muted transition-colors duration-150 hover:text-fg"
             >
-              How the hook checked it
+              All values
               <ChevronDown size={14} className={cn("transition-transform duration-200 ease-[var(--ease-out)]", open && "rotate-180")} />
             </button>
             <AnimatePresence initial={false}>
@@ -120,8 +130,11 @@ export function Verdict({ model, idx }: { model: Model; idx: number }) {
                   exit={{ height: 0, opacity: 0 }}
                   transition={{ duration: 0.2, ease: EASE }}
                 >
-                  {explain(latest, model.mandate).map((x, i) => (
-                    <li key={i} className="mt-1.5 flex items-start gap-2 font-mono text-xs first:mt-2.5">
+                  <li className="tabular mt-2.5 font-mono text-xs text-muted">
+                    tick {latest.tick} · prev close {latest.prevClose} · EMA {latest.ema} · NAV {latest.navTick}
+                  </li>
+                  {checks.map((x, i) => (
+                    <li key={i} className="mt-1.5 flex items-start gap-2 font-mono text-xs">
                       {x.ok ? <Check size={13} className="mt-0.5 shrink-0 text-ok" /> : <X size={13} className="mt-0.5 shrink-0 text-bad" />}
                       <span className="tabular text-muted">{x.line}</span>
                     </li>

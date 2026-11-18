@@ -118,6 +118,7 @@ export default function App() {
 
   const model = useMemo(() => (rec && reportQ.data ? buildModel(rec, reportQ.data) : undefined), [rec, reportQ.data]);
   const markers = useMemo(() => (model ? markersOf(model) : []), [model]);
+  const rejectedAt = useMemo(() => markers.filter((m) => m.kind === "rejected").map((m) => m.idx), [markers]);
 
   // ?step=N (or ?step=end) opens the replay at a given frame, handy for screenshots and the video
   const [idx, setIdx] = useState(() => {
@@ -185,7 +186,7 @@ export default function App() {
             <Reveal i={2}>
               <div className="mt-6 grid overflow-hidden rounded-3xl bg-card shadow-[var(--shadow-card)] lg:grid-cols-[minmax(0,1fr)_340px]">
                 <div className="min-w-0 p-5 sm:p-6">
-                  <StoryChart model={model} idx={at} tall={stage} />
+                  <StoryChart model={model} idx={at} rejectedAt={rejectedAt} tall={stage} />
                 </div>
                 <div className="flex flex-col gap-8 border-t border-border p-5 sm:p-6 lg:border-l lg:border-t-0">
                   <Verdict model={model} idx={at} />

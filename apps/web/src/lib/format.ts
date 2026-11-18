@@ -32,6 +32,14 @@ export function fmtUsdSigned(v: string | bigint): string {
   return `${n > 0 ? "+" : ""}${fmtUsd(n)}`;
 }
 
+/** {WIDTH: 1, RATIO: 2} -> "WIDTH, RATIO ×2" */
+export function reasonsOf(r: Partial<Record<string, number>>): string {
+  return Object.entries(r)
+    .filter(([, n]) => (n ?? 0) > 0)
+    .map(([k, n]) => (n! > 1 ? `${k} ×${n}` : k))
+    .join(", ");
+}
+
 export function fmtPct(n: number): string {
   return `${n.toLocaleString("en-US", { maximumFractionDigits: 1 })}%`;
 }

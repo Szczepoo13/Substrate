@@ -23,27 +23,39 @@ function useCountUp(target: number, ms = 700) {
   return v;
 }
 
+const signedUsd = (n: number) => `${n > 0 ? "+" : ""}${fmtUsd(n)}`;
+
 /** "$ blocked": per rejected manipulation, protected minus twin value change, counted when the replay passes it. */
 export function Saved({ model, idx }: { model: Model; idx: number }) {
   const so = blockedAt(model, idx);
   const total = model.report.blocked.incidents.filter((i) => i.kind === "manipulation").length;
-  const last = so.done > 0 ? so.passed.at(-1) : undefined;
+  const policy = model.report.blocked.policyCostUsd;
   const shown = useCountUp(so.usd);
+
+  // the amount that just settled floats off the total, only when the replay moves forward past an incident
+  const prev = useRef({ done: so.done, usd: so.usd });
+  const [pop, setPop] = useState<{ key: number; delta: number } | null>(null);
+  useEffect(() => {
+    if (so.done > prev.current.done) setPop({ key: so.done, delta: so.usd - prev.current.usd });
+    else if (so.done < prev.current.done) setPop(null);
+    prev.current = { done: so.done, usd: so.usd };
+  }, [so.done, so.usd]);
 
   return (
     <section aria-label="Saved for LPs">
       <p className="text-xs text-muted">Saved for LPs, vs the unprotected twin</p>
       <div className="relative mt-2">
-        <AnimatePresence>
-          {last && (
+        <AnimatePresence initial={false}>
+          {pop && (
             <motion.span
-              key={`inc-${so.done}`}
-              className="tabular pointer-events-none absolute -top-3 right-0 text-sm font-medium text-ok"
+              key={`inc-${pop.key}`}
+              className={cn("tabular pointer-events-none absolute -top-3 right-0 text-sm font-medium", pop.delta < 0 ? "text-bad" : "text-ok")}
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: [0, 1, 1, 0], y: [6, 0, -4, -14] }}
+              exit={{ opacity: 0 }}
               transition={{ duration: 1.6, times: [0, 0.15, 0.7, 1], ease: [0.23, 1, 0.32, 1] }}
             >
-              +{fmtUsd(last.savedUsd)}
+              {signedUsd(pop.delta)}
             </motion.span>
           )}
         </AnimatePresence>
@@ -52,6 +64,13 @@ export function Saved({ model, idx }: { model: Model; idx: number }) {
       <p className="tabular mt-1.5 text-sm text-muted">
         {so.done} of {total} {total === 1 ? "attack" : "attacks"} stopped
       </p>
+      {Math.abs(policy) >= 0.005 && ( // below a cent it would print "$0.00"
+        <p className="tabular mt-3 text-xs leading-relaxed text-muted">
+          {policy < 0
+            ? `Rule rejections (width, ratio, cooldown) cost ${fmtUsd(-policy)} over the run: fees the twin earned on moves the mandate refused.`
+            : `Rule rejections (width, ratio, cooldown) added ${fmtUsd(policy)} over the run vs the twin.`}
+        </p>
+      )}
     </section>
   );
 }

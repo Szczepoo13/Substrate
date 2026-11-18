@@ -77,20 +77,12 @@ export function eventsUpTo(m: Model, idx: number, name?: string): DecodedEvent[]
 }
 
 /** "$ blocked" as replay passes each incident's end block (manipulation incidents only, same numbers as the CLI). */
-export function blockedAt(
-  m: Model,
-  idx: number,
-): { usd: number; per: { label: string; vault: string; usd: number }[]; done: number; passed: Report["blocked"]["incidents"] } {
+export function blockedAt(m: Model, idx: number): { usd: number; done: number } {
   const frames = m.rec.frames;
-  if (!frames.length) return { usd: 0, per: [], done: 0, passed: [] };
+  if (!frames.length) return { usd: 0, done: 0 };
   const at = BigInt(frames[Math.min(idx, frames.length - 1)].blockNumber);
   const passed = m.report.blocked.incidents.filter((i) => i.kind === "manipulation" && BigInt(i.endBlock) <= at);
-  const per = m.rec.meta.allocators.map((a) => ({
-    label: a.label,
-    vault: a.enforceVault,
-    usd: passed.filter((i) => i.label === a.label).reduce((x, i) => x + i.savedUsd, 0),
-  }));
-  return { usd: passed.reduce((x, i) => x + i.savedUsd, 0), per, done: passed.length, passed };
+  return { usd: passed.reduce((x, i) => x + i.savedUsd, 0), done: passed.length };
 }
 
 /** Link to a page state, keeping the current query (rec=, live=, theme=) and changing only what's given. */

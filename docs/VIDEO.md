@@ -35,7 +35,7 @@ Judges stop at 5:00 and an AI voice costs points and Demo Day eligibility (`docs
 
 Optional 5 s: click "Record" on an allocator row → the allocator record (`?cert=…`).
 
-Tip: on any step, "How the hook checked it" under the verdict shows the exact comparison (e.g. 28 bps > 5).
+Tip: under the verdict, the reason code and the exact comparison are always shown (e.g. `EXEC_DEVIATION · |prevClose − EMA| ≈ 28 bps > 5`); "All values" opens the rest.
 
 Optional live beat (if you run the agent with your key): "With a real Claude call, the agent even ignores the fake headline and proposes a range that covers NAV, and the hook **still** refuses it: the price is 28 bps away from the price memory. The agent can't see that; the hook can."
 
