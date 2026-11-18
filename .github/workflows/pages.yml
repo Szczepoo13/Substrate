@@ -1,0 +1,52 @@
+name: pages
+
+# Public replay of the recorded demo (static, no node needed): https://<owner>.github.io/Substrate/
+# One-time setup: make the repo public, then Settings -> Pages -> Source: "GitHub Actions" (free for public repos).
+# Manual until then (Pages on a private repo needs a paid plan, so a push trigger would just fail); after the setup,
+# add `push: branches: [main]` here to redeploy on every push.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: build the dashboard for /<repo>/
+        env:
+          VITE_BASE: /${{ github.event.repository.name }}/
+        run: pnpm --filter @substrate/web build
+      - name: SPA fallback + no secrets in the bundle
+        run: |
+          cp apps/web/dist/index.html apps/web/dist/404.html
+          ! grep -riE 'sk-ant|ANTHROPIC' apps/web/dist/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
