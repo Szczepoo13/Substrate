@@ -18,6 +18,7 @@ import { Details } from "@/components/Details";
 import { Certificate } from "@/components/Certificate";
 import { IconButton } from "@/components/IconButton";
 import { OnTestnet } from "@/components/OnTestnet";
+import { Logo, Splash } from "@/components/Splash";
 
 // the playground carries an EVM: its own chunk, loaded only when opened
 const Playground = lazy(() => import("@/components/Playground"));
@@ -78,16 +79,6 @@ function Reveal({ i, children, className }: { i: number; children: ReactNode; cl
   );
 }
 
-function Mark() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden>
-      <rect x="5" y="6" width="22" height="5" rx="1.5" fill="var(--accent)" />
-      <rect x="5" y="13.5" width="22" height="5" rx="1.5" fill="currentColor" />
-      <rect x="5" y="21" width="22" height="5" rx="1.5" fill="currentColor" opacity="0.45" />
-    </svg>
-  );
-}
-
 export default function App() {
   const live = isLiveMode();
   // ?stage=1: Demo Day projector view (story only, bigger type, autoplay)
@@ -140,12 +131,17 @@ export default function App() {
   const error = (live ? liveQ.error : replayQ.error) ?? reportQ.error;
   const status = rec ? `${live ? "Live" : "Replay"} · ${chainName(rec.meta.chainId)}${synthetic ? " · illustrative data" : ""}` : "";
 
+  // splash progress: the recorded run, then the report recomputed from its logs (other views need neither)
+  const loaded = view !== "replay" || !!cert ? true : !!model || !!error;
+  const progress = live ? (rec ? 70 : 25) : replayQ.isSuccess ? (reportQ.isSuccess ? 100 : 70) : 30;
+
   return (
     <MotionConfig reducedMotion="user">
+      <Splash target={progress} done={loaded} />
       <div className={cn("mx-auto max-w-[1180px] px-4 pb-12 sm:px-8", stage && "stage max-w-[1400px]")}>
         <header className="flex h-16 items-center gap-3">
           <a href={hrefWith({ cert: null })} className="flex items-center gap-2 text-fg">
-            <Mark />
+            <Logo />
             <span className="font-display text-lg font-semibold">Substrate</span>
           </a>
           {!cert && (

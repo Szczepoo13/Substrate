@@ -223,3 +223,11 @@ a {
   background: var(--card);
   border: 2px solid var(--fg);
 }
+
+/* the opening screen's faint drafting grid */
+.splash-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--fg) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--fg) 5%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
