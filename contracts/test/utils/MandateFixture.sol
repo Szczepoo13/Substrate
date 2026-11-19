@@ -357,3 +357,26 @@ abstract contract ForkInfra is MandateFixture {
         deal(USDE, SUSDE, usde.balanceOf(SUSDE) + assets * bps / 10_000);
     }
 }
+
+/// @notice The same mainnet fork with a second ERC-4626: DAI and sDAI (Sky savings rate). Nothing in the hook, the
+///         vault or the oracle is specific to sUSDe; DAI < sDAI by address, so the orientation matches USDe/sUSDe.
+abstract contract SdaiForkInfra is ForkInfra {
+    address internal constant DAI = 0x6B175474E89094C44Da98b954EedeAC495271d0F;
+    address internal constant SDAI = 0x83F20F44975D03b1b09e64809B757c47f942BEeA;
+
+    function _deployInfra() internal virtual override {
+        super._deployInfra();
+        usde = IERC20(DAI); // the fixture's "asset" and "yield token" slots
+        susde = IERC20(SDAI);
+    }
+
+    function _fund(address to, uint256 a0, uint256 a1) internal virtual override {
+        deal(DAI, to, usde.balanceOf(to) + a0);
+        deal(SDAI, to, susde.balanceOf(to) + a1);
+    }
+
+    function _accrue(uint256) internal virtual override {
+        revert("sDAI accrues with time (the savings rate), not by donation");
+    }
+}
+

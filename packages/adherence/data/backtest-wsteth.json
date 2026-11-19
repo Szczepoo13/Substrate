@@ -1,0 +1,26 @@
+{
+  "nav": "wsteth",
+  "source": "v3:0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
+  "days": 30,
+  "fromBlock": "26236429",
+  "toBlock": "26452429",
+  "navStart": 1.2467718589112204,
+  "navEnd": 1.2496427652007436,
+  "maxDailyNavGrowthBps": 4.128031813122046,
+  "result": {
+    "samples": 43184,
+    "sampleSec": 60,
+    "spanSec": 2591004,
+    "blockedPct": 0.06,
+    "outOfBandPct": 0.03,
+    "byReason": {
+      "OUT_OF_BAND": 0.03,
+      "EXEC_DEVIATION": 0.04
+    },
+    "episodes": 6,
+    "medianEpisodeSec": 60,
+    "p95EpisodeSec": 300,
+    "maxEpisodeSec": 1080,
+    "meanAbsDiscountBps": 2.16
+  }
+}

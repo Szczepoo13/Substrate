@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
-import {MandateFixture, LocalInfra, ForkInfra} from "./utils/MandateFixture.sol";
+import {MandateFixture, LocalInfra, ForkInfra, SdaiForkInfra} from "./utils/MandateFixture.sol";
 import {IMandateHook} from "../src/interfaces/IMandateHook.sol";
 import {IMandateVault} from "../src/interfaces/IMandateVault.sol";
 import {Plan, Reason, Snapshot, Mandate} from "../src/libraries/MandateTypes.sol";
@@ -180,3 +180,6 @@ abstract contract HeadlineBase is MandateFixture {
 contract HeadlineLocalTest is HeadlineBase, LocalInfra {}
 
 contract HeadlineForkTest is HeadlineBase, ForkInfra {}
+
+/// The same five headline properties on a second asset (DAI/sDAI on the mainnet fork): same bytecode, same mandate.
+contract HeadlineSdaiForkTest is HeadlineBase, SdaiForkInfra {}

@@ -20,6 +20,14 @@ interface SweepFile {
   scenes: Scene[];
 }
 
+interface Backtest {
+  days: number;
+  source: string;
+  result: { blockedPct: number; episodes: number; medianEpisodeSec: number; maxEpisodeSec: number; meanAbsDiscountBps: number; samples: number };
+}
+
+const mins = (s: number) => (s < 60 ? `${s} s` : `${Math.round(s / 60)} min`);
+
 const usd = (wei: string) => Number(BigInt(wei)) / 1e18;
 const SIZES = [1, 5, 25, 50]; // multiples of the measured vault (exact under v3 math: everything scales with liquidity)
 
@@ -36,6 +44,15 @@ export function Sweep() {
       const r = await fetch(`${import.meta.env.BASE_URL}data/sweep.json`);
       if (!r.ok) throw new Error(String(r.status));
       return (await r.json()) as SweepFile;
+    },
+  });
+  const real = useQuery({
+    queryKey: ["backtest-wsteth"],
+    staleTime: Infinity,
+    queryFn: async () => {
+      const r = await fetch(`${import.meta.env.BASE_URL}data/backtest-wsteth.json`);
+      if (!r.ok) throw new Error(String(r.status));
+      return (await r.json()) as Backtest;
     },
   });
   const [width, setWidth] = useState(12);
@@ -117,7 +134,31 @@ export function Sweep() {
           ]}
         />
       </div>
-      <p className="mt-4 max-w-3xl text-xs leading-relaxed text-muted">
+      {real.data && (
+        <div className="mt-10">
+          <p className="text-sm font-medium">
+            And the cost, on real history{" "}
+            <span className="font-normal text-muted">
+              · the hook's price rules over {real.data.days} days of the real Uniswap v3 wstETH/WETH pool on Ethereum (measured)
+            </span>
+          </p>
+          <dl className="mt-4 grid grid-cols-2 gap-6 sm:grid-cols-4">
+            {[
+              ["an honest move held back", `${real.data.result.blockedPct}% of the time`],
+              ["episodes", String(real.data.result.episodes)],
+              ["typical / longest wait", `${mins(real.data.result.medianEpisodeSec)} / ${mins(real.data.result.maxEpisodeSec)}`],
+              ["price from NAV, on average", `${real.data.result.meanAbsDiscountBps} bps`],
+            ].map(([k, v]) => (
+              <div key={k}>
+                <dt className="text-xs text-muted">{k}</dt>
+                <dd className="font-display tabular mt-1 text-2xl font-semibold">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
+
+      <p className="mt-6 max-w-3xl text-xs leading-relaxed text-muted">
         Vault ≈ {fmtUsd(vault, 0)}, the allocator's range sized at the mandate's cap (1/12 of the base), 1 bp pool fee; values at NAV, uncollected fees not
         counted. The cost side is in the same data: after a small push, refusing a wide, harmless re-centre can leave the protected vault a few dollars behind its
         twin. Source: <span className="font-mono">contracts/test/unit/Sweep.t.sol</span>, which also asserts that the attacker never profits on the protected pool.

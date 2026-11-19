@@ -25,6 +25,7 @@ if (!n) console.log("[sync] no recordings yet: the app falls back to the synthet
 copy(join(root, "contracts/deployments/local.json"), join(pub, "deployments/local.json"));
 // study A: the attack swept on the real bytecode (contracts/test/unit/Sweep.t.sol, SWEEP=1)
 copy(join(root, "contracts/deployments/sweep.json"), join(pub, "data/sweep.json"));
+copy(join(root, "packages/adherence/data/backtest-wsteth.json"), join(pub, "data/backtest-wsteth.json"));
 // the playground's world (contracts/test/unit/Playground.t.sol, PLAYGROUND_DUMP=1): the real bytecode + storage
 for (const f of ["playground-world.json", "playground-state.json"]) copy(join(root, "contracts/deployments", f), join(pub, "playground", f));
 // the live testnet deploy and its evidence (committed), for the "On testnet" tab
