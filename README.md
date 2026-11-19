@@ -107,6 +107,8 @@ What only a hook can do:
 3. **The mandate is bound to the pool, not to an operator:** it is registered with the pool and applies to every admitted allocator, whoever builds or runs the strategy. Admitted code is listed by hash: a new hash only after 7 days, removal at once (a kill switch). In this build the factory clones a single vault implementation, so a new vault version means a new factory.
 4. **Verifiable record:** every verdict is an event; anyone can recompute the leaderboard and "$ blocked".
 
+**The live attack, through a vault-style guard.** In the Unichain Sepolia run the price had sat on NAV for hours, then was pushed 28 bps for one block. A guard comparing spot to a time-weighted average with a 1% threshold (ICHI's documented spot-vs-TWAP check, [docs](https://docs.ichi.org/home/technical-resources/vaults-protocol/vault-build)) sees 28 bps against a 100 bps limit and lets the agent's move through. The hook compares the last block's close with its price memory at 5 bps and refused it ([tx](https://sepolia.uniscan.xyz/tx/0x5cefe51327dba7db669839e3b1adfcfdfa43831697d48596fe23d981bb7b4484)). A guard can be set tighter, but then it is that vault's setting, not the pool's rule, and the real-history replay above shows what the tighter rule costs: almost nothing (0.06% of the time).
+
 It doesn't stop swaps from being sandwiched (traders can always trade); it stops **liquidity** from being moved onto a pushed price.
 
 ## Results (mainnet fork, real sUSDe/USDe, canonical PoolManager)
