@@ -33,13 +33,14 @@ async function body(req: IncomingMessage): Promise<unknown> {
 
 createHttpServer(async (req, res) => {
   cors(res);
+  const path = new URL(req.url ?? "/", "http://x").pathname.replace(/\/+$/, "") || "/";
   try {
     if (req.method === "OPTIONS") return void res.writeHead(204).end();
-    if (req.method === "GET" && req.url === "/health") {
+    if (req.method === "GET" && path === "/health") {
       res.writeHead(200, { "content-type": "application/json" });
       return void res.end(JSON.stringify({ ok: true, name: "substrate-preflight", vault: cfg.defaultVault }));
     }
-    if (req.url !== "/mcp") return void res.writeHead(404).end();
+    if (path !== "/mcp") return void res.writeHead(404).end();
     if (req.method !== "POST") {
       res.writeHead(405, { allow: "POST" });
       return void res.end();
@@ -53,7 +54,8 @@ createHttpServer(async (req, res) => {
     await server.connect(transport);
     await transport.handleRequest(req, res, await body(req));
   } catch (e) {
-    if (!res.headersSent) res.writeHead(400, { "content-type": "application/json" });
+    if (res.headersSent) return void res.end(); // a stream already started: don't append a JSON body to it
+    res.writeHead(400, { "content-type": "application/json" });
     res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32700, message: (e as Error).message }, id: null }));
   }
 }).listen(PORT, () => console.log(`substrate-preflight MCP on http://0.0.0.0:${PORT}/mcp (read-only, ${cfg.rpcUrl})`));
