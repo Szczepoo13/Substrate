@@ -1,33 +1,20 @@
 import { motion } from "motion/react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { REASON_TEXT } from "@/lib/constants";
 import { explorerTx, fmtNav, fmtPct, fmtUsdSigned, reasonsOf, shortAddr, shortHash } from "@/lib/format";
 import { num, str } from "@/lib/events";
 import { cn } from "@/lib/utils";
-import { OnTestnet } from "./OnTestnet";
 import { eventsUpTo, hrefWith, movesUpTo, type Model, tagOf, verdictsUpTo } from "@/lib/view";
 
-const TABS = ["Allocators", "Moves", "AI agent", "Reactive", "On testnet"] as const;
+const TABS = ["Allocators", "Moves", "AI agent", "Reactive"] as const;
 type TabName = (typeof TABS)[number];
 
 /** Everything below the story, one tab at a time. */
 export function Details({ model, idx }: { model: Model; idx: number }) {
-  const [tab, setTab] = useState<TabName>(() => (window.location.hash === "#testnet" ? "On testnet" : "Allocators"));
-  const ref = useRef<HTMLElement>(null);
-  // "#testnet" (the link in the intro) opens the live-deployment tab and scrolls to it
-  useEffect(() => {
-    const go = () => {
-      if (window.location.hash !== "#testnet") return;
-      setTab("On testnet");
-      ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    };
-    go();
-    window.addEventListener("hashchange", go);
-    return () => window.removeEventListener("hashchange", go);
-  }, []);
+  const [tab, setTab] = useState<TabName>("Allocators");
   return (
-    <section aria-label="Details" id="testnet" ref={ref} className="scroll-mt-6">
+    <section aria-label="Details">
       <div className="-mx-4 flex gap-5 overflow-x-auto whitespace-nowrap border-b border-border px-4 text-sm font-medium sm:mx-0 sm:px-0" role="tablist">
         {TABS.map((t) => (
           <button
@@ -38,7 +25,6 @@ export function Details({ model, idx }: { model: Model; idx: number }) {
             className={cn("relative pb-2.5 transition-colors duration-150", tab === t ? "text-fg" : "text-muted hover:text-fg")}
           >
             {t}
-            {t === "On testnet" && <span className="ml-1.5 inline-block h-1.5 w-1.5 -translate-y-0.5 rounded-full bg-ok" aria-hidden />}
             {tab === t && (
               <motion.span layoutId="details-tab" className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-fg" transition={{ type: "spring", duration: 0.3, bounce: 0 }} />
             )}
@@ -50,7 +36,6 @@ export function Details({ model, idx }: { model: Model; idx: number }) {
         {tab === "Moves" && <Moves model={model} idx={idx} />}
         {tab === "AI agent" && <Agent model={model} idx={idx} />}
         {tab === "Reactive" && <Reactive model={model} idx={idx} />}
-        {tab === "On testnet" && <OnTestnet />}
       </div>
     </section>
   );

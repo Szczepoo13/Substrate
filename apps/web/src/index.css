@@ -5,9 +5,9 @@
 /* Design tokens. Light is the base; dark is applied by the `dark` class on <html> (set from the OS preference,
    overridable with the theme toggle). */
 :root {
-  --bg: #f6f6f3;
+  --bg: #ffffff;
   --card: #ffffff;
-  --card-2: #efefeb;
+  --card-2: #f3f3f0;
   --fg: #111214;
   --muted: #6b6e76;
   --border: #e3e3de;
@@ -16,6 +16,7 @@
   --bad: #d92d20;
   --bad-bg: #fdecea;
   --accent: #c27803;
+  --signal: #ff4f00;
   --band: rgba(17, 18, 20, 0.045);
   --band-line: rgba(17, 18, 20, 0.18);
   --chart-tick: #111214;
@@ -38,6 +39,7 @@
   --bad: #ff5c4d;
   --bad-bg: rgba(255, 92, 77, 0.11);
   --accent: #f5a524;
+  --signal: #ff6a2b;
   --band: rgba(232, 234, 238, 0.045);
   --band-line: rgba(232, 234, 238, 0.16);
   --chart-tick: #e8eaee;
@@ -59,6 +61,7 @@
   --color-bad: var(--bad);
   --color-bad-bg: var(--bad-bg);
   --color-accent: var(--accent);
+  --color-signal: var(--signal);
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -190,4 +193,33 @@ a {
   body {
     background: white;
   }
+}
+
+/* playground push slider: hairline track, the pushed part in the signal colour */
+.pg-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--signal) var(--fill, 0%), var(--border) var(--fill, 0%));
+  cursor: pointer;
+}
+.pg-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 2px solid var(--fg);
+  transition: transform 150ms var(--ease-out);
+}
+.pg-range:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+.pg-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 2px solid var(--fg);
 }

@@ -23,6 +23,8 @@ if (existsSync(recDir)) {
 }
 if (!n) console.log("[sync] no recordings yet: the app falls back to the synthetic dev fixture");
 copy(join(root, "contracts/deployments/local.json"), join(pub, "deployments/local.json"));
+// the playground's world (contracts/test/unit/Playground.t.sol, PLAYGROUND_DUMP=1): the real bytecode + storage
+for (const f of ["playground-world.json", "playground-state.json"]) copy(join(root, "contracts/deployments", f), join(pub, "playground", f));
 // the live testnet deploy and its evidence (committed), for the "On testnet" tab
 for (const f of ["unichain-sepolia.json", "sepolia.json", "reactive.json", "reactive-live.json", "unichain-sepolia-smoke.json", "unichain-sepolia-attack.json"])
   copy(join(root, "contracts/deployments", f), join(pub, "deployments", f));

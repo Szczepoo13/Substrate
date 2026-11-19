@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { MotionConfig, motion } from "motion/react";
 import { useQuery } from "@tanstack/react-query";
 import { Maximize2, Minimize2, Moon, Sun } from "lucide-react";
@@ -17,6 +17,21 @@ import { Saved } from "@/components/Saved";
 import { Details } from "@/components/Details";
 import { Certificate } from "@/components/Certificate";
 import { IconButton } from "@/components/IconButton";
+import { OnTestnet } from "@/components/OnTestnet";
+
+// the playground carries an EVM: its own chunk, loaded only when opened
+const Playground = lazy(() => import("@/components/Playground"));
+
+type View = "replay" | "play" | "testnet";
+const VIEWS: { v: View; label: string }[] = [
+  { v: "replay", label: "Replay" },
+  { v: "play", label: "Playground" },
+  { v: "testnet", label: "On testnet" },
+];
+const viewOf = (): View => {
+  const v = new URLSearchParams(window.location.search).get("view");
+  return v === "play" || v === "testnet" ? v : "replay";
+};
 
 type Theme = "light" | "dark";
 
@@ -25,19 +40,19 @@ function useTheme(): [Theme, () => void] {
     try {
       const q = new URLSearchParams(window.location.search).get("theme");
       if (q === "light" || q === "dark") return q;
-      const s = localStorage.getItem("substrate-theme");
+      const s = localStorage.getItem("substrate-theme-v2");
       if (s === "light" || s === "dark") return s;
     } catch {
       // storage unavailable
     }
-    return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    return "light"; // white paper by default; dark only on request
   };
   const [theme, setTheme] = useState<Theme>(initial);
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
     document.documentElement.dataset.theme = theme;
     try {
-      localStorage.setItem("substrate-theme", theme);
+      localStorage.setItem("substrate-theme-v2", theme);
     } catch {
       // ignore
     }
@@ -80,6 +95,17 @@ export default function App() {
   // ?cert=<allocator address | vault | label>: printable allocator record
   const cert = param("cert");
   const [theme, toggleTheme] = useTheme();
+  const [view, setView] = useState<View>(viewOf);
+  useEffect(() => {
+    const onPop = () => setView(viewOf());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  const go = (v: View) => {
+    window.history.pushState(null, "", hrefWith({ view: v === "replay" ? null : v, cert: null, stage: null }));
+    setView(v);
+    window.scrollTo({ top: 0 });
+  };
 
   const replayQ = useQuery({ queryKey: ["recording"], queryFn: loadRecording, enabled: !live, staleTime: Infinity });
   const liveQ = useLiveRecording(live);
@@ -122,11 +148,31 @@ export default function App() {
             <Mark />
             <span className="font-display text-lg font-semibold">Substrate</span>
           </a>
-          <span className="ml-auto hidden text-xs text-muted sm:inline" title={synthetic ? "No recorded run at /recordings/demo.json; run `make demo` to record one." : undefined}>
-            {status}
+          {!cert && (
+            <nav className="ml-1 flex gap-0.5 sm:ml-6 sm:gap-1" aria-label="Views">
+              {VIEWS.map((x) => (
+                <button
+                  key={x.v}
+                  onClick={() => go(x.v)}
+                  aria-current={view === x.v ? "page" : undefined}
+                  className={cn(
+                    "relative whitespace-nowrap rounded-full px-2.5 py-1.5 text-sm transition-colors duration-150 sm:px-3",
+                    view === x.v ? "text-fg" : "text-muted hover:text-fg",
+                  )}
+                >
+                  {view === x.v && (
+                    <motion.span layoutId="view-pill" className="absolute inset-0 rounded-full bg-card-2" transition={{ type: "spring", duration: 0.3, bounce: 0 }} />
+                  )}
+                  <span className="relative">{x.label}</span>
+                </button>
+              ))}
+            </nav>
+          )}
+          <span className="ml-auto hidden text-xs text-muted lg:inline" title={synthetic ? "No recorded run at /recordings/demo.json; run `make demo` to record one." : undefined}>
+            {view === "replay" ? status : ""}
           </span>
-          <div className="ml-auto flex items-center sm:ml-2">
-            {!cert && (
+          <div className="ml-auto flex items-center lg:ml-2">
+            {!cert && view === "replay" && (
               <IconButton label={stage ? "Exit stage view" : "Stage view"} onClick={() => setStage((v) => !v)}>
                 {stage ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
               </IconButton>
@@ -137,7 +183,17 @@ export default function App() {
           </div>
         </header>
 
-        {error ? (
+        {!cert && view === "play" ? (
+          <Suspense fallback={<div className="grid h-[60vh] place-items-center text-sm text-muted">Loading the playground…</div>}>
+            <Playground />
+          </Suspense>
+        ) : !cert && view === "testnet" ? (
+          <div className="mt-6">
+            <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted">On testnet</p>
+            <h1 className="font-display mb-8 mt-3 max-w-3xl text-4xl font-semibold leading-[1.05] sm:text-5xl">Running on three chains, right now.</h1>
+            <OnTestnet />
+          </div>
+        ) : error ? (
           <div className="mt-6 rounded-2xl bg-bad-bg p-4 text-sm text-bad">
             {live ? "Live mode couldn't read the chain: " : "Couldn't load the run: "}
             {String((error as Error).message ?? error)}
@@ -154,9 +210,12 @@ export default function App() {
                 <p className="mb-8 mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">
                   A Uniswap v4 hook that holds every LP rebalance to the curator's mandate. Each move below hits two pools: one protected by the hook, and an
                   unprotected twin that executes everything.{" "}
-                  <a href="#testnet" className="text-fg underline decoration-border underline-offset-4 transition-colors duration-150 hover:decoration-fg">
+                  <button onClick={() => go("testnet")} className="text-left text-fg underline decoration-border underline-offset-4 transition-colors duration-150 hover:decoration-fg">
                     It runs on Unichain Sepolia, with NAV relayed from Ethereum by Reactive Network.
-                  </a>
+                  </button>{" "}
+                  <button onClick={() => go("play")} className="text-left text-fg underline decoration-border underline-offset-4 transition-colors duration-150 hover:decoration-fg">
+                    Or try to fool it yourself.
+                  </button>
                 </p>
               </Reveal>
             )}
