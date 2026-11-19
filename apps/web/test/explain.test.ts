@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Verdict } from "@adh/report-types.ts";
-import { explain } from "../src/lib/explain.ts";
+import { explain, plainCheck } from "../src/lib/explain.ts";
 import { DEMO_MANDATE } from "../src/lib/constants.ts";
 
 const base: Verdict = {
@@ -41,4 +41,10 @@ test("approved: every check shown, every check passed", () => {
   assert.equal(out.length, 4);
   assert.ok(out.every((x) => x.ok));
   assert.match(out[3].line, /range \[-20, 20\) covers \[-5, 6\]/);
+});
+
+test("the visible verdict line is plain words with the numbers that decided it", () => {
+  assert.equal(plainCheck({ ...base, reason: "EXEC_DEVIATION" }, DEMO_MANDATE), "price vs its recent memory: 28 bps apart (limit 5)");
+  assert.equal(plainCheck({ ...base, tick: 28, prevClose: 0, reason: "INTRA_BLOCK" }, DEMO_MANDATE), "the price moved 28 bps inside this block (limit 10)");
+  assert.equal(plainCheck({ ...base, approved: true }, DEMO_MANDATE), "every check passed");
 });

@@ -143,7 +143,7 @@ function Moves({ model, idx }: { model: Model; idx: number }) {
                   {v.allocatorLabel}
                 </span>
               </td>
-              <td className="py-2.5 text-muted">{v.mode === "ENFORCE" ? "Protected" : "Twin"}</td>
+              <td className="py-2.5 text-muted">{v.mode === "ENFORCE" ? "Protected" : "Unprotected twin"}</td>
               <td className="py-2.5">
                 {v.approved ? (
                   <span className="text-ok">Approved</span>

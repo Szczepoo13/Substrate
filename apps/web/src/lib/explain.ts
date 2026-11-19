@@ -49,3 +49,30 @@ export function explain(v: V, m: MandateView): { line: string; ok: boolean }[] {
       return [{ line: REASON_TEXT[v.reason], ok: false }];
   }
 }
+
+/** The deciding comparison in words, for the visible verdict line (the formula stays under "All values"). */
+export function plainCheck(v: V, m: MandateView): string {
+  const d = (a: number, b: number) => Math.abs(a - b);
+  switch (v.reason) {
+    case "EXEC_DEVIATION":
+      return `price vs its recent memory: ${d(v.prevClose, v.ema)} bps apart (limit ${m.maxExecDeviationBps})`;
+    case "INTRA_BLOCK":
+      return `the price moved ${d(v.tick, v.prevClose)} bps inside this block (limit ${m.maxIntraBlockBps})`;
+    case "OUT_OF_BAND":
+      return `the price is ${d(v.tick, v.navTick)} bps from NAV, outside the curator's band`;
+    case "NOT_CONTAINED":
+      return "the range leaves the price, its memory or NAV uncovered";
+    case "WIDTH":
+      return v.range
+        ? `a ${v.range.tickUpper - v.range.tickLower} bps range (allowed ${m.minActiveWidth}–${m.maxActiveWidth})`
+        : `range width outside ${m.minActiveWidth}–${m.maxActiveWidth} bps`;
+    case "RATIO":
+      return `the active range is bigger than 1/${m.maxActiveRatio} of the base`;
+    case "COOLDOWN":
+      return `the range changed less than ${m.activeCooldownSec / 3600} h ago`;
+    case undefined:
+      return "every check passed";
+    default:
+      return REASON_TEXT[v.reason];
+  }
+}

@@ -66,11 +66,15 @@ export function StoryChart({ model, idx, rejectedAt, tall }: { model: Model; idx
               {mode === m && (
                 <motion.span layoutId="pool-underline" className="absolute inset-x-2 -bottom-0.5 h-px bg-fg" transition={{ type: "spring", duration: 0.3, bounce: 0 }} />
               )}
-              {m === "ENFORCE" ? "Protected pool" : "Shadow twin"}
+              {m === "ENFORCE" ? "Protected pool" : "Unprotected twin"}
             </button>
           ))}
         </div>
       </div>
+      <p className="-mt-1 mb-3 text-xs text-muted">
+        Dashed: where the price has been trading. Shaded: the band around fair value. A liquidity move passes only when the price and its memory agree inside the
+        band.
+      </p>
       <div className={cn("w-full", tall ? "h-[420px] sm:h-[520px]" : "h-[280px] sm:h-[360px]")}>
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={rows} margin={{ top: 6, right: 4, bottom: 0, left: 0 }}>

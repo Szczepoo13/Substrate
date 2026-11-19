@@ -1,8 +1,8 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { Check, ChevronDown, X } from "lucide-react";
-import { REASON_PLAIN, REASON_TEXT } from "@/lib/constants";
-import { explain } from "@/lib/explain";
+import { REASON_PLAIN } from "@/lib/constants";
+import { explain, plainCheck } from "@/lib/explain";
 import { cn } from "@/lib/utils";
 import { type Model, tagOf, movesUpTo } from "@/lib/view";
 
@@ -50,7 +50,7 @@ export function Verdict({ model, idx }: { model: Model; idx: number }) {
             <p className="tabular mt-2 font-mono text-xs text-muted">
               {latest.reason ? (
                 <>
-                  <span className="text-bad">{latest.reason}</span> · {checks.find((c) => !c.ok)?.line ?? REASON_TEXT[latest.reason]}
+                  <span className="text-bad">{latest.reason}</span> · {plainCheck(latest, model.mandate)}
                 </>
               ) : (
                 `${checks.length} of ${checks.length} checks passed`

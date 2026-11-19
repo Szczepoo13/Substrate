@@ -98,7 +98,7 @@ export function Certificate({ model, who }: { model: Model; who: string }) {
           {mine.map((v) => (
             <tr key={v.txHash + v.vault} className="border-t border-border">
               <td className="tabular py-2 text-muted">{v.blockNumber}</td>
-              <td className="py-2 text-muted">{v.mode === "ENFORCE" ? "Protected" : "Twin"}</td>
+              <td className="py-2 text-muted">{v.mode === "ENFORCE" ? "Protected" : "Unprotected twin"}</td>
               <td className="py-2">
                 {v.approved ? (
                   <span className="text-ok">Approved</span>

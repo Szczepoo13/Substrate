@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, Cpu, Loader2, X } from "lucide-react";
 import type { Verdict as V } from "@adh/report-types.ts";
 import { DEMO_MANDATE, REASON_PLAIN } from "@/lib/constants";
-import { explain } from "@/lib/explain";
+import { explain, plainCheck } from "@/lib/explain";
 import { cn } from "@/lib/utils";
 import type { Chain, World, WorldState } from "@/lib/playground/engine";
 import type { Range, Result, Sample, Setup, When } from "@/lib/playground/scenario";
@@ -375,7 +375,7 @@ function Outcome({ r }: { r: Result }) {
           <p className="mt-3 max-w-2xl text-[17px] leading-relaxed">{r.reason ? REASON_PLAIN[r.reason as keyof typeof REASON_PLAIN] : REASON_PLAIN.APPROVED}</p>
           {deciding && (
             <p className="mt-2 font-mono text-xs text-muted">
-              <span className="text-bad">{r.reason}</span> · {deciding.line}
+              <span className="text-bad">{r.reason}</span> · {plainCheck(v, DEMO_MANDATE)} <span className="opacity-60">({deciding.line})</span>
             </p>
           )}
         </div>

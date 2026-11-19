@@ -119,7 +119,7 @@ export default function App() {
     const p = param("step");
     return p === "end" ? Number.MAX_SAFE_INTEGER : Math.max(0, Number(p ?? 0) || 0);
   });
-  const [playing, setPlaying] = useState(() => param("stage") === "1");
+  const [playing, setPlaying] = useState(() => param("stage") === "1" || (param("step") === null && param("live") !== "1"));
   const [speed, setSpeed] = useState(1);
   const n = rec?.frames.length ?? 0;
   useEffect(() => {

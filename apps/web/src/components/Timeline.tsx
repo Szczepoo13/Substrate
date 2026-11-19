@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { Pause, Play, RotateCcw, SkipBack, SkipForward } from "lucide-react";
 import type { Frame } from "@adh/types.ts";
 import { cn } from "@/lib/utils";
-import { storyLine } from "@/lib/story";
+import { chapterOf, storyLine } from "@/lib/story";
 import type { Marker } from "@/lib/view";
 import { IconButton } from "./IconButton";
 
@@ -51,9 +51,12 @@ export function Timeline({
       setPlaying(false);
       return;
     }
-    const t = setTimeout(() => setIdx(idx + 1), 1400 / speed);
+    // a frame that changes nothing (same line, no verdict) goes by quickly: the story, not the waiting, takes time
+    const next = frames[idx + 1];
+    const quiet = !!next && !markers.some((x) => x.idx === idx + 1) && storyLine(next.label) === storyLine(frames[idx].label);
+    const t = setTimeout(() => setIdx(idx + 1), (quiet ? 220 : 1400) / speed);
     return () => clearTimeout(t);
-  }, [playing, idx, atEnd, speed, live, setIdx, setPlaying]);
+  }, [playing, idx, atEnd, speed, live, setIdx, setPlaying, frames, markers]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -140,6 +143,26 @@ export function Timeline({
           </span>
         )}
       </div>
+
+      {!live && (
+        <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Chapters">
+          {frames.map((fr, i) => ({ i, name: chapterOf(fr.label) })).filter((c) => c.name).map((c) => (
+            <button
+              key={c.i}
+              onClick={() => {
+                setIdx(c.i);
+                setPlaying(false);
+              }}
+              className={cn(
+                "rounded-full border px-2.5 py-1 text-xs transition-colors duration-150",
+                idx === c.i ? "border-fg bg-fg text-bg" : idx > c.i ? "border-border text-fg" : "border-border text-muted hover:text-fg",
+              )}
+            >
+              {c.name}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="mt-5 min-h-[2.5rem]">
         {/* keyed by the text: stretches of identical lines (calm, cooldown, markout) don't re-animate every step */}

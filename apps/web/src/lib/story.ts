@@ -31,6 +31,18 @@ export interface Outcome {
   twinExecuted: boolean;
 }
 
+/** Short chapter names for the timeline's jump chips (the story's turning points). */
+const CHAPTERS: [RegExp, string][] = [
+  [/^greedy MM tries a \d+-tick range/i, "Too narrow"],
+  [/^block N\+1: AI agent reads/i, "Push, then rebalance"],
+  [/^same block: push \+ range-bot rebalance/i, "Sandwich"],
+  [/^greedy MM over-sizes the active range/i, "Oversized"],
+  [/^owner migrates capital/i, "Migration"],
+  [/^price follows NAV; Reactive triggers/i, "Reactive"],
+];
+
+export const chapterOf = (label: string): string | undefined => CHAPTERS.find(([re]) => re.test(label))?.[1];
+
 /** true when a label has a hand-written line (the fallback only cleans up wording) */
 export const hasStory = (label: string): boolean => RULES.some(([re]) => re.test(label.replace(/\s*\(\d+ min\)$/, "").trim()));
 
