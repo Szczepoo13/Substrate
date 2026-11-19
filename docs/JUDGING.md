@@ -1,6 +1,6 @@
 # Hookathon judging: what we are scored against
 
-Source: Atrium "Hookathon Guidelines & Process" and "Background & Incentives" (UHI11). Dates: `docs/DEADLINES.md`.
+Source: Atrium "Hookathon Guidelines & Process" and "Background & Incentives" (UHI11), verbatim in `docs/ATRIUM_GUIDELINES.md`. Dates: `docs/DEADLINES.md`.
 
 ## 1. Binary qualifications (fail any one = not judged)
 
