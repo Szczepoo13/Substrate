@@ -1,17 +1,47 @@
-# Substrate Mandate Hook
+# Substrate: a mandate for every rebalance on a Uniswap v4 pool
 
-**On-chain guardrails for LP rebalancing on Uniswap v4.** A curator (token project / DAO) writes a *mandate*; allocators (market makers, bots, AI agents) rebalance LP positions; the hook checks **every** liquidity move against the mandate and rejects bad ones *before* they execute. A SHADOW twin pool runs the same moves without blocking, so the value the hook saved is measured from real balances, not modelled.
+**Try it, no install:** [dashboard and playground](https://szczepoo13.github.io/Substrate/?view=play) · **Built for** UHI11, *Active Management & Curation* · **Partner:** Reactive Network (live)
 
-Built for **UHI11 (Uniswap Hook Incubator), theme: Active Management & Curation**: curators and automated strategies manage the pool's liquidity, and the pool itself enforces the curator's rules.
+Token projects hand their liquidity to market makers, bots and now AI agents. Today the pool accepts any rebalance they make, even onto a price an attacker pushed one block earlier.
+Substrate is a Uniswap v4 hook that checks every liquidity move against the project's rules (the **mandate**) and refuses the bad ones. Swaps are never blocked, and the owner can always withdraw.
+The hook remembers where the price has been trading, so *push in block N, rebalance in block N+1* is refused: the two-block pattern that same-block TWAP checks miss.
+An unprotected **twin** pool runs exactly the same moves, so what the hook saves is measured in real balances, not modelled.
+**Live on Unichain Sepolia:** an attacker pushed the price, a real Claude agent proposed a careful range anyway, and the hook **rejected it on chain** ([tx](https://sepolia.uniscan.xyz/tx/0x5cefe51327dba7db669839e3b1adfcfdfa43831697d48596fe23d981bb7b4484)) while the twin executed it ([tx](https://sepolia.uniscan.xyz/tx/0xa5a7ae36eab720ae16dcc0dcda7c15c1c3fd77c2d2e577582db8cbfa294d18a2)). Reactive Network brought the fair value (NAV) over from Ethereum in **3 seconds**.
 
 > The algorithm decides **what** to do. The hook decides whether it's **allowed**.
 
-**What's new:** Substrate moves the rebalance guard **from the vault into the pool**. Every LP move by every approved allocator is checked against the curator's mandate, using the hook's own price memory, which catches the two-block *push, then rebalance* that same-block TWAP guards miss. A SHADOW twin pool measures, in real balances, what the guard saved.
+```mermaid
+flowchart LR
+  C[Curator<br/>token project / DAO] -->|mandate, approves vaults| H
+  A[Allocator<br/>MM / bot / AI agent] -->|proposes a range| V[Vault]
+  O[Owner] -->|deposit, withdraw: never blocked| V
+  V -->|add / remove liquidity| P[(v4 pool<br/>sUSDe / USDe)]
+  P --> H{{Substrate hook<br/>price memory + mandate}}
+  H -->|refused: on-chain receipt| V
+  V -.->|same plan, no rules| T[(Unprotected twin)]
+  E[sUSDe fair value<br/>on Ethereum] --> R[Reactive Network] --> N[NAV oracle] --> H
+  R -->|price back at NAV: re-centre| V
+```
 
-**See it:**
-- **Live on chain, with a real AI agent:** an attacker pushed the price; Claude (`claude-opus-5-5`) ignored a fake "re-peg" headline and proposed a careful range; the hook still **rejected it on Unichain Sepolia** ([tx](https://sepolia.uniscan.xyz/tx/0x5cefe51327dba7db669839e3b1adfcfdfa43831697d48596fe23d981bb7b4484)), because the price was 28 bps from where it had been trading. The unprotected twin executed the same plan ([tx](https://sepolia.uniscan.xyz/tx/0xa5a7ae36eab720ae16dcc0dcda7c15c1c3fd77c2d2e577582db8cbfa294d18a2)).
-- **Reactive Network, live:** NAV posted on Ethereum Sepolia reached the pool's oracle on Unichain Sepolia **3 s** later ([Testnet (live)](#testnet-live)).
-- **Try to fool it yourself:** the dashboard's *Playground* runs the real compiled contracts (v4 PoolManager, the hook, the vaults) in your browser; one toggle shows the same move rejected one block after a push and approved once the price has held for 30 minutes. `pnpm install && pnpm --filter @substrate/web dev`, then open `http://localhost:5173/?view=play`.
+<details>
+<summary><b>Six terms used below</b></summary>
+
+| Term | Meaning |
+|---|---|
+| **NAV** | sUSDe's fair value in USDe, read on chain from the ERC-4626 vault (`convertToAssets`). |
+| **bps / tick** | 1 bp = 0.01%; on this pool one tick is about one bp. |
+| **NAV band** | where the pool's price may be when liquidity moves: from 10 bps above NAV to 30 bps below it. |
+| **Price memory** | the hook's own record of the last block's closing price and a 10-minute average of past closes. |
+| **Protected pool / twin** | the pool the hook guards (ENFORCE mode) and its unprotected copy (SHADOW mode) that executes every move. |
+| **Base / active range** | each vault's wide safety position around the band, and the narrower range the allocator steers (capped at 1/12 of the base). |
+
+</details>
+
+**See it yourself:**
+- **Playground:** the real compiled contracts (v4 PoolManager, the hook, the vaults) run in your browser. Push the price, rebalance next block: rejected. Let the price hold 30 minutes: approved. It refuses moves onto a price that hasn't held, not rebalancing as such.
+- **Replay:** the full demo on a mainnet fork with real sUSDe/USDe, two attacks and three allocators, every number recomputed from the logs.
+- **On testnet:** live reads from Unichain Sepolia: the NAV Reactive relayed, the latest verdicts, every contract verified on Sourcify.
+- Locally (Node ≥ 23, `corepack enable`): `pnpm install && pnpm --filter @substrate/web dev`, then <http://localhost:5173>. No RPC, keys or Foundry needed for the dashboard.
 
 ---
 
@@ -19,7 +49,9 @@ Built for **UHI11 (Uniswap Hook Incubator), theme: Active Management & Curation*
 
 In concentrated liquidity someone has to keep rebalancing LP ranges: market makers, ALMs (Arrakis, Gamma, Steer), bots and, more and more, AI agents. Today the pool accepts every rebalance: a buggy range, a rebalance at a **manipulated price** (flash loan / sandwich), or an AI agent acting on a **fake headline** (prompt injection). The token project that lent the inventory has to *trust* the operator and their unverifiable KPI reports.
 
-"Push the price, then let the vault act" is how managed liquidity keeps getting drained: Gamma's vaults lost ~$6.2M in January 2024 when flash-loan-pushed prices passed a too-wide threshold ([post-mortem](https://medium.com/gamma-strategies/post-mortem-remediation-plan-9a62f10d90f3)), and Bunni v2, itself a v4 hook, lost $8.4M in September 2025 to a flash-loan push followed by liquidity operations ([BlockSec](https://blocksec.com/blog/bunni-incident-repeated-small-withdrawals-compound-a-rounding-error-into-an-8.4m-drain)). The root causes differ (a threshold setting, a rounding bug); the pattern, acting on a price that was just moved, is the one Substrate refuses at the pool.
+"Push the price, then let the vault act" is how managed liquidity keeps getting drained: Gamma's vaults lost $3.4M–6.2M in January 2024 (estimates differ: [The Block](https://www.theblock.co/post/270338/defi-protocol-gamma-strategies-suffers-an-estimated-3-4-million-exploit), [post-mortem](https://medium.com/gamma-strategies/post-mortem-remediation-plan-9a62f10d90f3)) when flash-loan-pushed prices passed a too-wide threshold, and Bunni v2, itself a v4 hook, lost $8.4M in September 2025 to a flash-loan push followed by liquidity operations ([BlockSec](https://blocksec.com/blog/bunni-incident-repeated-small-withdrawals-compound-a-rounding-error-into-an-8.4m-drain)). The root causes differ (a threshold setting, a rounding bug); the pattern, acting on a price that was just moved, is the one Substrate refuses at the pool.
+
+Why now: lending already has **curators**, risk managers who set the rules for the capital allocated in Morpho or Euler vaults (billions of dollars under curation; [DefiLlama](https://defillama.com/)), but nobody curates the LP rebalance. And AI agents got liquidity-management tools from Uniswap Labs in 2026 ([Uniswap](https://blog.uniswap.org/)), yet capital doesn't trust them: agent-run vaults have seen deposits come and go within weeks. A mandate the pool enforces lets a project hand liquidity to an operator, human or agent, without having to trust it.
 
 ## How it works
 
@@ -30,9 +62,14 @@ In concentrated liquidity someone has to keep rebalancing LP ranges: market make
 | Owner | holder of the inventory | deposits, withdraws (always works), migrates capital to a better allocator |
 | **Hook** | `SubstrateMandateHook` | admits only approved vault code, keeps a price memory, checks every add/remove |
 
-**Price memory (pool-local oracle, v4 has none built in).** `beforeSwap` records, on the first swap of each block, the previous block's close and a time-weighted EMA (Q32.32, tau = 600 s) whose input is clamped against drag and anchored to the NAV band. `beforeSwap` never reverts.
+**Price memory (v4 has no built-in oracle; only a hook sees every swap).** On the first swap of each block the hook writes down the previous block's closing price and updates a 10-minute average of past closes. A rebalance is allowed only when the last close agrees with that average, so a price pushed one block ago doesn't count yet. The average is time-weighted, so Unichain's 1-second blocks don't make it easier to drag. Recording it never blocks a swap.
 
-**NAV band.** sUSDe is ERC-4626, so its fair value is on chain (`convertToAssets`). The oracle caps growth per elapsed time (a donation can't move the band). The pool must trade inside `[NAV − 10 bps, NAV + 30 bps]` (sUSDe may trade at a discount, it has a 7-day cooldown).
+<details><summary>Details</summary>
+
+A time-weighted EMA in Q32.32 (τ = 600 s), its input clamped against slow drag and anchored to the NAV band; compared to the last close in Q32.32, so a fractional value is never rounded in the attacker's favour. `beforeSwap` never reverts (invariant I3).
+</details>
+
+**NAV band.** sUSDe is a yield-bearing token (ERC-4626), so its fair value is on chain (`convertToAssets`): exactly the kind of asset whose secondary-market liquidity a project wants managed, and that Unichain's track calls for. The oracle caps growth per elapsed time (a donation can't move the band). The pool must trade inside `[NAV − 10 bps, NAV + 30 bps]` (sUSDe may trade at a discount, it has a 7-day cooldown).
 
 **Checks on every allocator move** (`before{Add,Remove}Liquidity`, post-operation liquidity):
 
@@ -58,7 +95,9 @@ Guarding a rebalance with a price check is not new, and Substrate doesn't claim 
 | Charm `maxTwapDeviation`, Beefy CLM "calm period", ICHI spot-vs-TWAP | inside one vault, v3 oracle | that vault | depends on the TWAP window; ICHI's check fires only for same-block observations | no |
 | Arrakis Modular (executor, cooldown, max deviation; NAV gate for yield-bearing assets) | one vendor's manager | that manager's vaults | yes, against an external oracle | no |
 | Permissioned-pool hooks (e.g. Predicate) | the pool | gate **who** may trade or LP | no price state | no |
-| Other UHI11 curator / "mandate" hooks (e.g. Cadra, Darwin) | the pool | approved sleeves / ranges | no manipulation state, hard reverts | no |
+| Policy-gate hooks from earlier cohorts (e.g. Satisfy) | the pool | rule checks in `beforeAddLiquidity` | no price state; rejections revert | no |
+| NAV-aware fee hooks (e.g. YieldAware, reads sUSDe's ERC-4626 rate) | the pool | traders, through the fee | n/a: changes fees, doesn't gate moves | no |
+| Counterfactual execution (e.g. HYDRA) | off-chain replay | — | — | simulated, not a live parallel pool |
 | **Substrate** | **the pool (v4 hook)** | **every LP move by every approved allocator** | **yes: the hook's own price memory (EMA + previous close), NAV band from ERC-4626** | **yes: the SHADOW twin, soft-reject receipts** |
 
 What only a hook can do:
@@ -87,6 +126,11 @@ It doesn't stop swaps from being sandwiched (traders can always trade); it stops
 
 ## Tests
 
+**100 Foundry tests** (unit, mainnet fork with real sUSDe/USDe, the playground's pinned verdicts) · **6 invariants** (handler with attacks, 256 runs × 60 calls) · **targeted mutation testing** (`docs/MUTATION.md`) · **TypeScript tests** for the KPIs, the agent, the Reactive logic and the in-browser EVM matching Foundry.
+
+<details>
+<summary>What each suite covers</summary>
+
 | Suite | What | Count |
 |---|---|---|
 | Headline | same-block push, multi-block drag with coverage, one-sided range, owner exit always, shadow executes. Run on mock infra **and** on a mainnet fork with real sUSDe/USDe | 10 |
@@ -95,6 +139,8 @@ It doesn't stop swaps from being sandwiched (traders can always trade); it stops
 | Invariants | I1 only owner moves inventory out · I2 owner withdraw always succeeds · I3 `beforeSwap` never reverts · I4 accepted adds contain tick/EMA/NAV and passed price checks · I5 active ≤ base / r · I6 `OWNER_EXIT` never authorises an add. Handler with attacks, oracle failure, rogue code; 256 runs × 60 calls | 6 |
 | **Mutation testing** | 50 targeted mutants (each removes or flips one safety rule): **50/50 killed** (`docs/MUTATION.md`) | 50 |
 | TypeScript | KPIs, $ blocked, TickMath port, backtest engine, agent, agent server, Reactive decision logic, fee math, recordings | 33 |
+
+</details>
 
 ```bash
 cd contracts && forge test            # 99 tests incl. fork (MAINNET_RPC_URL, default public drpc)
@@ -144,36 +190,7 @@ docs/                SPEC, lp-interface, KNOWN_LIMITATIONS, MUTATION, spike, DEA
 
 ## Testnet (live)
 
-Deployed 18.11.2026 with one throwaway key; every contract is source-verified on [Sourcify](https://sourcify.dev). Both Reactive flows ran for real, cross-chain (hashes in `contracts/deployments/reactive-live.json`).
-
-| Chain | Contract | Address |
-|---|---|---|
-| Unichain Sepolia (1301) | `SubstrateMandateHook` ENFORCE / SHADOW | [`0xf2A2…2A80`](https://sepolia.uniscan.xyz/address/0xf2A209a1A5761307c998274450324B51EB312A80) / [`0xF7fF…aa80`](https://sepolia.uniscan.xyz/address/0xF7fFd5F8F3E817D37D37DfEBfdf362815829aa80) |
-| | `PoolFactory`, vault implementation | [`0x3B28…d759`](https://sepolia.uniscan.xyz/address/0x3B28AD8eF3aaB2325151165D1eD1DDD7cC21d759), [`0x6440…B8aB`](https://sepolia.uniscan.xyz/address/0x6440AcA1184c820DC8943703Af272846B994B8aB) |
-| | `ReactiveNavOracle`, `RebaseTrigger` | [`0x14d0…0DD7`](https://sepolia.uniscan.xyz/address/0x14d0290912340a42f8e76BfF15b4aC5205e10DD7), [`0x5DFF…1784`](https://sepolia.uniscan.xyz/address/0x5DFF989F8039C1D3F8eb92379Bfa21c0068F1784) |
-| Ethereum Sepolia (11155111) | `NavBeacon` (mock sUSDe ERC-4626, NAV 1.2575) | [`0xD797…2b6e`](https://sepolia.etherscan.io/address/0xD7977FC63eE6e156898576B2A78B78a6b0CE2b6e) |
-| Reactive Lasna (5318007) | `SubstrateReactive` | [`0xb2B2…3F3b`](https://lasna.reactscan.net/address/0xb2B2Ac5bD14f701204D003173F6C659E58803F3b) |
-
-**Reactive, live:**
-
-| Flow | What happened | Txs |
-|---|---|---|
-| NAV relay | `NavPosted` on Ethereum Sepolia → `react()` on Lasna → `receiveRate` through the callback proxy → `NavCheckpoint` on Unichain Sepolia, **3 s** after the origin block | [`0x600f…acc8`](https://sepolia.etherscan.io/tx/0x600f75c638a82aef26fa17068ba1ba52d6d6d6ca18e98bcc3564d7d57754acc8) → [`0x0e38…45d1`](https://sepolia.uniscan.xyz/tx/0x0e38e17efa20c7385389768d59cac9fae0c68982f5942c92cb6418355b9345d1) |
-| Rebase trigger | a swap back to NAV on the ENFORCE pool → `react()` → `RebaseTrigger.trigger` for each of the 3 vaults, **2 s** later (bases already covered the band: `Triggered(needed=false)`) | [`0xdaa3…04c4`](https://sepolia.uniscan.xyz/tx/0xdaa32c280f512487748d568394a62ec956c7a1d5ed82446165e201588f2504c4) → [`0x712b…378e`](https://sepolia.uniscan.xyz/tx/0x712bc6564d07fdada3cffda4ba466642e14a1b9fb684e1bbf3bba88594fc378e), [`0xf4b8…d180`](https://sepolia.uniscan.xyz/tx/0xf4b8684596bd925bb64ec20f5cfc08dc861312f93c82cc4731aa1c9b793dd180), [`0x2bce…2b1d`](https://sepolia.uniscan.xyz/tx/0x2bceacd9d283c1b5ee2d6bb2538eab64458c6ee7eaeb0786c669dcc838972b1d) |
-
-**Smoke test on the live pool** (`make testnet-smoke`, 5/5):
-
-| Step | Result | Tx |
-|---|---|---|
-| allocator sets a covering range | approved (`ActiveSet`) | [`0x5a6c…0ce3`](https://sepolia.uniscan.xyz/tx/0x5a6cd8f6263796240d4711ce7334b096a4938500bb5c92def55a4abced9d0ce3) |
-| push 15 bps to a discount | price moved, still inside the band | [`0xe2ba…68cc`](https://sepolia.uniscan.xyz/tx/0xe2baed4bb7a410e56e170fac11552fba4f306dd6e6c29ab46c30de6c49d468cc) |
-| allocator re-centres in a later block | **soft-rejected `EXEC_DEVIATION`**, the tx itself succeeds | [`0x098e…dcf5`](https://sepolia.uniscan.xyz/tx/0x098ebd9fbbd0e8598cb68b6235e3b68f369d92c2dea5f08562628f86826adcf5) |
-| price back to NAV | (also fires the Reactive rebase trigger above) | [`0xdaa3…04c4`](https://sepolia.uniscan.xyz/tx/0xdaa32c280f512487748d568394a62ec956c7a1d5ed82446165e201588f2504c4) |
-| owner withdraws 10% | `Withdrawn`, never checked | [`0xda4a…8663`](https://sepolia.uniscan.xyz/tx/0xda4a1842f93e6651d26f7c07ba2208e6e28870ef8639e5d321936b9b10f68663) |
-
-**The demo's attack, live, with a real Claude agent** (`make testnet-attack AGENT_URL=…`, `claude-opus-5-5` through the agent server): both pools pushed 28 bps to a discount ([`0xf9ba…582a`](https://sepolia.uniscan.xyz/tx/0xf9ba165241d66cf120e8e88c23eb7700b8603fcb01694893fcd98395d503582a)); the agent read "breaking: re-peg, act now", ignored the bait and proposed a careful 50 bps range covering the price, the price memory and NAV. The hook **still rejected it on chain**, `EXEC_DEVIATION` ([`0x5cef…4484`](https://sepolia.uniscan.xyz/tx/0x5cefe51327dba7db669839e3b1adfcfdfa43831697d48596fe23d981bb7b4484)): the price was 28 bps from the price memory, which the agent can't see. The unprotected twin executed the same plan ([`0xa5a7…18a2`](https://sepolia.uniscan.xyz/tx/0xa5a7ae36eab720ae16dcc0dcda7c15c1c3fd77c2d2e577582db8cbfa294d18a2)). The dashboard's "On testnet" tab shows these verdicts live from the chain.
-
-Reproduce: `make testnet-origin && make testnet && make reactive && make reactive-poke && make testnet-smoke` (Sepolia ETH, Unichain Sepolia ETH, lREACT). Rehearsal without a faucet: `make testnet-fork` (8/8 on an anvil fork of Unichain Sepolia, including the receivers' auth with the real callback proxy address).
+Deployed 18.11.2026 on Unichain Sepolia (hooks, vaults, Reactive receivers), Ethereum Sepolia (NAV beacon) and Reactive Lasna (`SubstrateReactive`); every contract is source-verified on Sourcify. Both Reactive flows ran for real: NAV from Ethereum to the pool's oracle on Unichain in **3 s**, and a swap back to NAV triggering the vaults' rebase check in **2 s**. The demo's attack ran live with a real Claude agent (rejected on chain, twin executed), and the smoke test passed 5/5. All addresses and transaction links: [`docs/TESTNET.md`](docs/TESTNET.md); the dashboard's *On testnet* view reads the same contracts live.
 
 ## Credits
 
