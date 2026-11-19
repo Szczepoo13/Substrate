@@ -54,3 +54,16 @@ Required content: **the problem**, **how the hook works**, **how it compares to 
 - $15k+ in prizes (Uniswap Foundation + Atrium), split across several winners; sponsor track prizes on top (see "Sponsor Hooks").
 - Grant providers and VCs attend Demo Day (11.12).
 - Graduates get an NFT certificate, swag, and eligibility for future Hookathons.
+
+## 6. Theme fit (Request for Hooks, `docs/ATRIUM_REQUEST_FOR_HOOKS.md`)
+
+The UHI11 Hookathon theme is **"Active Management & Curation"**: *"empower curators and automated strategies to actively manage and rebalance liquidity positions directly through Hooks — pushing hook innovation toward curated, professionally managed liquidity that drives the next stage of on-chain capital allocation."* Substrate sits squarely on it; say so in the README's first lines and in the video's first minute.
+
+| UHI11 theme idea | Substrate |
+|---|---|
+| Vault & Token-Gated Hooks: "LPs opt into whitelisted strategies" | Only factory vaults whose code is on a timelocked allowlist and that the curator approved can add or remove liquidity |
+| Curated LP Network Hooks: "depositors follow professional managers who direct liquidity on their behalf" | Curator, owner and allocator roles (range bot, AI agent, greedy MM), and a leaderboard anyone can recompute from logs |
+| Auto-Rebalancing Hooks: "auto-rebalance positions using offchain signals or oracle triggers" | Reactive Network re-centres bases when the price returns to NAV; NAV is relayed cross-chain from an ERC-4626 |
+| Performance & Strategy Hooks: "performance fees, backtesting, and strategy migration for curators" | `migrateTo` (one-call strategy migration), the backtest and KPIs, $ saved measured against the SHADOW twin |
+
+Reactive Network has no specific requests; its suggested uses include **Oracle Hooks**, **Permissioned Pool Hook**, **Liquidity Optimizations** and **Hook Safety as a Service**. Substrate is the first three. UHI10's theme (Sustainable Liquidity and MEV Protection) overlaps with the price memory's push-then-rebalance protection.
