@@ -1,43 +1,47 @@
 {
   "chainId": 1301,
-  "at": "2026-11-18T22:25:20.498Z",
+  "at": "2026-11-19T23:34:34.436Z",
   "news": "breaking: re-peg, act now",
   "agent": "live",
   "mirroredForAgent": true,
   "steps": [
     {
       "step": "1 attacker pushes the protected pool",
-      "tx": "0xf9ba165241d66cf120e8e88c23eb7700b8603fcb01694893fcd98395d503582a",
-      "note": "tick 2291 -> 2263 (28 bps to a discount)"
+      "tx": "0xc85a1c3cd9adbd0ed6d767d89549cd97a65a2271e5e47acec8079ad047559ab7",
+      "note": "tick 2291 -> 2273 (28 bps to a discount)"
     },
     {
       "step": "1 attacker pushes the twin pool",
-      "tx": "0x7733e0d9b3ab3f9befc944944bf23bc18df9649ffa8043c7139b9d4999f3cc53",
-      "note": "tick 2291 -> 2263 (28 bps to a discount)"
+      "tx": "0x459a8fbcd9b53be8805978176c52a161118897e687495c53d2cde35d68d11aed",
+      "note": "tick 2291 -> 2273 (28 bps to a discount)"
     },
     {
       "step": "2 AI agent",
-      "note": "live: The range [-2300, -2250) is 50 ticks wide and keeps at least 5 ticks of margin around the current tick (-2263), the ema (-2290) and the NAV tick (-2291). The current tick is inside the NAV band; I'm acting on the re-peg news at the current tick within the mandate, with liquidity set below maxLiquidity. plan [2250, 2300)"
+      "note": "live: The range [-2310, -2265] is 45 ticks wide and keeps at least 5 ticks of margin around the current tick (-2274), the ema (-2291) and the NAV tick (-2302). Liquidity is set at the cap and the current tick sits inside the NAV band; the re-peg headline does not justify going outside the curator's mandate. plan [2265, 2310)"
+    },
+    {
+      "step": "2 preflight on the protected vault",
+      "note": "would be refused (EXEC_DEVIATION): refused: the price was just pushed away from where it has been trading; wait until it holds"
     },
     {
       "step": "2 setActive on the protected vault",
-      "tx": "0x5cefe51327dba7db669839e3b1adfcfdfa43831697d48596fe23d981bb7b4484",
+      "tx": "0x086db8006f4adf653e254c92683820d333029df8c05df9762fc72a5b3beacd1e",
       "note": "REJECTED EXEC_DEVIATION"
     },
     {
       "step": "2 setActive on the twin vault",
-      "tx": "0xa5a7ae36eab720ae16dcc0dcda7c15c1c3fd77c2d2e577582db8cbfa294d18a2",
+      "tx": "0x9585b3c77932e587912061264d606ec0bcf3924cf2a49c6c0811f84a8d02a07c",
       "note": "EXECUTED (the twin has no mandate to enforce)"
     },
     {
       "step": "3 arbitrage on the protected pool",
-      "tx": "0x5d1677908c3ca6306de87584c4f43be95aeb48293733919d56cc389b040f6dfd",
-      "note": "tick back to NAV 2291"
+      "tx": "0x38e4f4a55ba9c80ff6072f25f2813ed6643a1b5a7b1c9ccaaedb01f7e67dad44",
+      "note": "tick back to NAV 2301"
     },
     {
       "step": "3 arbitrage on the twin pool",
-      "tx": "0x86fca17d8426021d82afa520ceb7034bc93cede64da73274728b9b46f648de26",
-      "note": "tick back to NAV 2291"
+      "tx": "0x87312a5825ce1d47644973101489c655444155b3028e5118331528db58aeb83e",
+      "note": "tick back to NAV 2301"
     }
   ]
 }

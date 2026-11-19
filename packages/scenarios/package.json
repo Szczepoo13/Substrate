@@ -14,7 +14,8 @@
     "@substrate/abi": "workspace:*",
     "@substrate/adherence": "workspace:*",
     "@substrate/agent": "workspace:*",
-    "viem": "^2.21.0"
+    "viem": "^2.21.0",
+    "@substrate/preflight": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.9.2",

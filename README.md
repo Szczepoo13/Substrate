@@ -40,6 +40,7 @@ flowchart LR
 **See it yourself:**
 - **Playground:** the real compiled contracts (v4 PoolManager, the hook, the vaults) run in your browser. Push the price, rebalance next block: rejected. Let the price hold 30 minutes: approved. It refuses moves onto a price that hasn't held, not rebalancing as such.
 - **Replay:** the full demo on a mainnet fork with real sUSDe/USDe, two attacks and three allocators, every number recomputed from the logs.
+- **Preflight for agents and ALMs:** `@substrate/preflight` asks the pool before you sign: `canRebalance(plan)` simulates the move on the live chain and returns the hook's verdict (`would apply`, or the refusing rule in plain words). Also an **MCP server**, so an AI agent can call `can_rebalance` itself; in the live attack the agent's preflight said "would be refused: EXEC_DEVIATION" and the chain agreed. `pnpm --filter @substrate/preflight check`.
 - **On testnet:** live reads from Unichain Sepolia: the NAV Reactive relayed, the latest verdicts, every contract verified on Sourcify.
 - Locally (Node ≥ 23, `corepack enable`): `pnpm install && pnpm --filter @substrate/web dev`, then <http://localhost:5173>. No RPC, keys or Foundry needed for the dashboard.
 

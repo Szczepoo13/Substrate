@@ -6,6 +6,9 @@
  *   tsx src/backtest.ts --source v3:0xPOOL      use a Uniswap v3-style pool's Swap ticks
  *   tsx src/backtest.ts --source v4:0xPOOLID    use a Uniswap v4 pool's Swap ticks
  *   --days 90 --rpc https://eth.drpc.org   (LOGS_RPC_URL=<archive key> for --discover / --source)
+ *   --nav susde | wsteth                     fair value: sUSDe.convertToAssets (default) or wstETH.stEthPerToken, for a
+ *                                            wstETH/WETH pool (wstETH is token0 there, so a discount is a LOWER tick)
+ *   LOGS_CHUNK=99                            blocks per eth_getLogs (drpc's free plan serves archive logs in 100s)
  *
  * Inputs: NAV = sUSDe.convertToAssets(1e18) at archive blocks every ~6h; market = close tick per block from Swap logs.
  * Block timestamps are approximated as 12 s per block from a reference block (post-Merge slot time); documented.
@@ -20,7 +23,8 @@ const USDE = "0x4c9EDD5852cd905f086C759E8383e09bff1E68B3";
 const SUSDE = "0x9D39A5DE30e57443BfF2A8307A4256c8797A3497";
 const PM = "0x000000000004444c5dc75cB358380D2e3dE08A90";
 const V4_START = 21_688_329n;
-const CHUNK = 4_999n; // drpc free plan: < 10k blocks per eth_getLogs, inclusive
+const CHUNK = BigInt(process.env.LOGS_CHUNK ?? "4999"); // blocks per eth_getLogs, inclusive
+const WSTETH = "0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0";
 
 const args = process.argv.slice(2);
 const opt = (n: string, d?: string) => {
@@ -28,6 +32,7 @@ const opt = (n: string, d?: string) => {
   return i >= 0 ? args[i + 1] : d;
 };
 const DAYS = Number(opt("--days", "90"));
+const NAV = opt("--nav", "susde") as "susde" | "wsteth";
 const RPC = opt("--rpc", process.env.MAINNET_RPC_URL ?? "https://eth.drpc.org")!;
 const DATA = new URL("../data/", import.meta.url).pathname;
 const client = createPublicClient({ transport: http(RPC, { retryCount: 5, retryDelay: 1500, timeout: 60_000 }) });
@@ -51,11 +56,15 @@ async function getLogsChunked(params: { address: Hex; topics?: (Hex | null)[]; f
 }
 
 async function navSeries(fromBlock: bigint, toBlock: bigint, refBlock: bigint, refTs: number): Promise<NavPoint[]> {
-  const abi = parseAbi(["function convertToAssets(uint256) view returns (uint256)"]);
+  const vault = parseAbi(["function convertToAssets(uint256) view returns (uint256)"]);
+  const lido = parseAbi(["function stEthPerToken() view returns (uint256)"]);
   const step = 1800n; // ~6h
   const out: NavPoint[] = [];
   for (let b = fromBlock; b <= toBlock; b += step) {
-    const r = await client.readContract({ address: SUSDE, abi, functionName: "convertToAssets", args: [10n ** 18n], blockNumber: b });
+    const r =
+      NAV === "wsteth"
+        ? await client.readContract({ address: WSTETH, abi: lido, functionName: "stEthPerToken", blockNumber: b })
+        : await client.readContract({ address: SUSDE, abi: vault, functionName: "convertToAssets", args: [10n ** 18n], blockNumber: b });
     out.push({ t: refTs + Number(b - refBlock) * 12, rate: Number(r) / 1e18 });
   }
   return out;
@@ -127,7 +136,8 @@ async function main() {
     const ticks = await ticksFrom(source, from, to, to, refTs);
     console.log(`  ${ticks.length} blocks with swaps`);
     if (ticks.length >= 2) {
-      const r = runBacktest(ticks, navs, DEMO_MANDATE, 60);
+      // wstETH/WETH: the yield token is currency0 (price = WETH per wstETH), unlike USDe/sUSDe
+      const r = runBacktest(ticks, navs, { ...DEMO_MANDATE, yieldIsCurrency1: NAV !== "wsteth" }, 60);
       out.result = r;
       console.log("\n| metric | value |\n|---|---|");
       console.log(`| time an allocator move would be refused | ${r.blockedPct}% |`);
@@ -139,8 +149,9 @@ async function main() {
     }
   }
   mkdirSync(DATA, { recursive: true });
-  writeFileSync(`${DATA}backtest.json`, JSON.stringify(out, null, 2));
-  console.log(`\n-> data/backtest.json`);
+  const file = NAV === "susde" ? "backtest.json" : `backtest-${NAV}.json`;
+  writeFileSync(`${DATA}${file}`, JSON.stringify({ nav: NAV, source: source ?? null, ...out }, null, 2));
+  console.log(`\n-> data/${file}`);
 }
 
 await main();

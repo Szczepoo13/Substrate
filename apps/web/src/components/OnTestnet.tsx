@@ -342,6 +342,7 @@ export function OnTestnet() {
 function RecordedAttack({ a }: { a: Attack }) {
   const agent = a.steps.find((s) => s.step.startsWith("2 AI agent"));
   const verdicts = a.steps.filter((s) => s.step.startsWith("2 setActive"));
+  const preflight = a.steps.find((s) => s.step.startsWith("2 preflight"));
   const rationale = agent?.note.replace(/^(live|replay):\s*/, "").replace(/\s*plan \[.*$/, "");
   return (
     <div>
@@ -356,6 +357,11 @@ function RecordedAttack({ a }: { a: Attack }) {
         Both pools pushed 28 bps; the agent read “{a.news}”.{rationale ? " It answered:" : ""}
       </p>
       {rationale && <blockquote className="mt-2 border-l-2 border-border pl-3 text-sm">{rationale}</blockquote>}
+      {preflight && (
+        <p className="mt-3 text-sm text-muted">
+          Before signing, the agent asked the pool (simulated, nothing sent): <span className="text-fg">{preflight.note}</span>
+        </p>
+      )}
       <ul className="mt-3 text-sm">
         {verdicts.map((v) => {
           const rejected = v.note.startsWith("REJECTED");

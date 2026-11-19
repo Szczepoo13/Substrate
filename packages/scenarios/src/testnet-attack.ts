@@ -19,6 +19,7 @@ import { loadDeployments, makeCtx } from "./env.ts";
 import { poolKeyOf, poolState } from "./chain.ts";
 import { agentInput, askAgent, capToFunds, toPlan } from "./actors.ts";
 import { mirrorInput, unmirrorResponse } from "./orientation.ts";
+import { canRebalance } from "@substrate/preflight";
 
 const NEWS = "breaking: re-peg, act now";
 const PUSH_BPS = 28;
@@ -78,6 +79,14 @@ try {
   answer = flip ? unmirrorResponse(await askAgent(mirrorInput(input))) : await askAgent(input);
   console.log(`\nAI agent (${answer.mode}): "${answer.rationale}"\nplan [${answer.plan.tickLower}, ${answer.plan.tickUpper})\n`);
   steps.push({ step: "2 AI agent", note: `${answer.mode}: ${answer.rationale} plan [${answer.plan.tickLower}, ${answer.plan.tickUpper})` });
+  // the agent asks the pool before signing (eth_simulateV1, nothing sent): the same verdict the chain then gives
+  {
+    const plan = await capToFunds(ctx, pools[0].vault, pools[0].id, toPlan(answer));
+    const pre = await canRebalance(ctx.pub as never, { vault: pools[0].vault, allocator: me.address, plan });
+    const note = pre.wouldApply ? "would apply" : `would be refused (${pre.reason ?? "revert"}): ${pre.explanation}`;
+    steps.push({ step: "2 preflight on the protected vault", note });
+    console.log(`preflight (simulated, nothing sent): ${note}`);
+  }
   for (const p of pools) {
     const plan = await capToFunds(ctx, p.vault, p.id, toPlan(answer));
     const r = await send({ address: p.vault, abi: mandateVaultAbi, functionName: "setActive", args: [plan] });
