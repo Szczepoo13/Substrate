@@ -7,8 +7,9 @@ import "./index.css";
 // apply the theme before first paint to avoid a flash
 try {
   const q = new URLSearchParams(window.location.search).get("theme");
-  const s = q === "light" || q === "dark" ? q : localStorage.getItem("substrate-theme");
-  const dark = s ? s === "dark" : window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+  // same rule as useTheme in App.tsx: ?theme=, then the stored choice, else light
+  const s = q === "light" || q === "dark" ? q : localStorage.getItem("substrate-theme-v2");
+  const dark = s === "dark";
   document.documentElement.classList.toggle("dark", !!dark);
 } catch {
   // storage unavailable: CSS default (light) until the app mounts

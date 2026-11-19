@@ -6,7 +6,7 @@ import { DEMO_MANDATE, REASON_PLAIN } from "@/lib/constants";
 import { explain, plainCheck } from "@/lib/explain";
 import { cn } from "@/lib/utils";
 import type { Chain, World, WorldState } from "@/lib/playground/engine";
-import type { Range, Result, Sample, Setup, When } from "@/lib/playground/scenario";
+import type { Range, Result, Sample, Setup, Snap, When } from "@/lib/playground/scenario";
 
 const EASE = [0.23, 1, 0.32, 1] as const;
 
@@ -36,19 +36,22 @@ interface Engine {
   Chain: typeof Chain;
   play: typeof import("@/lib/playground/scenario").play;
   kb: { pm: number; hook: number };
+  /** the world before any push: where the band really is */
+  base: Snap;
 }
 
 /** fetch the world the Foundry test wrote, and the EVM (its own chunk: nothing loads until this page opens) */
 async function loadEngine(): Promise<Engine> {
-  const base = `${import.meta.env.BASE_URL}playground/`;
+  const dir = `${import.meta.env.BASE_URL}playground/`;
   const [world, state, eng, scen] = await Promise.all([
-    fetch(`${base}playground-world.json`).then((r) => r.json() as Promise<World>),
-    fetch(`${base}playground-state.json`).then((r) => r.json() as Promise<WorldState>),
+    fetch(`${dir}playground-world.json`).then((r) => r.json() as Promise<World>),
+    fetch(`${dir}playground-state.json`).then((r) => r.json() as Promise<WorldState>),
     import("@/lib/playground/engine"),
     import("@/lib/playground/scenario"),
   ]);
+  const base = await scen.snapshot(await eng.Chain.create(world, state), world);
   const size = (a: string) => ((Object.entries(state).find(([k]) => k.toLowerCase() === a.toLowerCase())?.[1].code.length ?? 2) - 2) / 2 / 1024;
-  return { world, state, Chain: eng.Chain, play: scen.play, kb: { pm: size(world.poolManager), hook: size(world.enforceHook) } };
+  return { world, state, Chain: eng.Chain, play: scen.play, base, kb: { pm: size(world.poolManager), hook: size(world.enforceHook) } };
 }
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
@@ -56,12 +59,17 @@ const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()
 export default function Playground() {
   const [engine, setEngine] = useState<Engine>();
   const [loadError, setLoadError] = useState<string>();
-  const [setup, setSetup] = useState<Setup>(PRESETS[0].setup);
+  const [setup, setSetupRaw] = useState<Setup>(PRESETS[0].setup);
   const [running, setRunning] = useState(false);
   const [live, setLive] = useState<Sample>({ t: 0, tick: 0, ema: 0 });
   const [result, setResult] = useState<Result>();
   const [runError, setRunError] = useState<string>();
   const runId = useRef(0);
+  // a result belongs to the dials that produced it: touching a dial clears it
+  const setSetup = (s: Setup) => {
+    setSetupRaw(s);
+    setResult(undefined);
+  };
 
   useEffect(() => {
     loadEngine().then(setEngine, (e) => setLoadError(String(e?.message ?? e)));
@@ -70,7 +78,7 @@ export default function Playground() {
   const run = async (s: Setup) => {
     if (!engine || running) return;
     const id = ++runId.current;
-    setSetup(s);
+    setSetupRaw(s);
     setRunning(true);
     setResult(undefined);
     setRunError(undefined);
@@ -157,7 +165,7 @@ export default function Playground() {
             />
             <div className="mt-1 flex justify-between font-mono text-[10px] text-muted">
               <span>−20</span>
-              <span>band −10 … +30</span>
+              <span>{engine ? `band ${engine.base.bandLo - engine.base.navTick} … +${engine.base.bandHi - engine.base.navTick - 1}` : "band"}</span>
               <span>+50</span>
             </div>
           </Dial>
@@ -183,7 +191,7 @@ export default function Playground() {
 
         {/* the instrument: where the price, the hook's memory of it and the proposed range sit against NAV */}
         <div className="border-t border-border px-4 pb-2 pt-6 sm:px-8">
-          <Ruler price={running || result ? shown.tick : setup.pushBps} ghost={!running && !result} memory={shown.ema} t={shown.t} result={result} running={running} />
+          <Ruler price={running || result ? shown.tick : setup.pushBps} ghost={!running && !result} memory={shown.ema} t={shown.t} result={result} running={running} base={engine?.base} />
         </div>
 
         {/* the verdict */}
@@ -194,7 +202,7 @@ export default function Playground() {
                 The EVM stopped: {runError}
               </motion.p>
             ) : result ? (
-              <Outcome key={JSON.stringify(setup) + result.ms} r={result} />
+              <Outcome key={`${result.ms}:${result.calls}`} r={result} />
             ) : (
               <motion.p key="idle" className="max-w-xl text-[15px] text-muted" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                 {running ? "Mining blocks…" : "Pick a scenario above, or set the three dials and press Rebalance."}
@@ -254,11 +262,20 @@ const PAD = 24;
 const x = (v: number) => PAD + ((Math.min(HI, Math.max(LO, v)) - LO) / (HI - LO)) * (W - 2 * PAD);
 const SPRING = { type: "spring", duration: 0.45, bounce: 0.15 } as const;
 
-function Ruler({ price, memory, ghost, t, result, running }: { price: number; memory: number; ghost: boolean; t: number; result?: Result; running: boolean }) {
-  const bandLo = result ? result.snap.bandLo - result.snap.navTick : -DEMO_MANDATE.premiumTolBps;
-  const bandHi = result ? result.snap.bandHi - result.snap.navTick - 1 : DEMO_MANDATE.maxDiscountBps;
+function Ruler({ price, memory, ghost, t, result, running, base }: { price: number; memory: number; ghost: boolean; t: number; result?: Result; running: boolean; base?: Snap }) {
+  // the band as the hook holds it: [bandLo, bandHi) in ticks, drawn up to the last tick inside
+  const band = result?.snap ?? base;
+  const bandLo = band ? band.bandLo - band.navTick : -DEMO_MANDATE.premiumTolBps;
+  const bandHi = band ? band.bandHi - band.navTick - 1 : DEMO_MANDATE.maxDiscountBps - 1;
   const plan = result && { lo: result.plan.tickLower - result.snap.navTick, hi: result.plan.tickUpper - result.snap.navTick };
-  const gap = result?.reason === "EXEC_DEVIATION" || result?.reason === "INTRA_BLOCK";
+  // the two numbers the failing check actually compared: last close vs memory, or price vs last close
+  const n = result?.snap.navTick ?? 0;
+  const gap =
+    result?.reason === "EXEC_DEVIATION"
+      ? { a: result.snap.ema - n, b: result.snap.prevClose - n, limit: DEMO_MANDATE.maxExecDeviationBps }
+      : result?.reason === "INTRA_BLOCK"
+        ? { a: result.snap.prevClose - n, b: result.snap.tick - n, limit: DEMO_MANDATE.maxIntraBlockBps }
+        : undefined;
   const verdictColor = result ? (result.approved ? "var(--ok)" : "var(--bad)") : "var(--muted)";
   const mins = Math.round(t / 60);
   return (
@@ -309,11 +326,11 @@ function Ruler({ price, memory, ghost, t, result, running }: { price: number; me
         {/* the gap the hook refuses */}
         {gap && (
           <motion.g initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.25 }}>
-            <line x1={x(memory)} x2={x(price)} y1={182} y2={182} stroke="var(--bad)" strokeWidth={2} />
-            <line x1={x(memory)} x2={x(memory)} y1={176} y2={188} stroke="var(--bad)" strokeWidth={2} />
-            <line x1={x(price)} x2={x(price)} y1={176} y2={188} stroke="var(--bad)" strokeWidth={2} />
-            <text x={(x(memory) + x(price)) / 2} y={198} textAnchor="middle" className="font-mono text-[11px]" fill="var(--bad)">
-              {Math.abs(price - memory)} bps apart · limit {result?.reason === "INTRA_BLOCK" ? DEMO_MANDATE.maxIntraBlockBps : DEMO_MANDATE.maxExecDeviationBps}
+            <line x1={x(gap.a)} x2={x(gap.b)} y1={182} y2={182} stroke="var(--bad)" strokeWidth={2} />
+            <line x1={x(gap.a)} x2={x(gap.a)} y1={176} y2={188} stroke="var(--bad)" strokeWidth={2} />
+            <line x1={x(gap.b)} x2={x(gap.b)} y1={176} y2={188} stroke="var(--bad)" strokeWidth={2} />
+            <text x={(x(gap.a) + x(gap.b)) / 2} y={198} textAnchor="middle" className="font-mono text-[11px]" fill="var(--bad)">
+              {result?.reason === "INTRA_BLOCK" ? "moved in this block" : "last close vs memory"}: {Math.abs(gap.b - gap.a)} bps · limit {gap.limit}
             </text>
           </motion.g>
         )}

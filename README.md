@@ -128,7 +128,7 @@ It doesn't stop swaps from being sandwiched (traders can always trade); it stops
 
 ## Tests
 
-**100 Foundry tests** (unit, mainnet fork with real sUSDe/USDe, the playground's pinned verdicts) · **6 invariants** (handler with attacks, 256 runs × 60 calls) · **targeted mutation testing** (`docs/MUTATION.md`) · **TypeScript tests** for the KPIs, the agent, the Reactive logic and the in-browser EVM matching Foundry.
+**102 Foundry tests** (unit, mainnet fork with real sUSDe/USDe, the playground's pinned verdicts) · **6 invariants** (handler with attacks, 256 runs × 60 calls) · **70/70 targeted mutants killed** (`docs/MUTATION.md`, Reactive contracts included) · **TypeScript tests** for the KPIs, the agent, the Reactive logic and the in-browser EVM matching Foundry.
 
 <details>
 <summary>What each suite covers</summary>
@@ -139,13 +139,13 @@ It doesn't stop swaps from being sandwiched (traders can always trade); it stops
 | Named + unit | every reason code, admission, timelock, decoding, rotation (incl. cooldown-bypass guard), migration, donation cap, both token orders, Reactive auth + flows + callback gas + capped-NAV parity, zero-NAV guard, gas | 70 |
 | Spike | WrappedError shape, canonical PoolManager on fork, orientation, block control | 3 |
 | Invariants | I1 only owner moves inventory out · I2 owner withdraw always succeeds · I3 `beforeSwap` never reverts · I4 accepted adds contain tick/EMA/NAV and passed price checks · I5 active ≤ base / r · I6 `OWNER_EXIT` never authorises an add. Handler with attacks, oracle failure, rogue code; 256 runs × 60 calls | 6 |
-| **Mutation testing** | 50 targeted mutants (each removes or flips one safety rule): **50/50 killed** (`docs/MUTATION.md`) | 50 |
+| **Mutation testing** | 70 targeted mutants (each removes or flips one safety rule; hook, vault, oracle, factory, Reactive): **70/70 killed** (`docs/MUTATION.md`) | 70 |
 | TypeScript | KPIs, $ blocked, TickMath port, backtest engine, agent, agent server, Reactive decision logic, fee math, recordings | 33 |
 
 </details>
 
 ```bash
-cd contracts && forge test            # 99 tests incl. fork (MAINNET_RPC_URL, default public drpc)
+cd contracts && forge test            # 102 tests incl. fork (MAINNET_RPC_URL, default public drpc)
 python3 tools/mutation/mutate.py      # mutation run
 pnpm -r test                          # TS tests
 ```

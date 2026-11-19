@@ -47,4 +47,6 @@ test("the visible verdict line is plain words with the numbers that decided it",
   assert.equal(plainCheck({ ...base, reason: "EXEC_DEVIATION" }, DEMO_MANDATE), "price vs its recent memory: 28 bps apart (limit 5)");
   assert.equal(plainCheck({ ...base, tick: 28, prevClose: 0, reason: "INTRA_BLOCK" }, DEMO_MANDATE), "the price moved 28 bps inside this block (limit 10)");
   assert.equal(plainCheck({ ...base, approved: true }, DEMO_MANDATE), "every check passed");
+  // refused with the floored EMA exactly at the limit (the fractional one was over it)
+  assert.equal(plainCheck({ ...base, prevClose: 5, ema: 0, reason: "EXEC_DEVIATION" }, DEMO_MANDATE), "price vs its recent memory: more than 5 bps apart (limit 5)");
 });

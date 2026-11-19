@@ -32,6 +32,7 @@ const VIEWS: { v: View; label: string }[] = [
 ];
 const viewOf = (): View => {
   const v = new URLSearchParams(window.location.search).get("view");
+  if (window.location.hash === "#testnet") return "testnet"; // links shared before the views existed
   return v === "play" || v === "testnet" ? v : "replay";
 };
 
@@ -96,6 +97,7 @@ export default function App() {
   const go = (v: View) => {
     window.history.pushState(null, "", hrefWith({ view: v === "replay" ? null : v, cert: null, stage: null }));
     setView(v);
+    if (v !== "replay") setStage(false);
     window.scrollTo({ top: 0 });
   };
 

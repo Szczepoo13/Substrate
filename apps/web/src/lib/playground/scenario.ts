@@ -67,7 +67,7 @@ function key(w: World, hook: Address) {
   return { currency0: w.currency0, currency1: w.currency1, fee: w.fee, tickSpacing: w.tickSpacing, hooks: hook };
 }
 
-async function snapshot(c: Chain, w: World): Promise<Snap> {
+export async function snapshot(c: Chain, w: World): Promise<Snap> {
   const s = await c.read<Record<string, number | boolean>>(w.enforceHook, HOOK, "snapshot", [w.enforcePoolId]);
   return {
     tick: Number(s.tick),

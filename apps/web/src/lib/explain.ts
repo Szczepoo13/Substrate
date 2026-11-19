@@ -54,8 +54,12 @@ export function explain(v: V, m: MandateView): { line: string; ok: boolean }[] {
 export function plainCheck(v: V, m: MandateView): string {
   const d = (a: number, b: number) => Math.abs(a - b);
   switch (v.reason) {
-    case "EXEC_DEVIATION":
-      return `price vs its recent memory: ${d(v.prevClose, v.ema)} bps apart (limit ${m.maxExecDeviationBps})`;
+    case "EXEC_DEVIATION": {
+      // the hook compares against the fractional EMA; the reported one is floored, so a refusal can show as = limit
+      const gap = d(v.prevClose, v.ema);
+      const apart = gap > m.maxExecDeviationBps ? `${gap} bps` : `more than ${m.maxExecDeviationBps} bps`;
+      return `price vs its recent memory: ${apart} apart (limit ${m.maxExecDeviationBps})`;
+    }
     case "INTRA_BLOCK":
       return `the price moved ${d(v.tick, v.prevClose)} bps inside this block (limit ${m.maxIntraBlockBps})`;
     case "OUT_OF_BAND":

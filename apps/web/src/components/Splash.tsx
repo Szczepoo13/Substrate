@@ -62,11 +62,18 @@ export function Splash({ target, done }: { target: number; done: boolean }) {
       shown.current += (goal - shown.current) * 0.12 + (goal > shown.current ? 0.15 : 0);
       if (shown.current > goal) shown.current = goal;
       setPct(Math.round(shown.current));
-      if (shown.current < 100) raf = requestAnimationFrame(tick);
+      if (shown.current < goal - 0.01) raf = requestAnimationFrame(tick); // restarts when target / done change
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [target, done, visible]);
+
+  // never block the page: whatever the load state, the splash leaves after 4 s
+  useEffect(() => {
+    if (!visible) return;
+    const t = setTimeout(() => setVisible(false), 4000);
+    return () => clearTimeout(t);
+  }, [visible]);
 
   // leave once loaded and the logo has had time to land (never longer than needed)
   useEffect(() => {
