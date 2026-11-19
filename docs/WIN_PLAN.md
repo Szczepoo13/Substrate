@@ -28,6 +28,12 @@ Use (sourced in the agents' reports; re-check live before quoting):
 
 Avoid: "Arrakis was acquired" (it wasn't; the 2026 "Arrakis" raise is an unrelated AI startup) · "first TWAP / NAV check" · "first mandate hook" · "stops sandwiches" (it stops liquidity moving onto a pushed price) · "$225 is mainnet savings" · naming other UHI11 teams' designs unless verified.
 
+## Progress (20.11)
+
+Done: README first screen (diagram, glossary, why-now, prior art) · market framing with sources · replay's first minute (autoplay, chapters, plain verdict, one name for the twin) · Unichain framing · **study A** (sweep on the real bytecode: the attacker never profits on the protected pool, asserted) · **study B** (30 days of the real wstETH/WETH pool: an honest move held back 0.06% of the time, median 1 min) · **second asset** (sDAI headline suite) · **preflight SDK + MCP server** (live: predicted the chain's verdict) · splash and logo · 70/70 mutants · code review after each step.
+Waiting on time: the live Reactive rebase with `needed=true` (NAV +10 bps relayed; the last +5 bps can be posted from 20.11 10:49 UTC, `make reactive-poke`, then a swap at NAV).
+Open: TWAP-guard counterfactual (11), mandate builder (12), then Tier 4.
+
 ## The plan, in order
 
 ### Tier 0: pass/fail and the founder's own steps
