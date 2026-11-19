@@ -62,7 +62,7 @@ No upgradeability: contracts are immutable; vaults are EIP-1167 clones of a fixe
 
 ## 7. Verification done
 
-- 89 Foundry tests: headline (mock infra **and** mainnet fork with real sUSDe/USDe), every reason code, admin paths, decoding, Reactive auth, gas.
+- 99 Foundry tests: headline (mock infra **and** mainnet fork with real sUSDe/USDe), every reason code, admin paths, decoding, Reactive auth, gas.
 - Handler-based invariants I1–I6, 256 runs × 60 calls, attacks included.
 - Mutation testing: 50 targeted mutants, **50/50 killed** (`docs/MUTATION.md`).
 - Four rounds of code review, findings fixed (cooldown bypass via rotation, zero-NAV brick, RVM/oracle NAV parity, …).

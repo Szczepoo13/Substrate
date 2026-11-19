@@ -1,8 +1,6 @@
 # Substrate Mandate Hook: coding spec for Claude Code
 
-> **Dla Ciebie (PL):** wrzuć ten plik do repo jako `docs/SPEC.md`, a sekcję 14 skopiuj do `CLAUDE.md` w głównym folderze. W nowej sesji Claude Code napisz:
-> *"Read CLAUDE.md and docs/SPEC.md. Check the repo state, tell me which step is done, then continue with the next step."*
-> Pełny design z uzasadnieniami jest w `Substrate-design-doc-v3.8.md` (warto go też wrzucić do `docs/`). Ten plik to wersja "do kodowania".
+> The implementation spec this repository was built against (written before the code). Deviations are listed in `docs/KNOWN_LIMITATIONS.md`. The longer design document it refers to (v3.8) is not part of the repository.
 
 ---
 

@@ -6,7 +6,7 @@ Every deviation from `docs/SPEC.md` is listed here with the reason. All of them 
 
 | # | Item | Why |
 |---|---|---|
-| P1 | `docs/design-v3.8.md` is **not in the repo**. The implementation follows `docs/SPEC.md` only. | File wasn't provided. If v3.8 conflicts with anything below, v3.8 wins and the code must change. |
+| P1 | The design document (v3.8) that `docs/SPEC.md` refers to is not in the repository; the implementation follows `docs/SPEC.md`, and every deviation from it is listed below. | The spec is the complete coding reference. |
 | P2 | Node 23.11 in the dev environment (spec says Node 24). | Installed version. `engines` is set to `>=23`. |
 | P3 | Local unit tests (chain 31337) use hookmate's **pre-built canonical PoolManager bytecode** (`V4PoolManagerDeployer`). | Fast tests without an RPC. We never compile `PoolManager.sol`. Fork tests and `make deploy` use the canonical `0x0000…4444c5` on chain id 1. |
 

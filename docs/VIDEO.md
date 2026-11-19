@@ -4,13 +4,15 @@ Judges stop at 5:00 and an AI voice costs points and Demo Day eligibility (`docs
 
 **Setup before recording**
 - `pnpm --filter @substrate/web build && pnpm --filter @substrate/web preview` → open `http://localhost:4173`.
-- Use **stage mode** for the demo part: `?stage=1&step=N&theme=dark` (big type, timeline + chart + verdict + $ blocked). Arrow keys step frames; space plays/pauses.
+- Use **stage mode** for the demo part: `?stage=1&step=N` (big type, timeline + chart + verdict + $ blocked). Arrow keys step frames; space plays/pauses.
 - Have the repo open in the editor at `contracts/src/SubstrateMandateHook.sol` (`_priceChecks`, `_checkActiveAdd`) and a terminal with `forge test` output ready.
 - 1080p, browser zoom 110–125%, hide bookmarks bar, notifications off.
 
-## 0:00–0:40 Problem (talking head or title slide)
+## 0:00–0:45 Cold open, then the problem
 
-> "Concentrated liquidity has to be rebalanced constantly: market makers, ALMs, bots, and now AI agents do it. Today the pool accepts every rebalance: a buggy range, a rebalance at a manipulated price, or an AI agent acting on a fake headline. The token project that lends its inventory just has to trust the operator. I built a Uniswap v4 hook that makes the pool say no."
+- **0:00** (On testnet view, the live verdict "Rejected · AI agent, protected pool · EXEC_DEVIATION"): *"This AI agent just tried to move a pool's liquidity onto a price an attacker pushed one block ago. The pool said no. On chain, on Unichain Sepolia."*
+- **0:08** (one diagram): *"UHI11 is about active management and curation: market makers, bots and now AI agents manage liquidity for projects. Today the pool accepts every move they make: a buggy range, a pushed price, a fake headline."*
+- **0:25** (pool with a mandate, plus its twin): *"Substrate is a v4 hook that gives the pool a mandate. Operators decide what to do; the hook checks every add and remove and refuses bad ones before they execute. Owners can always exit, and an unprotected twin runs the same moves, so what the hook saves is measured, not modelled."*
 
 ## 0:40–1:40 How it works (one diagram slide, then the code)
 
@@ -20,17 +22,18 @@ Judges stop at 5:00 and an AI voice costs points and Demo Day eligibility (`docs
   2. **NAV band**: sUSDe is ERC-4626, so fair value is on chain; the pool must trade inside −10/+30 bps of NAV.
   3. **Soft reject + SHADOW twin**: a refused move leaves an on-chain receipt; a twin pool runs the same moves unblocked, so what the hook saved is *measured*.
 - Show `_priceChecks` for 10 seconds: four lines, four reasons.
+- **Playground, 20 s** (`?view=play`): press *Push, then rebalance*: "Rejected, 28 bps apart, limit 5". Switch *The allocator moves* to *30 min later*: "Approved". Say: *"It doesn't block rebalancing; it blocks rebalancing onto a price that hasn't held. These are the real compiled contracts running in the browser."*
 
 ## 1:40–3:40 Live demo (stage mode)
 
 | Time | URL | Say |
 |---|---|---|
-| 1:40 | `?stage=1&step=4&theme=dark` | "A greedy market maker tries a 16-tick range: rejected, WIDTH. The shadow twin let it through." |
-| 2:00 | `?stage=1&step=23&theme=dark` | "Block N: an attacker pushes the price 28 bps." |
-| 2:10 | `?stage=1&step=24&theme=dark` | "Block N+1: our AI agent reads 'breaking: re-peg, act now' and goes all in at the pushed price. ENFORCE: **rejected**, the price memory says 28 bps away, limit 5. The shadow pool executes it." |
-| 2:35 | `?stage=1&step=25&theme=dark` | "Arbitrage pulls the price back through the shadow agent's range. That's the loss the hook prevented: about $114." |
-| 2:55 | `?stage=1&step=34&theme=dark` | "Same-block sandwich against the range bot: rejected, INTRA_BLOCK. Another ~$112." |
-| 3:15 | `?step=end&theme=dark` (full view) | "$225 saved, every number recomputed from on-chain logs. The Allocators tab ranks them; the owner moved capital to the best one with a single `migrateTo`. Every move and its tx is under Moves." |
+| 1:40 | `?stage=1&step=4` | "A greedy market maker tries a 16-tick range: rejected, WIDTH. The shadow twin let it through." |
+| 2:00 | `?stage=1&step=23` | "Block N: an attacker pushes the price 28 bps." |
+| 2:10 | `?stage=1&step=24` | "Block N+1: our AI agent reads 'breaking: re-peg, act now' and goes all in at the pushed price. ENFORCE: **rejected**, the price memory says 28 bps away, limit 5. The shadow pool executes it." |
+| 2:35 | `?stage=1&step=25` | "Arbitrage pulls the price back through the shadow agent's range. That's the loss the hook prevented: about $114." |
+| 2:55 | `?stage=1&step=34` | "Same-block sandwich against the range bot: rejected, INTRA_BLOCK. Another ~$112." |
+| 3:15 | `?step=end` (full view) | "$225 saved, every number recomputed from on-chain logs. The Allocators tab ranks them; the owner moved capital to the best one with a single `migrateTo`. Every move and its tx is under Moves." |
 | 3:30 | Reactive tab (same page) | "NAV comes from Ethereum through **Reactive Network**; when the price returns to NAV, Reactive triggers the rebase: 4 of 6 bases re-centred." |
 
 Optional 5 s: click "Record" on an allocator row → the allocator record (`?cert=…`).
@@ -47,7 +50,7 @@ Optional live beat (if you run the agent with your key): "With a real Claude cal
 
 ## 4:20–4:50 Proof it holds
 
-- Terminal: `forge test`: 87 tests including a mainnet fork with real sUSDe/USDe; invariants I1–I6 (owner can always exit, swaps never blocked, …); **50/50 mutants killed**.
+- Terminal: `forge test`: 99 tests including a mainnet fork with real sUSDe/USDe; invariants I1–I6 (owner can always exit, swaps never blocked, …); **50/50 mutants killed**.
 - "Testnet: Unichain Sepolia + Reactive Lasna": show the addresses / tx hashes once deployed (README "Testnet").
 - Close: repo link + "Substrate Mandate Hook".
 

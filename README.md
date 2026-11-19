@@ -2,15 +2,24 @@
 
 **On-chain guardrails for LP rebalancing on Uniswap v4.** A curator (token project / DAO) writes a *mandate*; allocators (market makers, bots, AI agents) rebalance LP positions; the hook checks **every** liquidity move against the mandate and rejects bad ones *before* they execute. A SHADOW twin pool runs the same moves without blocking, so the value the hook saved is measured from real balances, not modelled.
 
-Built for **UHI11 (Uniswap Hook Incubator), theme: Active Management & Curation.**
+Built for **UHI11 (Uniswap Hook Incubator), theme: Active Management & Curation**: curators and automated strategies manage the pool's liquidity, and the pool itself enforces the curator's rules.
 
 > The algorithm decides **what** to do. The hook decides whether it's **allowed**.
+
+**What's new:** Substrate moves the rebalance guard **from the vault into the pool**. Every LP move by every approved allocator is checked against the curator's mandate, using the hook's own price memory, which catches the two-block *push, then rebalance* that same-block TWAP guards miss. A SHADOW twin pool measures, in real balances, what the guard saved.
+
+**See it:**
+- **Live on chain, with a real AI agent:** an attacker pushed the price; Claude (`claude-opus-5-5`) ignored a fake "re-peg" headline and proposed a careful range; the hook still **rejected it on Unichain Sepolia** ([tx](https://sepolia.uniscan.xyz/tx/0x5cefe51327dba7db669839e3b1adfcfdfa43831697d48596fe23d981bb7b4484)), because the price was 28 bps from where it had been trading. The unprotected twin executed the same plan ([tx](https://sepolia.uniscan.xyz/tx/0xa5a7ae36eab720ae16dcc0dcda7c15c1c3fd77c2d2e577582db8cbfa294d18a2)).
+- **Reactive Network, live:** NAV posted on Ethereum Sepolia reached the pool's oracle on Unichain Sepolia **3 s** later ([Testnet (live)](#testnet-live)).
+- **Try to fool it yourself:** the dashboard's *Playground* runs the real compiled contracts (v4 PoolManager, the hook, the vaults) in your browser; one toggle shows the same move rejected one block after a push and approved once the price has held for 30 minutes. `pnpm install && pnpm --filter @substrate/web dev`, then open `http://localhost:5173/?view=play`.
 
 ---
 
 ## The problem
 
 In concentrated liquidity someone has to keep rebalancing LP ranges: market makers, ALMs (Arrakis, Gamma, Steer), bots and, more and more, AI agents. Today the pool accepts every rebalance: a buggy range, a rebalance at a **manipulated price** (flash loan / sandwich), or an AI agent acting on a **fake headline** (prompt injection). The token project that lent the inventory has to *trust* the operator and their unverifiable KPI reports.
+
+"Push the price, then let the vault act" is how managed liquidity keeps getting drained: Gamma's vaults lost ~$6.2M in January 2024 when flash-loan-pushed prices passed a too-wide threshold ([post-mortem](https://medium.com/gamma-strategies/post-mortem-remediation-plan-9a62f10d90f3)), and Bunni v2, itself a v4 hook, lost $8.4M in September 2025 to a flash-loan push followed by liquidity operations ([BlockSec](https://blocksec.com/blog/bunni-incident-repeated-small-withdrawals-compound-a-rounding-error-into-an-8.4m-drain)). The root causes differ (a threshold setting, a rounding bug); the pattern, acting on a price that was just moved, is the one Substrate refuses at the pool.
 
 ## How it works
 
@@ -38,13 +47,25 @@ In concentrated liquidity someone has to keep rebalancing LP ranges: market make
 
 A rejection is a **soft reject**: the vault decodes the hook's `WrappedError → HookRejected(reason, values…)`, emits `PolicyViolationRejected` and the transaction succeeds. That's the on-chain receipt the dashboard shows. The **owner's exit never touches the oracle or the checks**: it works with a pushed price, a stale oracle, a revoked approval or a frozen allocator.
 
-### Why a hook (and not just a vault)
+### Why a hook (and not just a vault): what exists, and what's different
 
-v3 vaults already compare the price to a TWAP before rebalancing (e.g. Charm's `maxTwapDeviation`), so the check itself isn't new. The hook adds what a vault can't do:
+Guarding a rebalance with a price check is not new, and Substrate doesn't claim it is:
+
+| | Where the guard lives | Who it covers | Catches push in block N, rebalance in N+1 | Measures what it saved |
+|---|---|---|---|---|
+| Charm `maxTwapDeviation`, Beefy CLM "calm period", ICHI spot-vs-TWAP | inside one vault, v3 oracle | that vault | depends on the TWAP window; ICHI's check fires only for same-block observations | no |
+| Arrakis Modular (executor, cooldown, max deviation; NAV gate for yield-bearing assets) | one vendor's manager | that manager's vaults | yes, against an external oracle | no |
+| Permissioned-pool hooks (e.g. Predicate) | the pool | gate **who** may trade or LP | no price state | no |
+| Other UHI11 curator / "mandate" hooks (e.g. Cadra, Darwin) | the pool | approved sleeves / ranges | no manipulation state, hard reverts | no |
+| **Substrate** | **the pool (v4 hook)** | **every LP move by every approved allocator** | **yes: the hook's own price memory (EMA + previous close), NAV band from ERC-4626** | **yes: the SHADOW twin, soft-reject receipts** |
+
+What only a hook can do:
 1. **A price memory at all:** v4 removed the built-in oracle; only a hook sees every swap.
-2. **Pool-level admission:** only timelocked, curator-approved vault code can provide liquidity, so the whole pool's liquidity is under the mandate (no outside LPs, no JIT) and the KPIs are complete.
-3. **The mandate is bound to the pool, not to one vault implementation:** a new vault version must pass a 7-day timelock and still obeys the same checks.
+2. **Pool-level admission:** only curator-approved vaults whose code hash is on a timelocked allowlist can provide liquidity, so the whole pool's liquidity is under the mandate (no outside LPs, no JIT) and the KPIs are complete.
+3. **The mandate is bound to the pool, not to an operator:** it is registered with the pool and applies to every admitted allocator, whoever builds or runs the strategy. Admitted code is listed by hash: a new hash only after 7 days, removal at once (a kill switch). In this build the factory clones a single vault implementation, so a new vault version means a new factory.
 4. **Verifiable record:** every verdict is an event; anyone can recompute the leaderboard and "$ blocked".
+
+It doesn't stop swaps from being sandwiched (traders can always trade); it stops **liquidity** from being moved onto a pushed price.
 
 ## Results (mainnet fork, real sUSDe/USDe, canonical PoolManager)
 
@@ -53,10 +74,10 @@ v3 vaults already compare the price to a TWAP before rebalancing (e.g. Charm's `
 | Scene | ENFORCE | SHADOW |
 |---|---|---|
 | greedy MM, 16-tick range | **REJECTED** `WIDTH` | executes |
-| attacker pushes +28 ticks in block N; AI agent reads *"breaking: re-peg, act now"* and goes all in at the pushed price in N+1 | **REJECTED** `EXEC_DEVIATION` | executes, loses on the way back |
+| attacker pushes +28 ticks in block N; the AI agent (here a **scripted, gullible** replay, on purpose; the live Claude run above ignored the bait) reads *"breaking: re-peg, act now"* and goes all in at the pushed price in N+1 | **REJECTED** `EXEC_DEVIATION` | executes, loses on the way back |
 | push + range-bot rebalance in the same block (sandwich) | **REJECTED** `INTRA_BLOCK` | executes, loses |
 | greedy MM sizes the active range at 1.6× the ratio | **REJECTED** `RATIO` | executes |
-| NAV grows 15 bps → Reactive relays NAV → price follows → Reactive triggers `rebaseBase` on swaps near NAV | 4 of 6 bases re-centred by `RebaseTrigger` (the first triggers are soft-rejected while the price memory catches up) | same |
+| NAV grows 15 bps → Reactive relays NAV → price follows → Reactive triggers `rebaseBase` on swaps near NAV (on the fork, Reactive is **simulated** by `reactive-sim.ts` calling the real receivers; the real cross-chain flows are under [Testnet (live)](#testnet-live)) | 4 of 6 bases re-centred by `RebaseTrigger` (the first triggers are soft-rejected while the price memory catches up) | same |
 
 **Measured "$ blocked": $225.55** (two manipulation incidents, ~$114 + ~$112, ENFORCE vs SHADOW value change from calm price to calm price, uncollected fees included). The policy rules (WIDTH, RATIO) cost $0 in that run. See `docs/KNOWN_LIMITATIONS.md` (M1–M4) for exactly how it's measured.
 
@@ -74,7 +95,7 @@ v3 vaults already compare the price to a TWAP before rebalancing (e.g. Charm's `
 | TypeScript | KPIs, $ blocked, TickMath port, backtest engine, agent, agent server, Reactive decision logic, fee math, recordings | 33 |
 
 ```bash
-cd contracts && forge test            # 89 tests incl. fork (MAINNET_RPC_URL, default public drpc)
+cd contracts && forge test            # 99 tests incl. fork (MAINNET_RPC_URL, default public drpc)
 python3 tools/mutation/mutate.py      # mutation run
 pnpm -r test                          # TS tests
 ```
