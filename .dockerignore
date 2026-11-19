@@ -1,0 +1,19 @@
+# secrets: never in an image
+.env
+.env.*
+!.env.example
+**/*.key
+# everything the MCP server doesn't need
+**/node_modules
+.git
+contracts/lib
+contracts/out
+contracts/cache
+contracts/broadcast
+apps/web/dist
+apps/web/public/recordings
+apps/web/public/deployments
+apps/web/public/playground
+apps/web/public/data
+packages/adherence/data
+**/*.log

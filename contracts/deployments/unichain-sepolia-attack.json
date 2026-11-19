@@ -1,23 +1,23 @@
 {
   "chainId": 1301,
-  "at": "2026-11-19T23:34:34.436Z",
+  "at": "2026-11-19T23:50:31.608Z",
   "news": "breaking: re-peg, act now",
   "agent": "live",
   "mirroredForAgent": true,
   "steps": [
     {
       "step": "1 attacker pushes the protected pool",
-      "tx": "0xc85a1c3cd9adbd0ed6d767d89549cd97a65a2271e5e47acec8079ad047559ab7",
-      "note": "tick 2291 -> 2273 (28 bps to a discount)"
+      "tx": "0xe59dd23c956c7d21d66096df52de8d50a9a71e0c64e95ba8d03a84665616c4cb",
+      "note": "tick 2301 -> 2273 (28 bps to a discount; NAV at 2301)"
     },
     {
       "step": "1 attacker pushes the twin pool",
-      "tx": "0x459a8fbcd9b53be8805978176c52a161118897e687495c53d2cde35d68d11aed",
-      "note": "tick 2291 -> 2273 (28 bps to a discount)"
+      "tx": "0x232fc969a1e47ff5ed726c9cca81a0ff98259a18797e6c9088e58a3300ab4419",
+      "note": "tick 2301 -> 2273 (28 bps to a discount; NAV at 2301)"
     },
     {
       "step": "2 AI agent",
-      "note": "live: The range [-2310, -2265] is 45 ticks wide and keeps at least 5 ticks of margin around the current tick (-2274), the ema (-2291) and the NAV tick (-2302). Liquidity is set at the cap and the current tick sits inside the NAV band; the re-peg headline does not justify going outside the curator's mandate. plan [2265, 2310)"
+      "note": "live: Acting at the current tick on the re-peg news with a range that meets every mandate rule. It covers the tick (-2274), EMA (-2298) and NAV tick (-2302) with at least 5 ticks of margin, is 44 ticks wide, stays under maxLiquidity, and the pool tick sits inside the NAV band [-2312, -2271). plan [2266, 2310)"
     },
     {
       "step": "2 preflight on the protected vault",
@@ -25,22 +25,22 @@
     },
     {
       "step": "2 setActive on the protected vault",
-      "tx": "0x086db8006f4adf653e254c92683820d333029df8c05df9762fc72a5b3beacd1e",
+      "tx": "0x50535f7763329527c3c16d73d457bb11b2e43c012e38c244ac91693f12601f1e",
       "note": "REJECTED EXEC_DEVIATION"
     },
     {
       "step": "2 setActive on the twin vault",
-      "tx": "0x9585b3c77932e587912061264d606ec0bcf3924cf2a49c6c0811f84a8d02a07c",
+      "tx": "0x231ff7de9df0f0c8b3a0b75d8d42edc238301b46b619975e470fa7a3b2392d61",
       "note": "EXECUTED (the twin has no mandate to enforce)"
     },
     {
       "step": "3 arbitrage on the protected pool",
-      "tx": "0x38e4f4a55ba9c80ff6072f25f2813ed6643a1b5a7b1c9ccaaedb01f7e67dad44",
+      "tx": "0x746c24d00467b913220898eff0e2c8d9def31b3c57e8f2c3f3ccba20b1daff74",
       "note": "tick back to NAV 2301"
     },
     {
       "step": "3 arbitrage on the twin pool",
-      "tx": "0x87312a5825ce1d47644973101489c655444155b3028e5118331528db58aeb83e",
+      "tx": "0x9091b47f3c56040a7d43a8727613bae3258712b6ee5d8ba0fd48f80f81d8b633",
       "note": "tick back to NAV 2301"
     }
   ]

@@ -1,0 +1,13 @@
+# Substrate preflight MCP server (Streamable HTTP, read-only: no keys inside, nothing ever sent on chain).
+#   docker build -f Dockerfile.mcp -t substrate-mcp .
+#   docker run -p 8080:8080 substrate-mcp          -> http://localhost:8080/mcp , /health
+# Env: RPC_URL (default: public Unichain Sepolia), DEPLOYMENTS (default: the repo's Unichain Sepolia deployment), PORT.
+FROM node:24-slim
+RUN corepack enable && corepack prepare pnpm@9.15.4 --activate
+WORKDIR /app
+COPY . .
+RUN pnpm install --frozen-lockfile --filter "@substrate/preflight..."
+ENV PORT=8080 NODE_ENV=production
+EXPOSE 8080
+USER node
+CMD ["pnpm", "--filter", "@substrate/preflight", "serve"]

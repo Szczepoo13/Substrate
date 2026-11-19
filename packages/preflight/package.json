@@ -12,7 +12,8 @@
     "build": "tsc --noEmit -p .",
     "test": "tsx --test test/*.test.ts",
     "check": "tsx src/cli.ts",
-    "mcp": "tsx src/mcp.ts"
+    "mcp": "tsx src/mcp.ts",
+    "serve": "tsx src/http.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",

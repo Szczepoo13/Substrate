@@ -70,8 +70,10 @@ try {
   for (const p of pools) {
     const st = await poolState(ctx, p.hook, p.id);
     const key = await poolKeyOf(ctx, p.vault);
-    const r = await send({ address: d.swapHelper, abi: swapHelperAbi, functionName: "swapToTick", args: [key, st.navTick + discount, 10n ** 30n] });
-    log(`1 attacker pushes the ${p.name} pool`, r, `tick ${st.tick} -> ${(await poolState(ctx, p.hook, p.id)).tick} (${PUSH_BPS} bps to a discount)`);
+    // pushed from where the pool trades, and labelled with the move actually measured
+    const r = await send({ address: d.swapHelper, abi: swapHelperAbi, functionName: "swapToTick", args: [key, st.tick + discount, 10n ** 30n] });
+    const after = (await poolState(ctx, p.hook, p.id)).tick;
+    log(`1 attacker pushes the ${p.name} pool`, r, `tick ${st.tick} -> ${after} (${Math.abs(after - st.tick)} bps to a discount; NAV at ${st.navTick})`);
   }
 
   // 2. the agent plans on the protected pool's state; the same plan goes to both vaults
@@ -80,12 +82,22 @@ try {
   console.log(`\nAI agent (${answer.mode}): "${answer.rationale}"\nplan [${answer.plan.tickLower}, ${answer.plan.tickUpper})\n`);
   steps.push({ step: "2 AI agent", note: `${answer.mode}: ${answer.rationale} plan [${answer.plan.tickLower}, ${answer.plan.tickUpper})` });
   // the agent asks the pool before signing (eth_simulateV1, nothing sent): the same verdict the chain then gives
-  {
+  // (best effort: an RPC without eth_simulateV1 must not stop the real moves)
+  try {
     const plan = await capToFunds(ctx, pools[0].vault, pools[0].id, toPlan(answer));
     const pre = await canRebalance(ctx.pub as never, { vault: pools[0].vault, allocator: me.address, plan });
-    const note = pre.wouldApply ? "would apply" : `would be refused (${pre.reason ?? "revert"}): ${pre.explanation}`;
+    const note = pre.wouldApply
+      ? "would apply"
+      : pre.reverted
+        ? `would revert: ${pre.reverted}`
+        : pre.reason
+          ? `would be refused (${pre.reason}): ${pre.explanation}`
+          : pre.explanation;
     steps.push({ step: "2 preflight on the protected vault", note });
     console.log(`preflight (simulated, nothing sent): ${note}`);
+  } catch (e) {
+    console.log(`preflight unavailable: ${(e as Error).message.split("\n")[0]}`);
+    steps.push({ step: "2 preflight on the protected vault", note: "unavailable on this RPC" });
   }
   for (const p of pools) {
     const plan = await capToFunds(ctx, p.vault, p.id, toPlan(answer));

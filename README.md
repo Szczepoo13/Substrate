@@ -6,7 +6,7 @@ Token projects hand their liquidity to market makers, bots and now AI agents. To
 Substrate is a Uniswap v4 hook that checks every liquidity move against the project's rules (the **mandate**) and refuses the bad ones. Swaps are never blocked, and the owner can always withdraw.
 The hook remembers where the price has been trading, so *push in block N, rebalance in block N+1* is refused: the two-block pattern that same-block TWAP checks miss.
 An unprotected **twin** pool runs exactly the same moves, so what the hook saves is measured in real balances, not modelled.
-**Live on Unichain Sepolia:** an attacker pushed the price, a real Claude agent proposed a careful range anyway, and the hook **rejected it on chain** ([tx](https://sepolia.uniscan.xyz/tx/0x5cefe51327dba7db669839e3b1adfcfdfa43831697d48596fe23d981bb7b4484)) while the twin executed it ([tx](https://sepolia.uniscan.xyz/tx/0xa5a7ae36eab720ae16dcc0dcda7c15c1c3fd77c2d2e577582db8cbfa294d18a2)). Reactive Network brought the fair value (NAV) over from Ethereum in **3 seconds**.
+**Live on Unichain Sepolia:** an attacker pushed the price, a real Claude agent proposed a careful range anyway, and the hook **rejected it on chain** ([tx](https://sepolia.uniscan.xyz/tx/0x50535f7763329527c3c16d73d457bb11b2e43c012e38c244ac91693f12601f1e)) while the twin executed it ([tx](https://sepolia.uniscan.xyz/tx/0x231ff7de9df0f0c8b3a0b75d8d42edc238301b46b619975e470fa7a3b2392d61)). Reactive Network brought the fair value (NAV) over from Ethereum in **3 seconds**.
 
 > The algorithm decides **what** to do. The hook decides whether it's **allowed**.
 
@@ -40,7 +40,7 @@ flowchart LR
 **See it yourself:**
 - **Playground:** the real compiled contracts (v4 PoolManager, the hook, the vaults) run in your browser. Push the price, rebalance next block: rejected. Let the price hold 30 minutes: approved. It refuses moves onto a price that hasn't held, not rebalancing as such.
 - **Replay:** the full demo on a mainnet fork with real sUSDe/USDe, two attacks and three allocators, every number recomputed from the logs.
-- **Preflight for agents and ALMs:** `@substrate/preflight` asks the pool before you sign: `canRebalance(plan)` simulates the move on the live chain and returns the hook's verdict (`would apply`, or the refusing rule in plain words). Also an **MCP server**, so an AI agent can call `can_rebalance` itself; in the live attack the agent's preflight said "would be refused: EXEC_DEVIATION" and the chain agreed. `pnpm --filter @substrate/preflight check`.
+- **Preflight and MCP for agents and ALMs:** ask the pool before you sign; an MCP server (local or by URL) gives any AI agent `pool_state`, `suggest_range` and `can_rebalance`. In the live attack the agent's preflight said "would be refused: EXEC_DEVIATION" and the chain agreed. [Connect your agent](#connect-your-agent-mcp-or-your-bot-preflight).
 - **On testnet:** live reads from Unichain Sepolia: the NAV Reactive relayed, the latest verdicts, every contract verified on Sourcify.
 - Locally (Node ≥ 23, `corepack enable`): `pnpm install && pnpm --filter @substrate/web dev`, then <http://localhost:5173>. No RPC, keys or Foundry needed for the dashboard.
 
@@ -107,7 +107,7 @@ What only a hook can do:
 3. **The mandate is bound to the pool, not to an operator:** it is registered with the pool and applies to every admitted allocator, whoever builds or runs the strategy. Admitted code is listed by hash: a new hash only after 7 days, removal at once (a kill switch). In this build the factory clones a single vault implementation, so a new vault version means a new factory.
 4. **Verifiable record:** every verdict is an event; anyone can recompute the leaderboard and "$ blocked".
 
-**The live attack, through a vault-style guard.** In the Unichain Sepolia run the price had sat on NAV for hours, then was pushed 28 bps for one block. A guard comparing spot to a time-weighted average with a 1% threshold (ICHI's documented spot-vs-TWAP check, [docs](https://docs.ichi.org/home/technical-resources/vaults-protocol/vault-build)) sees 28 bps against a 100 bps limit and lets the agent's move through. The hook compares the last block's close with its price memory at 5 bps and refused it ([tx](https://sepolia.uniscan.xyz/tx/0x5cefe51327dba7db669839e3b1adfcfdfa43831697d48596fe23d981bb7b4484)). A guard can be set tighter, but then it is that vault's setting, not the pool's rule, and the real-history replay above shows what the tighter rule costs: almost nothing (0.06% of the time).
+**The live attack, through a vault-style guard.** In the Unichain Sepolia run the price sat on NAV, then was pushed 28 bps for one block. A guard comparing spot to a time-weighted average with a 1% threshold (ICHI's documented spot-vs-TWAP check, [docs](https://docs.ichi.org/home/technical-resources/vaults-protocol/vault-build)) sees 28 bps against a 100 bps limit and lets the agent's move through. The hook compares the last block's close with its price memory at 5 bps and refused it ([tx](https://sepolia.uniscan.xyz/tx/0x50535f7763329527c3c16d73d457bb11b2e43c012e38c244ac91693f12601f1e)). A guard can be set tighter, but then it is that vault's setting, not the pool's rule, and the real-history replay above shows what the tighter rule costs: almost nothing (0.06% of the time).
 
 It doesn't stop swaps from being sandwiched (traders can always trade); it stops **liquidity** from being moved onto a pushed price.
 
@@ -158,6 +158,28 @@ pnpm -r test                          # TS tests
 ```
 
 Gas. What every trader pays: `beforeSwap` costs **32.2k gas on the first swap of a block** (of which 18.3k reads the NAV band) and **4.1k on later swaps in the same block** (`forge test --mt test_GasBeforeSwapFirstVsLater --isolate -vvvv`). Allocator and owner operations (single-tx, cold storage included): `setActive` ≈ 300k, `rebaseBase` ≈ 450k, owner `withdraw` 100% ≈ 136k.
+
+## Connect your agent (MCP) or your bot (preflight)
+
+Any ALM, bot or AI agent can ask a Substrate pool what it will accept **before signing**. Read-only: no key, nothing is sent; it reads the chain and simulates the move (`eth_simulateV1`). Three tools:
+
+| Tool | Returns |
+|---|---|
+| `pool_state` | the price, the last close, the hook's price memory, NAV and the band, plus the pool's mandate read from the hook |
+| `suggest_range` | a range the mandate allows right now, sized to what the vault can fund, with the simulated verdict; or "wait: no compliant range" after a push |
+| `can_rebalance` | the verdict for your range: would apply, or the refusing rule in plain words and what the hook saw |
+
+```jsonc
+// local (Claude Desktop / Claude Code / any MCP client), stdio:
+{ "mcpServers": { "substrate": { "command": "pnpm", "args": ["--dir", "/path/to/Substrate", "--filter", "@substrate/preflight", "mcp"] } } }
+
+// remote, Streamable HTTP: run the server anywhere, then point the client at its URL
+//   pnpm --filter @substrate/preflight serve          (PORT, default 3333)
+//   docker build -f Dockerfile.mcp -t substrate-mcp . && docker run -p 8080:8080 substrate-mcp
+{ "mcpServers": { "substrate": { "type": "http", "url": "https://<your-host>/mcp" } } }
+```
+
+From code: `canRebalance`, `suggestRange`, `maxLiquidity`, `checkRange` in `packages/preflight/src/index.ts`; from a terminal: `pnpm --filter @substrate/preflight check` (defaults to the live Unichain Sepolia pool). `RPC_URL` and `DEPLOYMENTS` point it at another chain or deployment.
 
 ## Partner integrations
 

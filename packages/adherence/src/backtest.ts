@@ -24,6 +24,7 @@ const SUSDE = "0x9D39A5DE30e57443BfF2A8307A4256c8797A3497";
 const PM = "0x000000000004444c5dc75cB358380D2e3dE08A90";
 const V4_START = 21_688_329n;
 const CHUNK = BigInt(process.env.LOGS_CHUNK ?? "4999"); // blocks per eth_getLogs, inclusive
+if (CHUNK < 0n) throw new Error(`LOGS_CHUNK must be >= 0, got ${CHUNK}`);
 const WSTETH = "0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0";
 
 const args = process.argv.slice(2);
@@ -124,6 +125,7 @@ async function main() {
   console.log(`  max 24h NAV growth ${(maxDaily * 1e4).toFixed(2)} bps vs oracle cap 10 bps/day -> cap ${maxDaily * 1e4 > 10 ? "WOULD bind" : "never binds"}`);
 
   let source = opt("--source");
+  if (!source && NAV !== "susde") throw new Error("--nav wsteth needs --source v3:<wstETH/WETH pool> (the cached pools are sUSDe/USDe)");
   if (!source && existsSync(`${DATA}pools.json`)) {
     const pools = JSON.parse(readFileSync(`${DATA}pools.json`, "utf8")) as { kind: string; id: string }[];
     if (pools.length) source = `v4:${pools[0].id}`;
