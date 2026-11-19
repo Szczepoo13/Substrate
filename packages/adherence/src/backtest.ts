@@ -32,7 +32,8 @@ const opt = (n: string, d?: string) => {
   return i >= 0 ? args[i + 1] : d;
 };
 const DAYS = Number(opt("--days", "90"));
-const NAV = opt("--nav", "susde") as "susde" | "wsteth";
+const NAV = (opt("--nav", "susde") ?? "susde").toLowerCase() as "susde" | "wsteth";
+if (NAV !== "susde" && NAV !== "wsteth") throw new Error(`--nav must be susde or wsteth, got ${NAV}`);
 const RPC = opt("--rpc", process.env.MAINNET_RPC_URL ?? "https://eth.drpc.org")!;
 const DATA = new URL("../data/", import.meta.url).pathname;
 const client = createPublicClient({ transport: http(RPC, { retryCount: 5, retryDelay: 1500, timeout: 60_000 }) });

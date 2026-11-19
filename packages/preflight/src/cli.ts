@@ -11,6 +11,16 @@ import { createPublicClient, http, type Address } from "viem";
 import { mandateVaultAbi } from "@substrate/abi";
 import { canRebalance, poolState, type Plan } from "./index.ts";
 
+/** "1e18", "2.5e17" or a plain integer -> bigint (BigInt() alone rejects scientific notation) */
+function parseUnits(x: string): bigint {
+  const m = /^(\d+)(?:\.(\d+))?e(\d+)$/i.exec(x.trim());
+  if (!m) return BigInt(x);
+  const frac = m[2] ?? "";
+  const exp = Number(m[3]) - frac.length;
+  if (exp < 0) throw new Error(`--liquidity must be a whole number: ${x}`);
+  return BigInt(m[1] + frac) * 10n ** BigInt(exp);
+}
+
 const args = process.argv.slice(2);
 const opt = (n: string) => {
   const i = args.indexOf(n);
@@ -40,7 +50,7 @@ const block = await client.getBlock();
 const plan: Plan = {
   tickLower: lower,
   tickUpper: upper,
-  liquidity: BigInt(opt("--liquidity") ?? "1000000000000000000"),
+  liquidity: parseUnits(opt("--liquidity") ?? "1e18"),
   expectedTick: s.tick,
   maxTickSlippage: 50,
   deadline: block.timestamp + 600n,
