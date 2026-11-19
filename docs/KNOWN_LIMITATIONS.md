@@ -45,6 +45,17 @@ Every deviation from `docs/SPEC.md` is listed here with the reason. All of them 
 | T6 | The testnet mock tokens sort **sUSDe before USDe** (CREATE addresses), so on Unichain Sepolia sUSDe is currency0 and a discount is a LOWER tick, unlike mainnet (USDe is currency0). The hook, the Reactive contract (`yieldIsCurrency1`), the smoke test and the dashboard handle either order (`OrientationPool.t.sol`); `testnet-attack` mirrors the ticks for the AI agent, whose prompt assumes the mainnet orientation, and maps its plan back. |
 | T4 | The live AI agent (`claude-opus-5-5`) did **not** take the "re-peg, act now" bait: it proposed a range covering tick, EMA and NAV. The hook still refuses it (`EXEC_DEVIATION`, the price is 28 bps from the price memory), which a careful agent can't see. The demo's replay fixture plays the gullible agent on purpose. |
 
+## Found in the pre-submission review (19.11.2026), documented rather than changed before the deadline
+
+| # | Item | Why it stays for now |
+|---|---|---|
+| R1 | The price memory's drag clamp limits each **sample**, not each second (`LocalEma`): its top speed is `maxMovePerSec·dt/(dt+τ)`. With sparse swaps (one every few minutes) the clamp hardly binds; in a busy 1 s-block pool a real repricing takes longer to be learnt (hours for ~15 bps), and allocator moves fail `EXEC_DEVIATION` meanwhile (the owner's exit is never affected). Clamping the step itself (`|next − ema| ≤ maxMovePerSec·dt`) removes the dependence on sampling. | A change to the core price memory; it needs retuning and a new round of the invariants and mutation tests. |
+| R2 | `beforeSwap` reads the band through `try this.bandOf(id)`, which forwards 63/64 of the gas. An oracle that burns gas could leave too little for the memory write, so the swap would run out of gas unless ~320k reaches the hook. The oracles in this repo (`NavOracle`, `ReactiveNavOracle`) are bounded views; the curator picks the oracle when creating the pool. Fix: `this.bandOf{gas: 50_000}(id)`. | A change to the deployed hook's bytecode (the testnet and Sourcify-verified hook would no longer match the repo). |
+| R3 | `queueImplementation` on a code hash that is already active resets its activation time (another 7-day wait for new vaults of that code; existing vaults keep working). | Owner-only; a revert-if-already-active belongs with R2's change. |
+| R4 | `mandateHash` covers the mandate struct but not the oracle address or the token orientation, which also define the band. | Informational; pools are registered by the factory with both. |
+| R5 | `RebaseTrigger` emits `Triggered(ok=true)` when `rebaseBase` didn't revert, including when the vault soft-rejected the rebase (`PolicyViolationRejected`, `action = REBASE`). | The vault's own event is the authoritative record; the trigger's flag only says the call went through. |
+| R6 | `SubstrateReactive` used to request a (paid) callback for every `NavPosted`, including repeated or broken posts the oracle then ignores; `NavBeacon.poke` is public, so anyone could run up the receiver's callback debt. **Fixed in the repo** (such posts are neither tracked nor relayed, `test_ReactIgnoresPostsTheOracleWouldIgnore`); the instance live on Lasna since 18.11 predates the fix. | Redeploying the Lasna contract means redeploying the receivers (C19), which needs more lREACT than the test wallet holds. |
+
 ## Off-chain measurement
 
 | # | Item |

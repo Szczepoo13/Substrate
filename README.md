@@ -45,6 +45,8 @@ In concentrated liquidity someone has to keep rebalancing LP ranges: market make
 | active value ≤ base value / 12 | r = 12 | oversized bets |
 | cooldown, no stacked ranges, cap, base coverage | 4 h, … | spam, bypasses |
 
+> **The guarantee** (ENFORCE pool, enforced in `SubstrateMandateHook._priceChecks` / `_checkActiveAdd` / `_checkValue`, fuzzed by invariants I3–I5). An allocator's active-range change is accepted only if, at that moment: the NAV oracle is fresh; the pool tick *t* is inside `[NAV − 10, NAV + 30)` bps; the last block's close is within **5 bps** of the price memory (compared in Q32.32, never rounded in the attacker's favour); *t* is within **10 bps** of that close (so *t* is within 15 bps of the memory); the new range `[L, U)` has `L ≤ min(t, ⌊EMA⌋, NAV) − 5` and `U > max(t, ⌈EMA⌉, NAV) + 5` with width 30–60; and after the change active value × 12 ≤ base value, base + active ≤ the vault cap, no second range is left behind, and 4 h have passed since the last change. Only curator-approved vaults of allowlisted code can add liquidity at all. The owner's withdrawal is never checked and always goes through.
+
 A rejection is a **soft reject**: the vault decodes the hook's `WrappedError → HookRejected(reason, values…)`, emits `PolicyViolationRejected` and the transaction succeeds. That's the on-chain receipt the dashboard shows. The **owner's exit never touches the oracle or the checks**: it works with a pushed price, a stale oracle, a revoked approval or a frozen allocator.
 
 ### Why a hook (and not just a vault): what exists, and what's different
@@ -100,7 +102,7 @@ python3 tools/mutation/mutate.py      # mutation run
 pnpm -r test                          # TS tests
 ```
 
-Gas (single-tx forge measurements, include cold storage): `setActive` ≈ 300k, `rebaseBase` ≈ 450k, owner `withdraw` 100% ≈ 136k. The first swap of a block pays the price-memory write; later swaps in the block don't.
+Gas. What every trader pays: `beforeSwap` costs **32.2k gas on the first swap of a block** (of which 18.3k reads the NAV band) and **4.1k on later swaps in the same block** (`forge test --mt test_GasBeforeSwapFirstVsLater --isolate -vvvv`). Allocator and owner operations (single-tx, cold storage included): `setActive` ≈ 300k, `rebaseBase` ≈ 450k, owner `withdraw` 100% ≈ 136k.
 
 ## Partner integrations
 

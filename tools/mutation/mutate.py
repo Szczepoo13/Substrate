@@ -99,6 +99,7 @@ MUTANTS = [
     ("reactive trigger: any caller, not the proxy", RT, "external onlyServiceProvider onlyCallbackSender(sender) {", "external onlyCallbackSender(sender) {"),
     ("reactive trigger: any reactive contract", RT, "external onlyServiceProvider onlyCallbackSender(sender) {", "external onlyServiceProvider {"),
     ("reactive trigger: non-vaults accepted", RT, "if (!factory.isVault(vault)) {", "if (false) {"),
+    ("reactive: relays posts the oracle ignores", RC, "            if (ts <= lastRateTs || rate < 1e9 || rate > 1e27) return;\n", "\n"),
     ("reactive: coverDebt pays nothing", RC, "        _coverDebt();\n", "\n"),
     ("reactive oracle: coverDebt pays nothing", RNO, "        _coverDebt();\n", "\n"),
     ("reactive trigger: coverDebt pays nothing", RT, "        _coverDebt();\n", "\n"),

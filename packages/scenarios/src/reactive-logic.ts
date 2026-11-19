@@ -42,8 +42,10 @@ export class ReactiveLogic {
   /** Events must be fed in chain order; use `sortEvents` first. */
   apply(e: ReactiveEvent): ReactiveCallback[] {
     if (e.kind === "nav") {
+      // a post the oracle would ignore is neither tracked nor relayed (every callback is paid for)
+      if (e.ts <= this.lastRateTs || e.rate < 10n ** 9n || e.rate > 10n ** 27n) return [];
       this.lastRate = this.cappedRate(e.rate, e.ts);
-      if (e.ts > this.lastRateTs) this.lastRateTs = e.ts;
+      this.lastRateTs = e.ts;
       return [{ kind: "receiveRate", rate: e.rate, ts: e.ts }];
     }
     if (e.kind === "rebased") {

@@ -102,8 +102,11 @@ contract SubstrateReactive is AbstractReactive {
     function react(LogRecord calldata log) external onlySystem {
         if (log.topic0 == NAV_POSTED_TOPIC && log.contractAddress == beacon && log.chainId == originChainId) {
             (uint256 rate, uint64 ts) = abi.decode(log.data, (uint256, uint64));
+            // a post the oracle would ignore (not newer, or out of range) is neither tracked nor relayed: NavBeacon.poke
+            // is public, and every callback is paid for
+            if (ts <= lastRateTs || rate < 1e9 || rate > 1e27) return;
             lastRate = cappedRate(rate, ts);
-            if (ts > lastRateTs) lastRateTs = ts;
+            lastRateTs = ts;
             _callback(navReceiver, abi.encodeWithSignature("receiveRate(address,uint256,uint64)", address(0), rate, ts));
         } else if (
             log.topic0 == SWAP_TOPIC && log.contractAddress == poolManager && log.chainId == destChainId

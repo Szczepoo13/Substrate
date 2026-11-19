@@ -253,6 +253,33 @@ contract ReactiveTest is LocalInfra {
         assertEq(n, 0);
     }
 
+    /// Judge-probe finding: NavBeacon.poke is open, and every NavPosted used to request a paid callback, even a
+    /// repeated or broken one the oracle then ignores. A post the oracle would ignore requests nothing and
+    /// doesn't move the contract's clock (which also kept its NAV in step with the oracle's).
+    function test_ReactIgnoresPostsTheOracleWouldIgnore() public {
+        uint64 ts = uint64(block.timestamp + 1 hours);
+        uint256 rate = rc.lastRate() + 1e12;
+        _react(_log(ORIGIN, address(beacon), rc.NAV_POSTED_TOPIC(), 0, abi.encode(rate, ts), 1));
+        uint64 clock = rc.lastRateTs();
+        uint256 kept = rc.lastRate();
+
+        vm.recordLogs();
+        _react(_log(ORIGIN, address(beacon), rc.NAV_POSTED_TOPIC(), 0, abi.encode(rate, ts), 2)); // the same post again
+        _react(_log(ORIGIN, address(beacon), rc.NAV_POSTED_TOPIC(), 0, abi.encode(rate, ts - 1), 3)); // an older one
+        _react(_log(ORIGIN, address(beacon), rc.NAV_POSTED_TOPIC(), 0, abi.encode(uint256(0), ts + 1), 4)); // a broken rate
+        _react(_log(ORIGIN, address(beacon), rc.NAV_POSTED_TOPIC(), 0, abi.encode(uint256(1e28), ts + 2), 5));
+        (, uint256 n) = _callbacks();
+        assertEq(n, 0, "no paid callback for a post the oracle ignores");
+        assertEq(rc.lastRateTs(), clock, "clock unchanged");
+        assertEq(rc.lastRate(), kept, "NAV unchanged");
+
+        // the next valid post is relayed as usual
+        vm.recordLogs();
+        _react(_log(ORIGIN, address(beacon), rc.NAV_POSTED_TOPIC(), 0, abi.encode(rate + 1, ts + 3), 6));
+        (, n) = _callbacks();
+        assertEq(n, 1);
+    }
+
     /// Code-review finding: the RVM must track the CAPPED rate the oracle stores, not the raw post.
     function test_ReactTracksCappedRate() public {
         uint256 r0 = rc.lastRate();
@@ -273,6 +300,9 @@ contract ReactiveTest is LocalInfra {
         (int24 nav,) = MandateLib.navTicks(rc.lastRate(), true);
         vm.recordLogs();
         _react(_swapLog(nav + 20, 100)); // far: nothing
+        (, uint256 far) = _callbacks();
+        assertEq(far, 0, "a swap 20 bps from NAV triggers nothing");
+        vm.recordLogs();
         _react(_swapLog(nav + 3, 101)); // near: trigger
         _react(_swapLog(nav, 105)); // within debounce: nothing
         _react(_swapLog(nav, 111)); // after debounce: trigger

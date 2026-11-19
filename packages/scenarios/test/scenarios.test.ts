@@ -27,6 +27,10 @@ test("reactive: NAV relay remembers the rate the oracle will store (capped, mono
   const r = new ReactiveLogic(params(), RATE, 1000n);
   const out = r.apply({ kind: "nav", block: 1n, idx: 0, rate: RATE + 1n, ts: 1000n + 86_400n });
   assert.deepEqual(out, [{ kind: "receiveRate", rate: RATE + 1n, ts: 1000n + 86_400n }], "the raw post is relayed");
+  // same as SubstrateReactive: a repeated, older or broken post is neither tracked nor relayed
+  assert.deepEqual(r.apply({ kind: "nav", block: 2n, idx: 0, rate: RATE + 1n, ts: 1000n + 86_400n }), [], "repeat ignored");
+  assert.deepEqual(r.apply({ kind: "nav", block: 3n, idx: 0, rate: 0n, ts: 2000n + 86_400n }), [], "broken rate ignored");
+  assert.equal(r.lastRateTs, 1000n + 86_400n, "clock unchanged");
   assert.equal(r.lastRate, RATE + 1n, "small growth accepted");
   // +3% a day later: capped at +0.1%, as SubstrateReactive.cappedRate / ReactiveNavOracle
   r.apply({ kind: "nav", block: 2n, idx: 0, rate: ((RATE + 1n) * 103n) / 100n, ts: 1000n + 2n * 86_400n });
