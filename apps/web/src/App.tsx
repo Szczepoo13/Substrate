@@ -15,6 +15,7 @@ import { StoryChart } from "@/components/StoryChart";
 import { Verdict } from "@/components/Verdict";
 import { Saved } from "@/components/Saved";
 import { Details } from "@/components/Details";
+import { Sweep } from "@/components/Sweep";
 import { Certificate } from "@/components/Certificate";
 import { IconButton } from "@/components/IconButton";
 import { OnTestnet } from "@/components/OnTestnet";
@@ -235,6 +236,7 @@ export default function App() {
                 <Details model={model} idx={at} />
               </Reveal>
             )}
+            {!stage && <Sweep />}
             {!stage && (
               <footer className="mt-12 text-xs text-muted">
                 Every number here is recomputed from on-chain logs and recorded holdings.
