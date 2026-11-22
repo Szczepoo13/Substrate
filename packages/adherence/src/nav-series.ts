@@ -2,6 +2,9 @@
  * A fair-value series for an L2 replay, read on Ethereum mainnet at the L2's timestamps (e.g. wstETH on Arbitrum is
  * priced by mainnet Lido's stEthPerToken). Output: [[unixTs, rateWei], ...] for incident-replay --nav file:<path>.
  *   tsx src/nav-series.ts --source wsteth --from-ts 1701713990 --to-ts 1704339395 --step 21600 --out data/navs/wsteth-2023-12.json
+ *   --source wsteth         Lido's staking rate (stEthPerToken): the fair value of the token
+ *   --source wsteth-market  staking rate x the market stETH/ETH feed (FeedNavOracle with a base, as on chain): where
+ *                           the market prices it
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -33,16 +36,22 @@ async function blockAt(ts: number, guess?: bigint): Promise<bigint> {
 }
 
 const lido = parseAbi(["function stEthPerToken() view returns (uint256)"]);
+const feedAbi = parseAbi(["function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)"]);
 const WSTETH = "0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0";
-if (SOURCE !== "wsteth") throw new Error("--source wsteth is the one supported so far");
+const STETH_ETH = "0x86392dC19c0b719886221c78AB11eb8Cf5c52812"; // Chainlink "STETH / ETH", 18 decimals
+if (SOURCE !== "wsteth" && SOURCE !== "wsteth-market") throw new Error("--source wsteth | wsteth-market");
 const out: [number, string][] = [];
 let guess: bigint | undefined;
 for (let ts = FROM; ts <= TO + STEP; ts += STEP) {
   const t = Math.min(ts, TO);
   const b = await blockAt(t, guess);
   guess = b + BigInt(STEP / 12);
-  const r = await client.readContract({ address: WSTETH, abi: lido, functionName: "stEthPerToken", blockNumber: b });
-  out.push([t, (r as bigint).toString()]);
+  let r = (await client.readContract({ address: WSTETH, abi: lido, functionName: "stEthPerToken", blockNumber: b })) as bigint;
+  if (SOURCE === "wsteth-market") {
+    const [, answer] = (await client.readContract({ address: STETH_ETH, abi: feedAbi, functionName: "latestRoundData", blockNumber: b })) as readonly [bigint, bigint, bigint, bigint, bigint];
+    r = (r * answer) / 10n ** 18n; // = FeedNavOracle(feed, base) on chain
+  }
+  out.push([t, r.toString()]);
   if (t === TO) break;
 }
 mkdirSync(dirname(OUT), { recursive: true });

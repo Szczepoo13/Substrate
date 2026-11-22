@@ -32,7 +32,7 @@ copy(join(root, "packages/agent/data/injection.json"), join(pub, "data/injection
 // Mandate Replay: a real pool's most active LPs through the hook's rules (packages/adherence/src/lp-replay.ts)
 for (const f of ["lp-replay-wsteth.json", "lp-replay-wsteth-exec1-intra1.json"]) copy(join(root, "packages/adherence/data", f), join(pub, "data", f));
 // a real exploit replayed (packages/adherence/src/incident-replay.ts, make incidents)
-for (const f of ["gamma-gdai-dai", "gamma-camelot-usdt-usdce", "gamma-ramses-usdc-usdce", "gamma-camelot-wsteth-weth"])
+for (const f of ["gamma-gdai-dai", "gamma-camelot-usdt-usdce", "gamma-ramses-usdc-usdce", "gamma-camelot-wsteth-weth", "gamma-camelot-wsteth-weth-market"])
   copy(join(root, "packages/adherence/data/incidents", `${f}.json`), join(pub, "data/incidents", `${f}.json`));
 // the playground's world (contracts/test/unit/Playground.t.sol, PLAYGROUND_DUMP=1): the real bytecode + storage
 for (const f of ["playground-world.json", "playground-state.json"]) copy(join(root, "contracts/deployments", f), join(pub, "playground", f));

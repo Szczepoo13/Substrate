@@ -1,0 +1,125 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.26;
+
+import {LocalInfra} from "../utils/MandateFixture.sol";
+import {FeedNavOracle, IPriceFeed} from "../../src/FeedNavOracle.sol";
+import {INavOracle} from "../../src/interfaces/INavOracle.sol";
+import {MockERC20Plain} from "../../src/mocks/MockERC20Plain.sol";
+import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
+import {PoolId, PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
+
+/// a Chainlink / RedStone push feed whose answer and update time the test sets
+contract MockFeed is IPriceFeed {
+    uint8 public immutable decimals;
+    int256 public answer;
+    uint256 public updatedAt;
+    bool public broken;
+
+    constructor(uint8 d, int256 a, uint256 t) {
+        decimals = d;
+        (answer, updatedAt) = (a, t);
+    }
+
+    function set(int256 a, uint256 t) external {
+        (answer, updatedAt) = (a, t);
+    }
+
+    function breakIt() external {
+        broken = true;
+    }
+
+    function latestRoundData() external view returns (uint80, int256, uint256, uint256, uint80) {
+        require(!broken, "feed down");
+        return (1, answer, updatedAt, updatedAt, 1);
+    }
+}
+
+/// a base reference (e.g. a staking rate) with a settable rate
+contract MockBase is INavOracle {
+    uint256 public rate;
+    uint64 public lastUpdate;
+
+    constructor(uint256 r, uint64 t) {
+        (rate, lastUpdate) = (r, t);
+    }
+
+    function set(uint256 r, uint64 t) external {
+        (rate, lastUpdate) = (r, t);
+    }
+
+    function update() external {}
+}
+
+/// @notice FeedNavOracle: a RedStone / Chainlink push feed as a mandate pool's reference price, no hook change.
+contract FeedNavOracleTest is LocalInfra {
+    using PoolIdLibrary for PoolKey;
+
+    function test_FeedPriceIsTheRate() public {
+        MockFeed f = new MockFeed(8, 1.0005e8, block.timestamp);
+        FeedNavOracle o = new FeedNavOracle(f, INavOracle(address(0)), 0);
+        assertEq(o.rate(), 1.0005e18, "8-decimal answer scaled to 1e18");
+        assertEq(o.lastUpdate(), block.timestamp, "as fresh as the feed");
+        vm.warp(block.timestamp + 60);
+        f.set(0.999e8, block.timestamp);
+        o.update();
+        assertEq(o.rate(), 0.999e18, "a market feed follows the market down too");
+    }
+
+    /// wstETH/WETH: the staking rate x the market stETH/ETH price
+    function test_BaseTimesFeed() public {
+        MockBase b = new MockBase(1.15e18, uint64(block.timestamp));
+        MockFeed f = new MockFeed(18, 0.9965e18, block.timestamp - 100);
+        FeedNavOracle o = new FeedNavOracle(f, b, 0);
+        assertEq(o.rate(), uint256(1.15e18) * 0.9965e18 / 1e18, "rate = base x feed");
+        assertEq(o.lastUpdate(), block.timestamp - 100, "as fresh as the older of the two");
+    }
+
+    function test_UnusableAnswersAreIgnoredNeverStored() public {
+        MockFeed f = new MockFeed(8, 1e8, block.timestamp);
+        FeedNavOracle o = new FeedNavOracle(f, INavOracle(address(0)), 0);
+        vm.warp(block.timestamp + 60);
+        f.set(0, block.timestamp);
+        o.update();
+        assertEq(o.rate(), 1e18, "a zero answer is ignored");
+        f.set(-5, block.timestamp);
+        o.update();
+        assertEq(o.rate(), 1e18, "a negative answer is ignored");
+        f.breakIt();
+        o.update(); // a reverting feed doesn't revert the caller (the vault calls update before every move)
+        assertEq(o.rate(), 1e18);
+    }
+
+    function test_OptionalGrowthCap() public {
+        MockFeed f = new MockFeed(18, 1e18, block.timestamp);
+        FeedNavOracle o = new FeedNavOracle(f, INavOracle(address(0)), 1e15); // 0.1% a day
+        vm.warp(block.timestamp + 1 days);
+        f.set(1.05e18, block.timestamp);
+        o.update();
+        assertEq(o.rate(), 1.001e18, "a 5% jump is let in at 0.1% a day");
+    }
+
+    /// The real hook, unchanged, on a new pool whose reference is the feed: the band sits on the feed's price, and a
+    /// feed older than the mandate's maxOracleAge makes it stale (the hook then refuses moves; exits never read it).
+    function test_HookUsesTheFeedUnchanged() public {
+        MockERC20Plain asset = new MockERC20Plain("Wrapped Ether", "WETH");
+        MockERC20Plain lst = new MockERC20Plain("Wrapped staked ETH", "wstETH");
+        factory.setToken(address(asset), true);
+        factory.setToken(address(lst), true);
+        MockFeed f = new MockFeed(18, 1.15e18, block.timestamp); // ETH per wstETH, market
+        FeedNavOracle o = new FeedNavOracle(f, INavOracle(address(0)), 0);
+        vm.prank(curator);
+        (PoolKey memory k,) = factory.createMandatePool(address(asset), address(lst), demoMandate(), o);
+        PoolId id = k.toId();
+
+        (int24 lo, int24 hi, int24 nav, bool fresh) = enforceHook.bandOf(id);
+        assertTrue(fresh);
+        assertGt(hi, lo);
+        assertTrue(nav >= lo && nav < hi, "the band is built around the feed's price");
+        // ~1398 ticks = ln(1.15)/ln(1.0001), on whichever side the token order puts it
+        assertApproxEqAbs(nav < 0 ? -nav : nav, int24(1398), 1);
+
+        vm.warp(block.timestamp + 2 days); // the feed stops updating
+        (,,, fresh) = enforceHook.bandOf(id);
+        assertFalse(fresh, "a feed older than maxOracleAge is stale: the hook fails closed for allocator moves");
+    }
+}

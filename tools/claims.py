@@ -31,6 +31,8 @@ CLAIMS = [
      ["test_TimelockedImplementation", "test_CloneOfOtherImplRejected"]),
     ("Only Reactive's callback proxy can set NAV or trigger rebases", ["test_ReactiveReceiverAuth", "test_ReactOnlyFromSystem"]),
     ("NAV growth is capped per day; a zero or absurd NAV is ignored", ["test_DonationCapped", "test_ZeroNavIgnored"]),
+    ("A push price feed (RedStone, Chainlink) can be a pool's reference with no hook change; a stale or broken feed fails closed",
+     ["test_HookUsesTheFeedUnchanged", "test_UnusableAnswersAreIgnoredNeverStored"]),
 ]
 
 ROOT = Path(__file__).resolve().parent.parent

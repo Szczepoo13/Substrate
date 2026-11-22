@@ -14,7 +14,8 @@ interface Incident {
   incident: { moves: number; refused: number; transactions: { tick?: number; navTick?: number }[] };
   ordinary: { moves: number; heldBack: number };
 }
-const INCIDENTS = ["gamma-gdai-dai", "gamma-camelot-usdt-usdce", "gamma-ramses-usdc-usdce", "gamma-camelot-wsteth-weth"];
+/** wstETH/WETH with the market reference (staking rate x the stETH/ETH feed, FeedNavOracle); the NAV-only run is in the note */
+const INCIDENTS = ["gamma-gdai-dai", "gamma-camelot-usdt-usdce", "gamma-ramses-usdc-usdce", "gamma-camelot-wsteth-weth-market"];
 
 /** the four Gamma vaults hit on 04.01.2024, replayed (packages/adherence/src/incident-replay.ts) */
 function useIncidents() {
@@ -158,8 +159,9 @@ export function Studies() {
       )}
       {inc && (
         <p className="mt-2 max-w-3xl text-xs leading-relaxed text-muted">
-          Note: on wstETH/WETH the market priced stETH 0.3–0.4% under its staking rate, which a band around NAV alone doesn't know; that pair wants a market
-          price feed as its reference, which the hook takes without a change. On gDAI/DAI the held moves are one 3-hour stretch with the pool 68 bps under NAV.
+          Note: wstETH/WETH uses the market price as its reference (Lido's staking rate × the stETH/ETH feed, which a RedStone or Chainlink feed provides on
+          chain through FeedNavOracle, no hook change). With the staking rate alone 20 of 70 were held: the pool sat 26–40 bps under it, at the band's edge.
+          On gDAI/DAI the held moves are one 3-hour stretch with the pool 68 bps under NAV.
         </p>
       )}
       {L && (
