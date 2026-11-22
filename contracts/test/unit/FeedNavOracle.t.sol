@@ -3,6 +3,7 @@ pragma solidity ^0.8.26;
 
 import {LocalInfra} from "../utils/MandateFixture.sol";
 import {FeedNavOracle, IPriceFeed} from "../../src/FeedNavOracle.sol";
+import {RedStoneAdapterFeed, IRedStoneMultiFeedAdapter} from "../../src/RedStoneAdapterFeed.sol";
 import {INavOracle} from "../../src/interfaces/INavOracle.sol";
 import {MockERC20Plain} from "../../src/mocks/MockERC20Plain.sol";
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
@@ -31,6 +32,20 @@ contract MockFeed is IPriceFeed {
     function latestRoundData() external view returns (uint80, int256, uint256, uint256, uint80) {
         require(!broken, "feed down");
         return (1, answer, updatedAt, updatedAt, 1);
+    }
+}
+
+/// RedStone's multi-feed adapter, one value per data feed id
+contract MockRedStoneAdapter is IRedStoneMultiFeedAdapter {
+    mapping(bytes32 => uint256) public value;
+    mapping(bytes32 => uint256) public at;
+
+    function set(bytes32 id, uint256 v, uint256 t) external {
+        (value[id], at[id]) = (v, t);
+    }
+
+    function getLastUpdateDetails(bytes32 id) external view returns (uint256, uint256, uint256) {
+        return (at[id] * 1000, at[id], value[id]);
     }
 }
 
@@ -96,6 +111,25 @@ contract FeedNavOracleTest is LocalInfra {
         f.set(1.05e18, block.timestamp);
         o.update();
         assertEq(o.rate(), 1.001e18, "a 5% jump is let in at 0.1% a day");
+    }
+
+    /// RedStone's adapter read by id (a tokenized fund's NAV, 8 decimals) through the shim, then FeedNavOracle
+    function test_RedStoneAdapterById() public {
+        MockRedStoneAdapter ad = new MockRedStoneAdapter();
+        bytes32 id = bytes32("syrupUSDC_FUNDAMENTAL");
+        ad.set(id, 1.19444889e8, block.timestamp - 300);
+        RedStoneAdapterFeed f = new RedStoneAdapterFeed(ad, id, 8);
+        (, int256 answer,, uint256 updatedAt,) = f.latestRoundData();
+        assertEq(answer, 1.19444889e8);
+        assertEq(updatedAt, block.timestamp - 300, "the block time of the adapter's last update");
+        FeedNavOracle o = new FeedNavOracle(f, INavOracle(address(0)), 0);
+        assertEq(o.rate(), 1.19444889e18, "the fund's NAV as the pool's reference");
+        ad.set(id, uint256(type(int256).max) + 1, block.timestamp);
+        vm.expectRevert(bytes("value"));
+        f.latestRoundData();
+        vm.warp(block.timestamp + 60);
+        o.update(); // a reverting read is no data, never a revert for the vault
+        assertEq(o.rate(), 1.19444889e18);
     }
 
     /// The real hook, unchanged, on a new pool whose reference is the feed: the band sits on the feed's price, and a
