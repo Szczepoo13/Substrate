@@ -165,7 +165,7 @@ It doesn't stop swaps from being sandwiched (traders can always trade); it stops
 
 ## Tests
 
-**125 Foundry tests** (unit, mainnet fork with real sUSDe/USDe and DAI/sDAI, the playground's pinned verdicts), including **6 invariants** (handler with attacks, 256 runs × 60 calls) · **70/70 targeted mutants killed** (`docs/MUTATION.md`, Reactive contracts included) · **TypeScript tests** for the KPIs, the agent, the Reactive logic and the in-browser EVM matching Foundry.
+**126 Foundry tests** (unit, mainnet fork with real sUSDe/USDe and DAI/sDAI, the playground's pinned verdicts), including **6 invariants** (handler with attacks, 256 runs × 60 calls) · **70/70 targeted mutants killed** (`docs/MUTATION.md`, Reactive contracts included) · **TypeScript tests** for the KPIs, the agent, the Reactive logic and the in-browser EVM matching Foundry.
 
 <details>
 <summary>What each suite covers</summary>
@@ -174,7 +174,7 @@ It doesn't stop swaps from being sandwiched (traders can always trade); it stops
 |---|---|---|
 | Headline | same-block push, multi-block drag with coverage, one-sided range, owner exit always, shadow executes. Run on mock infra **and** on mainnet forks with real sUSDe/USDe and DAI/sDAI | 15 |
 | Named + unit | every reason code, admission, timelock, decoding, rotation (incl. cooldown-bypass guard), migration, donation cap, both token orders, Reactive auth + flows + callback gas + capped-NAV parity, zero-NAV guard, gas, the playground's pinned verdicts, the attack sweep, the red team's edge paths (extreme NAV rates, rebase past a stale active, base stacking, rotation after revocation), the known limitations R8–R10 pinned as they behave today, gas next to a hookless pool, 200 random scenes, a push price feed (RedStone / Chainlink) as a pool's reference | 99 |
-| Spike and live feed | WrappedError shape, canonical PoolManager on fork, orientation, block control; `FeedNavOracle` on the live stETH/ETH feed, alone and × Lido's staking rate | 5 |
+| Spike and live feed | WrappedError shape, canonical PoolManager on fork, orientation, block control; `FeedNavOracle` on live feeds: RedStone's BTC push feed next to Chainlink's (agree within 1%), the stETH/ETH feed alone and × Lido's staking rate | 6 |
 | Invariants | I1 only owner moves inventory out · I2 owner withdraw always succeeds · I3 `beforeSwap` never reverts · I4 accepted adds contain tick/EMA/NAV and passed price checks · I5 active ≤ base / r · I6 `OWNER_EXIT` never authorises an add. Handler with attacks, oracle failure, rogue code; 256 runs × 60 calls | 6 |
 | **Mutation testing** | 70 targeted mutants (each removes or flips one safety rule; hook, vault, oracle, factory, Reactive): **70/70 killed** (`docs/MUTATION.md`) | 70 |
 | TypeScript | KPIs, $ blocked, TickMath port, backtest engine, the Mandate Replay engine against the bytecode (parity), agent, agent server, preflight, Reactive decision logic, fee math, the in-browser EVM against Foundry, recordings | 64 |
@@ -182,7 +182,7 @@ It doesn't stop swaps from being sandwiched (traders can always trade); it stops
 </details>
 
 ```bash
-cd contracts && forge test            # 125 tests incl. fork and invariants (MAINNET_RPC_URL, default public drpc)
+cd contracts && forge test            # 126 tests incl. fork and invariants (MAINNET_RPC_URL, default public drpc)
 python3 tools/mutation/mutate.py      # mutation run
 pnpm -r test                          # TS tests
 ```

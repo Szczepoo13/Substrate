@@ -50,7 +50,7 @@ Optional live beat (if you run the agent with your key): "With a real Claude cal
 
 ## 4:20–4:50 Proof it holds
 
-- Terminal: `forge test`: 125 tests including a mainnet fork with real sUSDe/USDe; invariants I1–I6 (owner can always exit, swaps never blocked, …); **70/70 mutants killed**.
+- Terminal: `forge test`: 126 tests including a mainnet fork with real sUSDe/USDe; invariants I1–I6 (owner can always exit, swaps never blocked, …); **70/70 mutants killed**.
 - "Testnet: Unichain Sepolia + Reactive Lasna": show the addresses / tx hashes once deployed (README "Testnet").
 - Close: repo link + "Substrate Mandate Hook".
 
