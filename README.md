@@ -3,7 +3,7 @@
 **Try it, no install:** [dashboard and playground](https://szczepoo13.github.io/Substrate/?view=play) · **Built for** UHI11, *Active Management & Curation* · **Partner:** Reactive Network (live)
 
 Token projects hand their liquidity to market makers, bots and now AI agents. Today the pool accepts any rebalance they make, even onto a price an attacker pushed one block earlier.
-Substrate is a Uniswap v4 hook that checks every liquidity move against the project's rules (the **mandate**) and refuses the bad ones. Swaps are never blocked, and the owner can always withdraw.
+Substrate is a Uniswap v4 hook that checks every liquidity move against the project's rules (the **mandate**) and refuses the bad ones **before they execute** (penalty designs charge the curator afterwards; here the bad move never happens). Swaps are never blocked, and the owner can always withdraw.
 The hook remembers where the price has been trading, so *push in block N, rebalance in block N+1* is refused: the two-block pattern that same-block TWAP checks miss.
 An unprotected **twin** pool runs exactly the same moves, so what the hook saves is measured in real balances, not modelled.
 **Live on Unichain Sepolia:** an attacker pushed the price, a real Claude agent proposed a careful range anyway, and the hook **rejected it on chain** ([tx](https://sepolia.uniscan.xyz/tx/0x50535f7763329527c3c16d73d457bb11b2e43c012e38c244ac91693f12601f1e)) while the twin executed it ([tx](https://sepolia.uniscan.xyz/tx/0x231ff7de9df0f0c8b3a0b75d8d42edc238301b46b619975e470fa7a3b2392d61)). Reactive Network brought the fair value (NAV) over from Ethereum in **3 seconds**.
@@ -95,6 +95,7 @@ Guarding a rebalance with a price check is not new, and Substrate doesn't claim 
 |---|---|---|---|---|
 | Charm `maxTwapDeviation`, Beefy CLM "calm period", ICHI spot-vs-TWAP | inside one vault, v3 oracle | that vault | depends on the TWAP window; ICHI's check fires only for same-block observations | no |
 | Arrakis Modular (executor, cooldown, max deviation; NAV gate for yield-bearing assets) | one vendor's manager | that manager's vaults | yes, against an external oracle | no |
+| Penalty / bond designs (the curator may make the move, then pays the depositors' cost, priced off spot or a deep pool's TWAP) | after the fact | the curator's bond | the cost is charged later, not prevented | the penalty is the measure |
 | Permissioned-pool hooks (e.g. Predicate) | the pool | gate **who** may trade or LP | no price state | no |
 | Policy-gate hooks from earlier cohorts (e.g. Satisfy) | the pool | rule checks in `beforeAddLiquidity` | no price state; rejections revert | no |
 | NAV-aware fee hooks (e.g. YieldAware, reads sUSDe's ERC-4626 rate) | the pool | traders, through the fee | n/a: changes fees, doesn't gate moves | no |
