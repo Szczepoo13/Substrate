@@ -11,7 +11,7 @@ import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 /// @notice Study A: the push-then-rebalance attack swept over push size and range width, on the real bytecode.
 ///         Each scene: the attacker pushes both pools (block N); the allocator re-centres a range of width `w` on
 ///         the pushed price, sized at the mandate's own cap (block N+1); the attacker swaps back to NAV through it
-///         (block N+2). Measured per pool: the vault's value change at NAV and the attacker's PnL.
+///         (block N+2). Measured per pool: the vault's value change at NAV (fees included) and the attacker's PnL.
 ///         `SWEEP=1 forge test --mt test_SweepWrite` writes deployments/sweep.json for the dashboard.
 contract SweepTest is LocalInfra {
     struct Scene {
@@ -45,8 +45,10 @@ contract SweepTest is LocalInfra {
         return int256(usde.balanceOf(trader) + susde.balanceOf(trader) * _rate() / 1e18);
     }
 
+    /// vault holdings incl. owed fees, in USD at the exact NAV, the same way the trader is valued (USDe is currency0)
     function _vaultUsd(MandateVault v) internal view returns (int256) {
-        return int256(_vaultValueAtNav(v) * _rate() / 1e18);
+        (uint256 t0, uint256 t1) = _vaultTokensWithFees(v);
+        return int256(t0 + t1 * oracle.rate() / 1e18);
     }
 
     function _swapTo(PoolKey memory key, int24 tick) internal returns (int256 pnl) {
@@ -117,10 +119,12 @@ contract SweepTest is LocalInfra {
         return [int24(12), 30, 60];
     }
 
-    /// What the sweep backs: on the protected pool the attack never pays, whatever the push or the range; and every
-    /// attack that pays on the unprotected twin is refused on the protected pool, which comes out ahead of its twin.
-    /// (Not claimed: that a refusal never costs anything. A wide, harmless re-centre refused after a small push can
-    /// leave the protected vault a few dollars behind its twin: that is the cost of the rule, and sweep.json shows it.)
+    /// What the sweep backs: on the protected pool the attack never pays, whatever the push or the range; every
+    /// attack that pays on the unprotected twin is refused on the protected pool, which comes out ahead of its twin;
+    /// and the protected vault never ends behind its twin. Values at the exact NAV with every fee counted, owed or
+    /// collected (`_vaultTokensWithFees`): each vault is its pool's only LP, so it loses exactly what the attacker
+    /// makes. (Before 22.11 owed fees were left out, which made a twin that had poked its positions look a few
+    /// dollars better; docs/KNOWN_LIMITATIONS.md M6.) The cost to honest allocators is measured in Seeds.t.sol.
     function test_SweepAttackNeverPaysOnTheProtectedPool() public {
         int24[8] memory pushes = _pushes();
         int24[3] memory widths = _widths();
@@ -132,6 +136,7 @@ contract SweepTest is LocalInfra {
                     assertFalse(sc.approved, "a profitable attack is refused");
                     assertGt(sc.protectedUsd, sc.twinUsd, "and the protected vault comes out ahead");
                 }
+                assertGe(sc.protectedUsd, sc.twinUsd, "the protected vault never ends behind its twin");
             }
         }
     }

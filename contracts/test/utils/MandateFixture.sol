@@ -20,7 +20,8 @@ import {NavOracle} from "../../src/NavOracle.sol";
 import {IMandateHook} from "../../src/interfaces/IMandateHook.sol";
 import {IMandateVault} from "../../src/interfaces/IMandateVault.sol";
 import {INavOracle} from "../../src/interfaces/INavOracle.sol";
-import {Mandate, Plan, Snapshot, Reason} from "../../src/libraries/MandateTypes.sol";
+import {Mandate, Plan, Snapshot, Reason, Salts} from "../../src/libraries/MandateTypes.sol";
+import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
 import {PolicyLib} from "../../src/libraries/PolicyLib.sol";
 import {SwapHelper} from "../../src/test-only/SwapHelper.sol";
 import {MockUSDe} from "../../src/mocks/MockUSDe.sol";
@@ -273,6 +274,29 @@ abstract contract MandateFixture is Test {
         (uint256 t0, uint256 t1) = _vaultTokens(v);
         (,, int24 navTick,) = v.hook().bandOf(v.poolId());
         return t1 + PolicyLib.toToken1(TickMath.getSqrtPriceAtTick(navTick), t0);
+    }
+
+    /// @notice Tokens a vault controls, **including the fees its positions earned and haven't collected yet**.
+    ///         Studies compare a protected vault with its twin: an executed move pokes the positions and collects
+    ///         their fees, a refused one doesn't, so without the owed fees the side that moved looks richer by the
+    ///         fees it happened to collect. With them, a vault that is its pool's only LP changes by exactly minus
+    ///         what the traders made (Seeds.t.sol checks this to a cent).
+    function _vaultTokensWithFees(MandateVault v) internal view returns (uint256 t0, uint256 t1) {
+        (t0, t1) = _vaultTokens(v);
+        (uint256 b0, uint256 b1) = _owedFees(v, v.baseL(), v.baseU(), Salts.BASE);
+        (uint256 a0, uint256 a1) = _owedFees(v, v.activeL(), v.activeU(), Salts.ACTIVE);
+        t0 += b0 + a0;
+        t1 += b1 + a1;
+    }
+
+    function _owedFees(MandateVault v, int24 l, int24 u, bytes32 salt) internal view returns (uint256 f0, uint256 f1) {
+        (uint128 liq, uint256 last0, uint256 last1) = pm.getPositionInfo(v.poolId(), address(v), l, u, salt);
+        if (liq == 0) return (0, 0);
+        (uint256 g0, uint256 g1) = pm.getFeeGrowthInside(v.poolId(), l, u);
+        unchecked {
+            f0 = FullMath.mulDiv(g0 - last0, liq, 1 << 128);
+            f1 = FullMath.mulDiv(g1 - last1, liq, 1 << 128);
+        }
     }
 
     /// @notice Total tokens a vault controls right now (idle + positions at the current price).
