@@ -67,6 +67,26 @@ No upgradeability: contracts are immutable; vaults are EIP-1167 clones of a fixe
 - Mutation testing: 70 targeted mutants (hook, vault, oracle, factory, Reactive contracts), **70/70 killed** (`docs/MUTATION.md`).
 - Four rounds of code review, findings fixed (cooldown bypass via rotation, zero-NAV brick, RVM/oracle NAV parity, …).
 - Live testnet: deployed and source-verified on Sourcify (Unichain Sepolia, Sepolia, Lasna); smoke test on chain.
+- Static analysis with Slither (below) and a red-team pass on items B1–B9 (`test/unit/RedTeam.t.sol`, `docs/KNOWN_LIMITATIONS.md` R8–R10).
+
+### Static analysis: Slither 0.11.6 (22.11.2026)
+
+`slither . --filter-paths "lib/|test/|script/|src/test-only|src/mocks" --exclude-dependencies` in `contracts/`: 82 contracts, 102 detectors, **0 High**, 79 results, each reviewed:
+
+| Detector (impact) | # | Assessment |
+|---|---|---|
+| unused-return (Medium) | 17 | Tuple reads that use only some fields (`getSlot0`, `getPositionInfo`, `bandOf`), `initialize`'s tick, and `modifyLiquidity`/`unlock` results: the vault settles every currency delta at the end of `unlock` (§2), not from the return value. No finding. |
+| divide-before-multiply (Medium) | 5 | `_capBase` / `_capActive` scale liquidity down to the ratio and cap with headroom; rounding down only asks for less liquidity than the hook allows (C7). Intended. |
+| incorrect-equality (Medium) | 5 | Compares `block.number`, zero liquidity and timestamps, not balances an outsider can move. False positive. |
+| reentrancy-no-eth (Medium) | 3 | `_rebalance`/`_rebase` run inside the canonical PoolManager's `unlock`, behind `nonReentrant` entry points; `SubstrateReactive.react` writes after a call to Reactive's system contract, and `react` itself is `onlySystem`. No reentrant path. |
+| uninitialized-local (Medium) | 4 | Deliberate zero values (`Ctx` filled field by field, `reason = 0` = approved, `needed = false`). False positive. |
+| timestamp (Low) | 13 | Cooldowns, oracle age, EMA steps: time is the rule, not a randomness source. A validator's few seconds of drift can't move a check by a meaningful amount (cooldown 4 h, oracle age 24 h). |
+| missing-zero-check (Low) | 7 | Constructor, `initialize` and `wire` parameters (owner, factory, allocator, vault implementation), passed by the deployer or by the factory (`msg.sender` as the vault owner). A zero allocator only means nobody can rebalance until the owner sets one. |
+| reentrancy-events (Low) | 4 | Events emitted after calls into the project's own contracts (`registerPool`, `initialize`, `resetCooldown`, `rebaseBase`). Order of logs only. |
+| events-access, events-maths, calls-loop (Low) | 3 | `MandateVault.initialize` sets owner and allocator without its own event (the factory emits `VaultCreated`); `SubstrateReactive.react` updates its NAV copy without an event (it runs in the RVM); the Reactive constructor subscribes per vault in a loop at deploy time. Informational. |
+| unindexed-event-address, naming-convention, assembly, var-read-using-this (Info/Opt.) | 18 | Style; `this.bandOf` is the deliberate external self-call `try` needs (R2). |
+
+Aderyn was not run in this pass.
 
 ## 8. Not done / out of scope
 

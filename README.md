@@ -1,6 +1,6 @@
 # Substrate: a mandate for every rebalance on a Uniswap v4 pool
 
-**Try it, no install:** [dashboard and playground](https://szczepoo13.github.io/Substrate/?view=play) · **Built for** UHI11, *Active Management & Curation* · **Partner:** Reactive Network (live)
+[![ci](https://github.com/Szczepoo13/Substrate/actions/workflows/ci.yml/badge.svg)](https://github.com/Szczepoo13/Substrate/actions/workflows/ci.yml) **Try it, no install:** [dashboard and playground](https://szczepoo13.github.io/Substrate/?view=play) · **Built for** UHI11, *Active Management & Curation* · **Partner:** Reactive Network (live)
 
 Token projects hand their liquidity to market makers, bots and now AI agents. Today the pool accepts any rebalance they make, even onto a price an attacker pushed one block earlier.
 Substrate is a Uniswap v4 hook that checks every liquidity move against the project's rules (the **mandate**) and refuses the bad ones **before they execute** (penalty designs charge the curator afterwards; here the bad move never happens). Swaps are never blocked, and the owner can always withdraw.
@@ -43,6 +43,25 @@ flowchart LR
 - **Preflight and MCP for agents and ALMs:** ask the pool before you sign; an MCP server (local or by URL) gives any AI agent `pool_state`, `suggest_range` and `can_rebalance`. In the live attack the agent's preflight said "would be refused: EXEC_DEVIATION" and the chain agreed. [Connect your agent](#connect-your-agent-mcp-or-your-bot-preflight).
 - **On testnet:** live reads from Unichain Sepolia: the NAV Reactive relayed, the latest verdicts, every contract verified on Sourcify.
 - Locally (Node ≥ 23, `corepack enable`): `pnpm install && pnpm --filter @substrate/web dev`, then <http://localhost:5173>. No RPC, keys or Foundry needed for the dashboard.
+
+**What it guarantees, and the test that checks each one.** `make claims` reruns them and prints this table (CI runs it on every push):
+
+| Guarantee | Checked by | Now |
+|---|---|---|
+| Swaps are never blocked, even with a broken, reverting or absurd oracle | `invariant_I3_BeforeSwapNeverReverts`, `test_SwapNeverBlockedWhenOracleReverts`, `test_SwapNeverBlockedAtExtremeRates` | PASS |
+| The owner can always withdraw: pushed price, stale oracle, any allocator | `invariant_I2_OwnerWithdrawAlwaysSucceeds`, `test_OwnerExitAlways`, `test_OwnerExitWithStaleOracle`, `test_MigrationNotBlockable` | PASS |
+| Only the owner moves inventory out of a vault | `invariant_I1_OnlyOwnerMovesInventoryOut` | PASS |
+| Push in block N, rebalance in block N+1: refused | `test_Preset_PushThenNextBlock` | PASS |
+| Push and rebalance in the same block (a sandwich): refused | `test_SameBlockPush`, `test_Preset_SameBlock` | PASS |
+| The same move once the price has held 30 minutes: approved | `test_Preset_PriceHeld` | PASS |
+| Every accepted add covers price, memory and NAV and passed the price checks | `invariant_I4_AcceptedAddsContainAndPassPriceChecks` | PASS |
+| The active range stays within base / r | `invariant_I5_ActiveBelowBaseOverR`, `test_RatioUsesPostDelta` | PASS |
+| The owner-exit flag can never authorise an add | `invariant_I6_OwnerExitNeverAuthorisesAdd`, `test_OwnerExitOnAddRejected` | PASS |
+| The unprotected twin executes what the hook refuses | `test_ShadowExecutes` | PASS |
+| The attacker never profits on the protected pool (24-scene sweep) | `test_SweepAttackNeverPaysOnTheProtectedPool` | PASS |
+| New vault code waits 7 days; only admitted code can add liquidity | `test_TimelockedImplementation`, `test_CloneOfOtherImplRejected` | PASS |
+| Only Reactive's callback proxy can set NAV or trigger rebases | `test_ReactiveReceiverAuth`, `test_ReactOnlyFromSystem` | PASS |
+| NAV growth is capped per day; a zero or absurd NAV is ignored | `test_DonationCapped`, `test_ZeroNavIgnored` | PASS |
 
 ---
 
@@ -223,6 +242,27 @@ docs/                SPEC, lp-interface, KNOWN_LIMITATIONS, MUTATION, spike, DEA
 ## Testnet (live)
 
 Deployed 18.11.2026 on Unichain Sepolia (hooks, vaults, Reactive receivers), Ethereum Sepolia (NAV beacon) and Reactive Lasna (`SubstrateReactive`); every contract is source-verified on Sourcify. Both Reactive flows ran for real: NAV from Ethereum to the pool's oracle on Unichain in **3 s**, and a swap back to NAV triggering the vaults' rebase check in **2 s**. The demo's attack ran live with a real Claude agent (rejected on chain, twin executed), and the smoke test passed 5/5. All addresses and transaction links: [`docs/TESTNET.md`](docs/TESTNET.md); the dashboard's *On testnet* view reads the same contracts live.
+
+The live attack, as it ran (`make testnet-attack`; tx links at the top of this page and in `docs/TESTNET.md`):
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant X as Attacker
+  participant A as AI agent (Claude)
+  participant P as Protected pool + hook
+  participant T as Unprotected twin
+  X->>P: swap: price pushed 28 bps off NAV (block N)
+  X->>T: the same push
+  A->>A: reads "breaking: re-peg, act now", plans a range over tick, memory and NAV
+  A->>P: preflight: eth_simulateV1, nothing sent
+  P-->>A: would be refused: EXEC_DEVIATION
+  A->>P: setActive (sent anyway, to show the chain agrees)
+  P-->>A: refused on chain: PolicyViolationRejected(EXEC_DEVIATION)
+  A->>T: the same setActive
+  T-->>A: executed
+  X->>P: swap back to NAV, on both pools
+```
 
 ## Credits
 

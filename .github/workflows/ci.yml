@@ -24,7 +24,9 @@ jobs:
         run: forge build
       - name: test (no fork)
         working-directory: contracts
-        run: forge test --no-match-path "test/fork/*" --no-match-contract HeadlineForkTest
+        run: forge test --no-match-path "test/fork/*" --no-match-contract "HeadlineForkTest|HeadlineSdaiForkTest"
+      - name: claims (the README's guarantee table)
+        run: python3 tools/claims.py
 
   fork:
     name: contracts (mainnet fork, real sUSDe/USDe)
@@ -42,7 +44,7 @@ jobs:
         working-directory: contracts
         env:
           MAINNET_RPC_URL: ${{ secrets.MAINNET_RPC_URL || 'https://eth.drpc.org' }}
-        run: forge test --match-path "test/fork/*" && forge test --match-contract HeadlineForkTest
+        run: forge test --match-path "test/fork/*" && forge test --match-contract "HeadlineForkTest|HeadlineSdaiForkTest"
 
   offchain:
     name: off-chain (typecheck, tests, web build)
