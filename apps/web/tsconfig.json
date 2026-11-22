@@ -15,5 +15,5 @@
     "baseUrl": ".",
     "paths": { "@/*": ["src/*"], "@adh/*": ["../../packages/adherence/src/*"] }
   },
-  "include": ["src", "test", "vite.config.ts", "../../packages/adherence/src/types.ts", "../../packages/adherence/src/report-types.ts", "../../packages/adherence/src/logsource.ts"]
+  "include": ["src", "test", "scripts/**/*.ts", "vite.config.ts", "../../packages/adherence/src/types.ts", "../../packages/adherence/src/report-types.ts", "../../packages/adherence/src/logsource.ts"]
 }

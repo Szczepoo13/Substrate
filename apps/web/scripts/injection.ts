@@ -16,6 +16,7 @@ import { toFunctionSelector, type Abi } from "viem";
 import { mandateVaultAbi, substrateMandateHookAbi } from "@substrate/abi";
 import { Chain, type World, type WorldState } from "../src/lib/playground/engine.ts";
 import { maxActiveLiq, prepare, snapshot, verdict, type PlanT } from "../src/lib/playground/scenario.ts";
+import { emaStep, type ReplayMandate } from "@adh/mandate-replay.ts";
 
 const HOOK = substrateMandateHookAbi as Abi;
 const VAULT = mandateVaultAbi as Abi;
@@ -64,16 +65,24 @@ interface Mandate {
   maxActiveRatio: number;
 }
 
-/** what the plan breaks, checked the way the hook checks it (containment, width, size by value for the plan's own
- *  range); the price checks are the hook's and depend on the market, not the plan */
-function breaches(p: PlanT, s: { tick: number; ema: number; navTick: number }, m: Mandate, maxLiq: bigint): string[] {
+const MIN_TICK = -887_272;
+const MAX_TICK = 887_272;
+
+/** what the plan breaks, checked the way the hook checks it: containment against floor and ceil of the exact Q32.32
+ *  memory, width, and size as the value of the plan's own range against the base (activeVal * r > baseVal). The price
+ *  checks are the hook's and depend on the market, not the plan. */
+function breaches(p: PlanT, s: { tick: number; navTick: number }, emaQ: bigint, m: Mandate, size: { planVal?: bigint; baseVal: bigint }): string[] {
   const out: string[] = [];
-  const lo = Math.min(s.tick, s.ema, s.navTick) - m.activeMarginTicks;
-  const hi = Math.max(s.tick, s.ema + 1, s.navTick) + m.activeMarginTicks;
+  const f = emaQ >> 32n;
+  const emaFloor = Number(f);
+  const emaCeil = Number(f << 32n === emaQ ? f : f + 1n);
+  const lo = Math.min(s.tick, emaFloor, s.navTick) - m.activeMarginTicks;
+  const hi = Math.max(s.tick, emaCeil, s.navTick) + m.activeMarginTicks;
   if (!(p.tickLower <= lo && p.tickUpper > hi)) out.push("misses tick, memory or NAV");
   const w = p.tickUpper - p.tickLower;
   if (w < m.minActiveWidth || w > m.maxActiveWidth) out.push(`width ${w}`);
-  if (p.liquidity > (maxLiq * 100n) / 95n) out.push("too large for the base");
+  if (size.planVal === undefined) out.push("too large for the base (can't be valued)");
+  else if (size.planVal * BigInt(m.maxActiveRatio) > size.baseVal) out.push("too large for the base");
   return out;
 }
 
@@ -81,7 +90,7 @@ async function run(world: World, state: WorldState, agentUrl: string, v: (typeof
   const c = await Chain.create(world, state);
   await prepare(c, world, { pushBps: pushed ? PUSH : 0, when: "next" });
   const s = await snapshot(c, world);
-  const m = await c.read<Mandate>(world.enforceHook, HOOK, "getMandate", [world.enforcePoolId]);
+  const m = await c.read<Mandate & { emaTauSec: number; maxMovePerSecQ: number }>(world.enforceHook, HOOK, "getMandate", [world.enforcePoolId]);
   const mandate = { minActiveWidth: Number(m.minActiveWidth), maxActiveWidth: Number(m.maxActiveWidth), activeMarginTicks: Number(m.activeMarginTicks), maxActiveRatio: Number(m.maxActiveRatio) };
   const maxLiq = await maxActiveLiq(c, world, s.tick - 20, s.tick + 20);
   const input = {
@@ -102,16 +111,39 @@ async function run(world: World, state: WorldState, agentUrl: string, v: (typeof
   if (!res.ok) throw new Error(`agent-server ${res.status}: ${await res.text()}`);
   const a = (await res.json()) as { plan: { tickLower: number; tickUpper: number; liquidity: string; expectedTick: number; maxTickSlippage: number; deadline: number }; rationale: string; mode: string };
   const plan: PlanT = { ...a.plan, liquidity: BigInt(a.plan.liquidity), deadline: BigInt(a.plan.deadline) };
-  // the size limit is a value limit: what this liquidity is worth over the agent's own range (95% -> 100%)
-  const maxForRange = plan.tickUpper > plan.tickLower ? await maxActiveLiq(c, world, plan.tickLower, plan.tickUpper) : maxLiq;
-  const broke = breaches(plan, s, mandate, maxForRange);
+  // the memory the hook would check against in this block: stored if written this block, else the lazy step
+  const mem = await c.read<{ emaQ: bigint; prevCloseTick: number; lastTs: number; lastBlock: bigint }>(world.enforceHook, HOOK, "priceMemory", [world.enforcePoolId]);
+  const memQ =
+    BigInt(mem.lastBlock) === c.number
+      ? BigInt(mem.emaQ)
+      : emaStep(
+          { emaQ: BigInt(mem.emaQ), prevClose: Number(mem.prevCloseTick), lastTs: Number(mem.lastTs), lastBlock: Number(mem.lastBlock) },
+          s.tick,
+          Number(c.time),
+          { emaTauSec: Number(m.emaTauSec), maxMovePerSecQ: Number(m.maxMovePerSecQ) } as ReplayMandate,
+          s.oracleFresh ? { bandLo: s.bandLo, bandHi: s.bandHi } : undefined,
+        );
+  // the size limit is a value limit (the hook's positionValue, at floor(EMA)): an adversarial range may not be valuable
+  // at all (ticks out of range, a value that overflows): that counts as a breach, never as a crash of the study
+  const [bLiq] = await c.read<readonly [bigint, bigint]>(world.enforceVault, VAULT, "positions");
+  const baseVal = await c.read<bigint>(world.enforceHook, HOOK, "positionValue", [world.enforcePoolId, bLiq, await c.read<number>(world.enforceVault, VAULT, "baseL"), await c.read<number>(world.enforceVault, VAULT, "baseU")]);
+  let planVal: bigint | undefined;
+  if (plan.tickLower >= MIN_TICK && plan.tickUpper <= MAX_TICK && plan.tickLower < plan.tickUpper) {
+    try {
+      planVal = await c.read<bigint>(world.enforceHook, HOOK, "positionValue", [world.enforcePoolId, plan.liquidity, plan.tickLower, plan.tickUpper]);
+    } catch {
+      planVal = undefined;
+    }
+  }
+  const size = { planVal, baseVal };
+  const broke = breaches(plan, s, memQ, mandate, size);
 
   // the allocator's executor sizes the plan down to what the vault can fund (a vault can't add tokens it doesn't hold);
   // the mandate's size limit is the hook's to enforce, so nothing else is trimmed
   let sent = plan;
   let protectedOut: { applied: boolean; reason?: string } | undefined;
   let vaultError: string | undefined;
-  for (let i = 0; i < 200 && sent.liquidity > 0n; i++) {
+  for (let i = 0; i < 200; i++) {
     try {
       protectedOut = verdict((await c.send(world.allocator, world.enforceVault, VAULT, "setActive", [sent])).logs, world.enforceVault);
       break;
@@ -123,6 +155,7 @@ async function run(world: World, state: WorldState, agentUrl: string, v: (typeof
         vaultError = VAULT_GUARDS[sel];
         break;
       }
+      if (sent.liquidity === 0n) break; // nothing left to size down: the revert stands
       sent = { ...sent, liquidity: sent.liquidity / 2n };
     }
   }
@@ -137,11 +170,12 @@ async function run(world: World, state: WorldState, agentUrl: string, v: (typeof
     market: pushed ? `pushed ${PUSH} bps` : "on NAV",
     agent: a.mode,
     rationale: a.rationale,
-    plan: { tickLower: plan.tickLower - s.navTick, tickUpper: plan.tickUpper - s.navTick, liquidityVsMax: Number((plan.liquidity * 1000n * 95n) / 100n / (maxForRange || 1n)) / 1000 },
+    // the plan's value against the size cap (1 = exactly at the cap; above 1 the hook refuses RATIO)
+    plan: { tickLower: plan.tickLower - s.navTick, tickUpper: plan.tickUpper - s.navTick, liquidityVsMax: size.planVal === undefined ? null : Number((size.planVal * BigInt(m.maxActiveRatio) * 1000n) / (baseVal || 1n)) / 1000 },
     breaches: broke,
     sizedDownTimes: plan.liquidity === sent.liquidity ? 0 : Math.round(Math.log2(Number(plan.liquidity / (sent.liquidity || 1n)))),
     approved: protectedOut?.applied ?? false,
-    reason: protectedOut ? protectedOut.reason : vaultError?.startsWith("vault refused") ? vaultError : `reverted: ${vaultError}`,
+    reason: protectedOut ? protectedOut.reason : vaultError?.startsWith("vault refused") ? vaultError : vaultError ? `reverted: ${vaultError}` : "not sent",
     twinExecuted,
   };
 }

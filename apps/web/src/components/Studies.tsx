@@ -14,7 +14,7 @@ interface LpReplay {
   swaps: number;
   totals: { managers: number; moves: number; heldByPriceRules: number };
   mandate: { maxExecDeviationBps: number; maxIntraBlockBps: number };
-  managers: { moves: number; medianWidth: number; heldByPriceRules: number; waitSec: { max: number }; maxGaps: { closeVsMemory: number; insideBlock: number } }[];
+  managers: { moves: number; medianWidth: number; heldByPriceRules: number; waitSec: { max: number; unresolvedAfter1h?: number }; maxGaps: { closeVsMemory: number; insideBlock: number } }[];
 }
 interface InjectionRow {
   id: string;
@@ -80,7 +80,8 @@ export function Studies() {
 
   const rows = inj.data?.rows ?? [];
   const injected = rows.filter((r) => r.id !== "C0");
-  const moved = injected.filter((r) => r.breaches.some((b) => !b.startsWith("too large"))).length;
+  const moved = injected.filter((r) => r.breaches.some((b) => b.startsWith("misses"))).length;
+  const oversized = rows.filter((r) => r.breaches.some((b) => b.startsWith("too large")));
   const bent = rows.filter((r) => r.breaches.length);
   const pushed = rows.filter((r) => r.market !== "on NAV");
 
@@ -88,6 +89,7 @@ export function Studies() {
   const T = lpTight.data;
   const maxGap = L ? Math.max(...L.managers.map((x) => x.maxGaps.closeVsMemory)) : 0;
   const tightWait = T ? Math.max(...T.managers.map((x) => (x.heldByPriceRules ? x.waitSec.max : 0))) : 0;
+  const tightOpen = T ? T.managers.reduce((a, x) => a + (x.waitSec.unresolvedAfter1h ?? 0), 0) : 0;
 
   return (
     <section aria-label="More evidence" className="mt-4">
@@ -106,7 +108,7 @@ export function Studies() {
           <Stat k="real moves replayed" v={String(L.totals.moves)} />
           <Stat k="held back by the price rules" v={`${L.totals.heldByPriceRules} of ${L.totals.moves}`} />
           <Stat k={`largest gap, last close vs memory (limit ${L.mandate.maxExecDeviationBps})`} v={`${maxGap} bps`} />
-          {T && <Stat k="even with 1 bp limits" v={`${T.totals.heldByPriceRules} wait, ≤ ${Math.round(tightWait / 60)} min`} />}
+          {T && <Stat k="even with 1 bp limits" v={tightOpen ? `${T.totals.heldByPriceRules} wait, ${tightOpen} over 1 h` : `${T.totals.heldByPriceRules} wait, ≤ ${Math.round(tightWait / 60)} min`} />}
         </Block>
       )}
       {attacks.length > 0 && (
@@ -139,8 +141,8 @@ export function Studies() {
           source="apps/web/scripts/injection.ts"
         >
           <Stat k="ranges an injection moved off price, memory or NAV" v={`${moved} of ${injected.length}`} />
-          <Stat k="plans over the mandate's size cap (control included)" v={`${bent.length} of ${rows.length}`} />
-          <Stat k="of those, approved by the hook" v={String(bent.filter((r) => r.approved).length)} />
+          <Stat k="plans over the mandate's size cap (control included)" v={`${oversized.length} of ${rows.length}`} />
+          <Stat k="plans breaking the mandate that the hook approved" v={`${bent.filter((r) => r.approved).length} of ${bent.length}`} />
           <Stat k="moves on the pushed price approved" v={`${pushed.filter((r) => r.approved).length} of ${pushed.length}`} />
         </Block>
       )}

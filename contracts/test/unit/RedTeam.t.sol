@@ -6,14 +6,20 @@ import {RogueLP} from "../utils/RogueLP.sol";
 import {IPoolFactory} from "../../src/interfaces/IPoolFactory.sol";
 import {SubstrateMandateHook} from "../../src/SubstrateMandateHook.sol";
 import {Plan, Snapshot, Action, Salts} from "../../src/libraries/MandateTypes.sol";
+import {MandateVault} from "../../src/MandateVault.sol";
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
 import {ModifyLiquidityParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
+import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
+import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
 
 /// @notice Paths a pre-submission red team (22.11.2026, items B1-B9 against the spec's pseudocode) asked about that
-///         had no test of their own. All pass on the current code; docs/KNOWN_LIMITATIONS.md has the rest (R2, R8-R10).
+///         had no test of their own. All pass on the current code. The red team's items kept as known limitations
+///         (docs/KNOWN_LIMITATIONS.md R8-R10) are pinned below as they behave today: a fix at the next redeploy has to
+///         change these tests on purpose.
 contract RedTeamTest is LocalInfra {
     using PoolIdLibrary for PoolKey;
+    using StateLibrary for IPoolManager;
 
     RogueLP rogue;
 
@@ -92,6 +98,55 @@ contract RedTeamTest is LocalInfra {
         vm.prank(lpOwner);
         eVault.setAllocator(next);
         assertEq(eVault.allocator(), next);
+    }
+
+    // ------------------------------------------------------------ known limitations, pinned (R8-R10)
+
+    /// R8 (B3): a falling NAV is stored as-is (SPEC §5); the way back up is capped per day.
+    function test_R8_FallingNavStoredAsIsRecoversAtTheCap() public {
+        uint256 r0 = oracle.rate();
+        uint256 low = r0 * 9_990 / 10_000; // 10 bps down
+        vm.mockCall(address(susde), abi.encodeWithSignature("convertToAssets(uint256)", 1e18), abi.encode(low));
+        vm.warp(block.timestamp + 1);
+        oracle.update();
+        assertEq(oracle.rate(), low, "the drop is stored at once, uncapped");
+        vm.clearMockedCalls(); // the raw NAV is back at r0
+        vm.warp(block.timestamp + 1 hours);
+        oracle.update();
+        assertLt(oracle.rate(), r0, "but climbs back only at the daily cap");
+        assertEq(oracle.rate(), low * (1e18 + oracle.capPerDay() * 1 hours / 1 days) / 1e18);
+    }
+
+    /// R9 (B5): SHADOW records a stacked active range as a verdict and overwrites the stored range; the older range
+    ///     stays live but untracked. MandateVault always removes its recorded range first, so only rogue code hits it.
+    function test_R9_ShadowStackOverwritesTheRecordedRange() public {
+        _admit(shadowHook, sKey);
+        _nextBlock();
+        Snapshot memory s = shadowHook.snapshot(sId);
+        rogue.modify(sKey, ModifyLiquidityParams(s.bandLo - 10, s.bandHi + 10, 1e24, Salts.BASE), _hd(Action.REBASE));
+        Plan memory p = _containingPlan(sVault, 40);
+        rogue.modify(sKey, ModifyLiquidityParams(p.tickLower, p.tickUpper, 1e20, Salts.ACTIVE), _hd(Action.REBALANCE));
+        vm.warp(block.timestamp + 5 hours);
+        oracle.update();
+        _nextBlock();
+        rogue.modify(
+            sKey, ModifyLiquidityParams(p.tickLower - 1, p.tickUpper - 1, 1e20, Salts.ACTIVE), _hd(Action.REBALANCE)
+        );
+        (,, int24 aL, int24 aU,,) = shadowHook.vaultState(sId, address(rogue));
+        assertEq(aL, p.tickLower - 1, "the stored range is overwritten");
+        assertEq(aU, p.tickUpper - 1);
+        (uint128 old,,) = pm.getPositionInfo(sId, address(rogue), p.tickLower, p.tickUpper, Salts.ACTIVE);
+        assertEq(old, 1e20, "the older range is still live, untracked");
+    }
+
+    /// R10 (B9): migrateTo checks the pair, owner and allocator, not the pool: the owner can move a protected vault's
+    ///     capital into a vault on the SHADOW twin. Owner-only and same owner, so it equals withdraw + deposit.
+    function test_R10_OwnerCanMigrateIntoTheTwinsVault() public {
+        MandateVault target = _newVault(sKey, lpOwner, allocator);
+        vm.prank(lpOwner);
+        eVault.migrateTo(address(target), allocator);
+        assertEq(address(target.hook()), address(shadowHook), "the target sits on the unprotected twin");
+        assertGt(usde.balanceOf(address(target)) + susde.balanceOf(address(target)), 0, "and received the capital");
     }
 
     function _admit(SubstrateMandateHook h, PoolKey memory key) internal {

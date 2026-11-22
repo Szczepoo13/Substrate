@@ -41,7 +41,8 @@
       "waitSec": {
         "median": 372,
         "p90": 372,
-        "max": 372
+        "max": 372,
+        "unresolvedAfter1h": 0
       },
       "passPriceRefusedByRangeRules": 69,
       "maxGaps": {
@@ -65,7 +66,8 @@
       "waitSec": {
         "median": 108,
         "p90": 108,
-        "max": 108
+        "max": 108,
+        "unresolvedAfter1h": 0
       },
       "passPriceRefusedByRangeRules": 55,
       "maxGaps": {
@@ -89,7 +91,8 @@
       "waitSec": {
         "median": 372,
         "p90": 372,
-        "max": 372
+        "max": 372,
+        "unresolvedAfter1h": 0
       },
       "passPriceRefusedByRangeRules": 37,
       "maxGaps": {
@@ -113,7 +116,8 @@
       "waitSec": {
         "median": 108,
         "p90": 108,
-        "max": 108
+        "max": 108,
+        "unresolvedAfter1h": 0
       },
       "passPriceRefusedByRangeRules": 36,
       "maxGaps": {
@@ -137,7 +141,8 @@
       "waitSec": {
         "median": 372,
         "p90": 372,
-        "max": 372
+        "max": 372,
+        "unresolvedAfter1h": 0
       },
       "passPriceRefusedByRangeRules": 27,
       "maxGaps": {
@@ -161,7 +166,8 @@
       "waitSec": {
         "median": 108,
         "p90": 108,
-        "max": 108
+        "max": 108,
+        "unresolvedAfter1h": 0
       },
       "passPriceRefusedByRangeRules": 32,
       "maxGaps": {
@@ -183,7 +189,8 @@
       "waitSec": {
         "median": 0,
         "p90": 0,
-        "max": 0
+        "max": 0,
+        "unresolvedAfter1h": 0
       },
       "passPriceRefusedByRangeRules": 16,
       "maxGaps": {
@@ -207,7 +214,8 @@
       "waitSec": {
         "median": 456,
         "p90": 456,
-        "max": 456
+        "max": 456,
+        "unresolvedAfter1h": 0
       },
       "passPriceRefusedByRangeRules": 12,
       "maxGaps": {

@@ -15,7 +15,7 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import type { Hex } from "viem";
-import { loadPoolData, TOPIC } from "./lp-data.ts";
+import { loadPoolData, poolTokens, SUSDE, TOPIC, WSTETH } from "./lp-data.ts";
 import { actionsByTx, replayRun, type ReplayEvent, type ReplayMandate } from "./mandate-replay.ts";
 
 const args = process.argv.slice(2);
@@ -68,8 +68,11 @@ const pctile = (xs: number[], p: number) => {
 async function main() {
   const d = await loadPoolData(POOL, NAV, DAYS, RPC);
   const tsOf = (b: number) => d.refTs - (d.refBlock - b) * 12;
-  // wstETH (0x7f39...) sorts before WETH: the yield token is currency0 there, so a discount is a LOWER tick
-  const yieldIsCurrency1 = NAV !== "wsteth";
+  // which side the yield token is on decides which way a discount moves the tick: read it from the pool
+  const [token0, token1] = d.token0 && d.token1 ? [d.token0, d.token1] : await poolTokens(POOL, RPC);
+  const yieldToken = (NAV === "wsteth" ? WSTETH : SUSDE).toLowerCase();
+  if (token0.toLowerCase() !== yieldToken && token1.toLowerCase() !== yieldToken) throw new Error(`the pool's tokens (${token0}, ${token1}) don't include the ${NAV} NAV's token`);
+  const yieldIsCurrency1 = token1.toLowerCase() === yieldToken;
 
   const swaps: ReplayEvent[] = [];
   const moves: { owner: string; block: number; ts: number; tx: string; logIndex: number; tickLower: number; tickUpper: number; delta: bigint }[] = [];
@@ -126,7 +129,8 @@ async function main() {
     const run2 = replayRun(sortEvents([...base, ...probes]), M, { yieldIsCurrency1, init, checkValue: false, checkStructure: false });
     const firstPass = new Map<number, number>();
     for (const p of run2.probes) if (!p.reason && !firstPass.has(p.id)) firstPass.set(p.id, p.ts);
-    const waits = held.map((m, id) => (firstPass.has(id) ? firstPass.get(id)! - m.ts : 3600));
+    const waits = held.flatMap((m, id) => (firstPass.has(id) ? [firstPass.get(id)! - m.ts] : []));
+    const unresolved = held.length - waits.length; // still held back an hour later
 
     const reasons: Record<string, number> = {};
     for (const m of held) reasons[m.price!] = (reasons[m.price!] ?? 0) + 1;
@@ -139,7 +143,7 @@ async function main() {
       heldByPriceRules: held.length,
       heldPct: pct(held.length, all.length),
       byReason: reasons,
-      waitSec: { median: pctile(waits, 0.5), p90: pctile(waits, 0.9), max: waits.length ? Math.max(...waits) : 0 },
+      waitSec: { median: pctile(waits, 0.5), p90: pctile(waits, 0.9), max: waits.length ? Math.max(...waits) : 0, unresolvedAfter1h: unresolved },
       passPriceRefusedByRangeRules: all.filter((m) => !m.price && m.range).length,
       // how close the moves came to the price rules (ticks ~ bps): the largest gap seen at a move
       maxGaps: { closeVsMemory: Math.max(0, ...all.map((m) => m.execGap)), priceVsNav: Math.max(0, ...all.map((m) => m.navGap)), insideBlock: Math.max(0, ...all.map((m) => m.intra)) },
@@ -171,7 +175,7 @@ async function main() {
   console.log("| manager | moves | median width | held back by the price rules | why | wait (median / p90 / max) | refused by the range rules |");
   console.log("|---|---|---|---|---|---|---|");
   for (const r of results) {
-    console.log(`| \`${r.owner.slice(0, 10)}…\` | ${r.moves} | ${r.medianWidth} | ${r.heldByPriceRules} (${r.heldPct}%) | ${Object.entries(r.byReason).map(([k, n]) => `${k} ${n}`).join(", ") || "–"} | ${r.heldByPriceRules ? `${fmt(r.waitSec.median)} / ${fmt(r.waitSec.p90)} / ${fmt(r.waitSec.max)}` : "–"} | ${r.passPriceRefusedByRangeRules} |`);
+    console.log(`| \`${r.owner.slice(0, 10)}…\` | ${r.moves} | ${r.medianWidth} | ${r.heldByPriceRules} (${r.heldPct}%) | ${Object.entries(r.byReason).map(([k, n]) => `${k} ${n}`).join(", ") || "–"} | ${r.heldByPriceRules ? `${fmt(r.waitSec.median)} / ${fmt(r.waitSec.p90)} / ${fmt(r.waitSec.max)}${r.waitSec.unresolvedAfter1h ? `, ${r.waitSec.unresolvedAfter1h} still held after 1 h` : ""}` : "–"} | ${r.passPriceRefusedByRangeRules} |`);
   }
   console.log(`\nall: ${moveCount} moves, ${heldCount} (${out.totals.heldPct}%) held back by the price rules -> data/${file}`);
 }

@@ -186,12 +186,18 @@ export function replayRun(events: ReplayEvent[], m: ReplayMandate, o: ReplayOpti
     if (!v) vaults.set(owner, (v = { baseL: 0, baseU: 0, activeL: 0, activeU: 0, lastActiveChange: 0 }));
     return v;
   };
-  const rateOk = () => rate >= 10n ** 9n && rate <= 10n ** 27n;
+  const validRate = (r: bigint) => r >= 10n ** 9n && r <= 10n ** 27n;
+  const rateOk = () => validRate(rate);
+  // the hook's bandOf reverts on such a rate; the oracles never store one (C17), so a replay can't start from one
+  if (!validRate(rate)) throw new Error(`initial NAV rate ${rate} outside [1e9, 1e27]`);
   const fresh = (ts: number) => lastUpdate >= ts || ts - lastUpdate <= m.maxOracleAgeSec;
   const out: ReplayVerdict[] = [];
 
   for (const e of events) {
     if (e.kind === "nav") {
+      // NavOracle / ReactiveNavOracle ignore a raw rate outside [1e9, 1e27] (NavIgnored, C17): it never becomes the
+      // stored NAV, so every band below is computed from a valid rate
+      if (!validRate(e.rate)) continue;
       rate = e.rate;
       lastUpdate = e.ts;
       continue;

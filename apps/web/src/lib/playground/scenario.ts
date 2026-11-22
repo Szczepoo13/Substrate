@@ -24,6 +24,7 @@ export interface Snap {
   navTick: number;
   bandLo: number;
   bandHi: number;
+  oracleFresh: boolean;
 }
 
 /** a point of the price memory's path, for the animation (seconds since the push) */
@@ -76,6 +77,7 @@ export async function snapshot(c: Chain, w: World): Promise<Snap> {
     navTick: Number(s.navTick),
     bandLo: Number(s.bandLo),
     bandHi: Number(s.bandHi),
+    oracleFresh: Boolean(s.oracleFresh),
   };
 }
 

@@ -54,7 +54,15 @@ export function Term({ k, children, className }: { k: TermKey; children: ReactNo
           setFocus(false);
           setPinned(false);
         }}
-        onClick={() => setPinned((o) => !o)}
+        onClick={() => {
+          // a second click (or tap) closes the card even while the pointer and focus are still on the word
+          if (pinned) {
+            setPinned(false);
+            setHover(false);
+            setFocus(false);
+            ref.current?.blur();
+          } else setPinned(true);
+        }}
         onKeyDown={(e) => e.key === "Escape" && (setPinned(false), setFocus(false), setHover(false))}
         className={cn(
           "inline cursor-help underline decoration-dotted decoration-[1.5px] underline-offset-[3px] [decoration-color:color-mix(in_oklab,currentColor_55%,transparent)]",

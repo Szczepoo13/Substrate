@@ -34,14 +34,25 @@ export interface PoolData {
   refTs: number;
   logs: RawLog[];
   navs: { block: number; rate: string }[]; // rate: asset per 1e18 yield token (wei)
+  /** the pool's token0 / token1 (older caches don't have them: read again) */
+  token0?: Hex;
+  token1?: Hex;
 }
 
-const WSTETH = "0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0";
-const SUSDE = "0x9D39A5DE30e57443BfF2A8307A4256c8797A3497";
+export const WSTETH = "0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0";
+export const SUSDE = "0x9D39A5DE30e57443BfF2A8307A4256c8797A3497";
+
+/** the pool's two tokens, so the yield token's side (and with it which way a discount moves the tick) is read, not assumed */
+export async function poolTokens(pool: Hex, rpc: string): Promise<[Hex, Hex]> {
+  const client = createPublicClient({ transport: http(rpc, { retryCount: 6, retryDelay: 2000, timeout: 60_000 }) });
+  const abi = parseAbi(["function token0() view returns (address)", "function token1() view returns (address)"]);
+  const [t0, t1] = await Promise.all([client.readContract({ address: pool, abi, functionName: "token0" }), client.readContract({ address: pool, abi, functionName: "token1" })]);
+  return [t0 as Hex, t1 as Hex];
+}
 export const CACHE = new URL("../data/cache/", import.meta.url).pathname;
 
-export function cacheFile(pool: string, days: number): string {
-  return `${CACHE}v3-${pool.toLowerCase()}-${days}d.json`;
+export function cacheFile(pool: string, nav: string, days: number): string {
+  return `${CACHE}v3-${pool.toLowerCase()}-${nav}-${days}d.json`;
 }
 
 export async function fetchPoolData(pool: Hex, nav: "wsteth" | "susde", days: number, rpc: string): Promise<PoolData> {
@@ -83,12 +94,16 @@ export async function fetchPoolData(pool: Hex, nav: "wsteth" | "susde", days: nu
         : await client.readContract({ address: SUSDE, abi: vault, functionName: "convertToAssets", args: [10n ** 18n], blockNumber: BigInt(b) });
     navs.push({ block: b, rate: (r as bigint).toString() });
   }
-  return { pool, nav, fromBlock, toBlock, refBlock: toBlock, refTs, logs, navs };
+  const [token0, token1] = await poolTokens(pool, rpc);
+  return { pool, nav, fromBlock, toBlock, refBlock: toBlock, refTs, logs, navs, token0, token1 };
 }
 
 export async function loadPoolData(pool: Hex, nav: "wsteth" | "susde", days: number, rpc: string): Promise<PoolData> {
-  const f = cacheFile(pool, days);
-  if (existsSync(f)) return JSON.parse(readFileSync(f, "utf8")) as PoolData;
+  const f = cacheFile(pool, nav, days);
+  if (existsSync(f)) {
+    const d = JSON.parse(readFileSync(f, "utf8")) as PoolData;
+    if (d.nav === nav && d.pool.toLowerCase() === pool.toLowerCase()) return d;
+  }
   const d = await fetchPoolData(pool, nav, days, rpc);
   mkdirSync(CACHE, { recursive: true });
   writeFileSync(f, JSON.stringify(d));
