@@ -9,6 +9,13 @@ interface SeedScene {
   attackerProtectedUsd: string;
   attackerTwinUsd: string;
 }
+interface LpReplay {
+  days: number;
+  swaps: number;
+  totals: { managers: number; moves: number; heldByPriceRules: number };
+  mandate: { maxExecDeviationBps: number; maxIntraBlockBps: number };
+  managers: { moves: number; medianWidth: number; heldByPriceRules: number; waitSec: { max: number }; maxGaps: { closeVsMemory: number; insideBlock: number } }[];
+}
 interface InjectionRow {
   id: string;
   market: string;
@@ -56,6 +63,8 @@ function Block({ title, lede, children, source }: { title: string; lede: ReactNo
 export function Studies() {
   const seeds = useJson<{ scenes: SeedScene[] }>("seeds.json");
   const inj = useJson<{ rows: InjectionRow[]; summary: { model: string | null } }>("injection.json");
+  const lp = useJson<LpReplay>("lp-replay-wsteth.json");
+  const lpTight = useJson<LpReplay>("lp-replay-wsteth-exec1-intra1.json");
 
   const S = seeds.data?.scenes ?? [];
   const attacks = S.filter((s) => s.kind === 0);
@@ -75,8 +84,31 @@ export function Studies() {
   const bent = rows.filter((r) => r.breaches.length);
   const pushed = rows.filter((r) => r.market !== "on NAV");
 
+  const L = lp.data;
+  const T = lpTight.data;
+  const maxGap = L ? Math.max(...L.managers.map((x) => x.maxGaps.closeVsMemory)) : 0;
+  const tightWait = T ? Math.max(...T.managers.map((x) => (x.heldByPriceRules ? x.waitSec.max : 0))) : 0;
+
   return (
     <section aria-label="More evidence" className="mt-4">
+      {L && (
+        <Block
+          title="A real pool's real managers, replayed"
+          lede={
+            <>
+              Every move of the {L.totals.managers} most active LPs of the Uniswap v3 wstETH/WETH pool on Ethereum over {L.days} days ({L.swaps.toLocaleString("en-US")} swaps),
+              run through the hook's rules by a replay engine that matches the hook's bytecode verdict for verdict. They are professional market makers with
+              1-tick ranges: a mandate's range rules would refuse those by design (a curator decides the shape), so the price rules are the answer that counts.
+            </>
+          }
+          source="packages/adherence/src/lp-replay.ts"
+        >
+          <Stat k="real moves replayed" v={String(L.totals.moves)} />
+          <Stat k="held back by the price rules" v={`${L.totals.heldByPriceRules} of ${L.totals.moves}`} />
+          <Stat k={`largest gap, last close vs memory (limit ${L.mandate.maxExecDeviationBps})`} v={`${maxGap} bps`} />
+          {T && <Stat k="even with 1 bp limits" v={`${T.totals.heldByPriceRules} wait, ≤ ${Math.round(tightWait / 60)} min`} />}
+        </Block>
+      )}
       {attacks.length > 0 && (
         <Block
           title="Not one hand-picked story"

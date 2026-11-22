@@ -1,0 +1,209 @@
+{
+  "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
+  "nav": "wsteth",
+  "days": 30,
+  "fromBlock": 26254838,
+  "toBlock": 26470838,
+  "swaps": 13217,
+  "note": "block timestamps approximated at 12 s per block; moves in the price memory's first hour not scored; the NFT position manager (many users) left out",
+  "mandate": {
+    "maxDiscountBps": 30,
+    "premiumTolBps": 10,
+    "maxExecDeviationBps": 2,
+    "maxIntraBlockBps": 3,
+    "minActiveWidth": 10,
+    "maxActiveWidth": 2000,
+    "activeMarginTicks": 5,
+    "activeCooldownSec": 0,
+    "baseDriftTicks": 10,
+    "maxActiveRatio": 12,
+    "maxLpValue": "340282366920938463463374607431768211455",
+    "emaTauSec": 600,
+    "maxMovePerSecQ": 2147483648,
+    "maxOracleAgeSec": 86400
+  },
+  "totals": {
+    "managers": 8,
+    "moves": 292,
+    "heldByPriceRules": 0,
+    "heldPct": 0
+  },
+  "managers": [
+    {
+      "owner": "0xe2503a2e7bd72357d21a45b75b324fa758602f13",
+      "moves": 70,
+      "medianWidth": 1,
+      "heldByPriceRules": 0,
+      "heldPct": 0,
+      "byReason": {},
+      "waitSec": {
+        "median": 0,
+        "p90": 0,
+        "max": 0
+      },
+      "passPriceRefusedByRangeRules": 70,
+      "maxGaps": {
+        "closeVsMemory": 1,
+        "priceVsNav": 9,
+        "insideBlock": 0
+      },
+      "rangeReasons": {
+        "NOT_CONTAINED": 70
+      }
+    },
+    {
+      "owner": "0xfdbb07304216b5099f9f5b20729526226d457b10",
+      "moves": 57,
+      "medianWidth": 1,
+      "heldByPriceRules": 0,
+      "heldPct": 0,
+      "byReason": {},
+      "waitSec": {
+        "median": 0,
+        "p90": 0,
+        "max": 0
+      },
+      "passPriceRefusedByRangeRules": 57,
+      "maxGaps": {
+        "closeVsMemory": 2,
+        "priceVsNav": 8,
+        "insideBlock": 0
+      },
+      "rangeReasons": {
+        "NOT_CONTAINED": 57
+      }
+    },
+    {
+      "owner": "0xc59b0b7659acc3c4d8c396906ad37e664eac80e6",
+      "moves": 38,
+      "medianWidth": 1,
+      "heldByPriceRules": 0,
+      "heldPct": 0,
+      "byReason": {},
+      "waitSec": {
+        "median": 0,
+        "p90": 0,
+        "max": 0
+      },
+      "passPriceRefusedByRangeRules": 38,
+      "maxGaps": {
+        "closeVsMemory": 1,
+        "priceVsNav": 9,
+        "insideBlock": 0
+      },
+      "rangeReasons": {
+        "NOT_CONTAINED": 38
+      }
+    },
+    {
+      "owner": "0x2de61989083822242f0f994c2cae85198e1273e3",
+      "moves": 37,
+      "medianWidth": 1,
+      "heldByPriceRules": 0,
+      "heldPct": 0,
+      "byReason": {},
+      "waitSec": {
+        "median": 0,
+        "p90": 0,
+        "max": 0
+      },
+      "passPriceRefusedByRangeRules": 37,
+      "maxGaps": {
+        "closeVsMemory": 2,
+        "priceVsNav": 7,
+        "insideBlock": 0
+      },
+      "rangeReasons": {
+        "NOT_CONTAINED": 37
+      }
+    },
+    {
+      "owner": "0x6edc56bdc96db38432cc900d51da03b9a6d29dce",
+      "moves": 28,
+      "medianWidth": 1,
+      "heldByPriceRules": 0,
+      "heldPct": 0,
+      "byReason": {},
+      "waitSec": {
+        "median": 0,
+        "p90": 0,
+        "max": 0
+      },
+      "passPriceRefusedByRangeRules": 28,
+      "maxGaps": {
+        "closeVsMemory": 1,
+        "priceVsNav": 8,
+        "insideBlock": 0
+      },
+      "rangeReasons": {
+        "NOT_CONTAINED": 28
+      }
+    },
+    {
+      "owner": "0x36a262be13ee70143f392de205a2d031487c2403",
+      "moves": 33,
+      "medianWidth": 1,
+      "heldByPriceRules": 0,
+      "heldPct": 0,
+      "byReason": {},
+      "waitSec": {
+        "median": 0,
+        "p90": 0,
+        "max": 0
+      },
+      "passPriceRefusedByRangeRules": 33,
+      "maxGaps": {
+        "closeVsMemory": 2,
+        "priceVsNav": 9,
+        "insideBlock": 0
+      },
+      "rangeReasons": {
+        "NOT_CONTAINED": 33
+      }
+    },
+    {
+      "owner": "0xd945bfdd7f9f75a3d60b7f566cb7b4ccae1c5270",
+      "moves": 16,
+      "medianWidth": 1,
+      "heldByPriceRules": 0,
+      "heldPct": 0,
+      "byReason": {},
+      "waitSec": {
+        "median": 0,
+        "p90": 0,
+        "max": 0
+      },
+      "passPriceRefusedByRangeRules": 16,
+      "maxGaps": {
+        "closeVsMemory": 1,
+        "priceVsNav": 3,
+        "insideBlock": 0
+      },
+      "rangeReasons": {
+        "NOT_CONTAINED": 16
+      }
+    },
+    {
+      "owner": "0x48e556e6c4cdf1e06d3bd5bd03b0773cec8c0f12",
+      "moves": 13,
+      "medianWidth": 1,
+      "heldByPriceRules": 0,
+      "heldPct": 0,
+      "byReason": {},
+      "waitSec": {
+        "median": 0,
+        "p90": 0,
+        "max": 0
+      },
+      "passPriceRefusedByRangeRules": 13,
+      "maxGaps": {
+        "closeVsMemory": 2,
+        "priceVsNav": 2,
+        "insideBlock": 0
+      },
+      "rangeReasons": {
+        "NOT_CONTAINED": 13
+      }
+    }
+  ]
+}

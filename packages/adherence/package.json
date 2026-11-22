@@ -11,7 +11,8 @@
     "build": "tsc --noEmit -p .",
     "test": "tsx --test test/*.test.ts",
     "cli": "tsx src/cli.ts",
-    "backtest": "tsx src/backtest.ts"
+    "backtest": "tsx src/backtest.ts",
+    "lp-replay": "tsx src/lp-replay.ts"
   },
   "dependencies": {
     "@substrate/abi": "workspace:*",

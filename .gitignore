@@ -11,3 +11,6 @@ contracts/deployments/local*.json
 .DS_Store
 .vercel
 __pycache__/
+
+# Mandate Replay raw mainnet logs (rebuilt by packages/adherence/src/lp-data.ts)
+packages/adherence/data/cache/

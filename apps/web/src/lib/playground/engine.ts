@@ -43,9 +43,20 @@ export interface CallResult {
   gas: bigint;
 }
 
+/** a log with where it happened, for tests that replay a run off-chain */
+export interface ChainLog extends RawLog {
+  block: bigint;
+  ts: bigint;
+  logIndex: number;
+  tx: number;
+}
+
 export class Chain {
   calls = 0;
   gas = 0n;
+  /** set to keep every log of every state-changing call (tests) */
+  record = false;
+  readonly recorded: ChainLog[] = [];
   private constructor(
     private evm: EVM,
     public number: bigint,
@@ -118,6 +129,10 @@ export class Chain {
     this.calls++;
     this.gas += r.gas;
     if (!r.ok) throw new Error(`${functionName} reverted: ${r.returnData.slice(0, 10)}`);
+    if (this.record) {
+      let i = this.recorded.filter((l) => l.block === this.number).length;
+      for (const l of r.logs) this.recorded.push({ ...l, block: this.number, ts: this.time, logIndex: i++, tx: this.calls });
+    }
     return r;
   }
 
