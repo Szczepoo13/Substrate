@@ -13,7 +13,7 @@ LOCAL_PK := 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
 # testnet deployer = address of PRIVATE_KEY (empty if unset)
 DEPLOYER = $(shell [ -n "$(PRIVATE_KEY)" ] && cast wallet address --private-key $(PRIVATE_KEY) 2>/dev/null)
 
-.PHONY: claims lp-replay build test fmt fork deploy demo all backtest replay-export testnet testnet-setup testnet-origin testnet-smoke testnet-attack testnet-fork reactive reactive-poke gas mutate
+.PHONY: claims lp-replay incidents build test fmt fork deploy demo all backtest replay-export testnet testnet-setup testnet-origin testnet-smoke testnet-attack testnet-fork reactive reactive-poke gas mutate
 
 build:
 	cd contracts && forge build
@@ -28,6 +28,10 @@ gas:
 # every guarantee in the README, the tests that check it, PASS/FAIL now (local, no RPC)
 claims:
 	python3 tools/claims.py
+
+# Mandate Replay of a real exploit: the four Gamma vaults hit on Arbitrum on 04.01.2024 (needs ARBITRUM_RPC_URL: archive)
+incidents:
+	cd packages/adherence && pnpm exec tsx src/incidents.ts
 
 # Mandate Replay: the real wstETH/WETH pool's most active LPs, 30 days, through the hook's rules (archive logs, cached)
 lp-replay:

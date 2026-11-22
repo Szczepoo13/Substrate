@@ -9,6 +9,31 @@ interface SeedScene {
   attackerProtectedUsd: string;
   attackerTwinUsd: string;
 }
+interface Incident {
+  name: string;
+  incident: { moves: number; refused: number; transactions: { tick?: number; navTick?: number }[] };
+  ordinary: { moves: number; heldBack: number };
+}
+const INCIDENTS = ["gamma-gdai-dai", "gamma-camelot-usdt-usdce", "gamma-ramses-usdc-usdce", "gamma-camelot-wsteth-weth"];
+
+/** the four Gamma vaults hit on 04.01.2024, replayed (packages/adherence/src/incident-replay.ts) */
+function useIncidents() {
+  return useQuery({
+    queryKey: ["incidents"],
+    staleTime: Infinity,
+    queryFn: async () => {
+      const all = await Promise.all(
+        INCIDENTS.map(async (n) => {
+          const r = await fetch(`${import.meta.env.BASE_URL}data/incidents/${n}.json`);
+          if (!r.ok) throw new Error(String(r.status));
+          return (await r.json()) as Incident;
+        }),
+      );
+      return all;
+    },
+  });
+}
+
 interface LpReplay {
   days: number;
   swaps: number;
@@ -85,6 +110,7 @@ export function Studies() {
   const bent = rows.filter((r) => r.breaches.length);
   const pushed = rows.filter((r) => r.market !== "on NAV");
 
+  const inc = useIncidents().data;
   const L = lp.data;
   const T = lpTight.data;
   const maxGap = L ? Math.max(...L.managers.map((x) => x.maxGaps.closeVsMemory)) : 0;
@@ -93,6 +119,49 @@ export function Studies() {
 
   return (
     <section aria-label="More evidence" className="mt-4">
+      {inc && (
+        <Block
+          title="A real exploit, replayed"
+          lede={
+            <>
+              Gamma, Arbitrum, 4 January 2024: an attacker pushed pool prices with flash loans and deposited into four Gamma vaults at the pushed price. Every
+              move of those vaults, the weeks before and the attack itself, through the hook's price rules, with the fair value read on chain. Gamma's losses ran
+              through its own share accounting, which a mandate vault doesn't have: what this shows is the move being refused, not dollars saved.
+            </>
+          }
+          source="packages/adherence/src/incident-replay.ts"
+        >
+          <Stat k="the attacker's deposits refused" v={`${inc.reduce((a, x) => a + x.incident.refused, 0)} of ${inc.reduce((a, x) => a + x.incident.moves, 0)}`} />
+          <Stat
+            k="how far the price had been pushed"
+            v={(() => {
+              // ticks to percent exactly: 1.0001^gap
+              const gaps = inc.flatMap((x) => x.incident.transactions.filter((t) => t.tick !== undefined).map((t) => Math.abs(1.0001 ** (t.tick! - t.navTick!) - 1) * 100));
+              return gaps.length ? `${Math.round(Math.min(...gaps))}–${Math.round(Math.max(...gaps))}%` : "–";
+            })()}
+          />
+          <Stat
+            k="ordinary moves held back, stable pairs"
+            v={(() => {
+              const s = inc.filter((x) => x.name.includes("usdc"));
+              return `${s.reduce((a, x) => a + x.ordinary.heldBack, 0)} of ${s.reduce((a, x) => a + x.ordinary.moves, 0)}`;
+            })()}
+          />
+          <Stat
+            k="held back on gDAI/DAI and wstETH/WETH (see note)"
+            v={(() => {
+              const s = inc.filter((x) => !x.name.includes("usdc"));
+              return `${s.reduce((a, x) => a + x.ordinary.heldBack, 0)} of ${s.reduce((a, x) => a + x.ordinary.moves, 0)}`;
+            })()}
+          />
+        </Block>
+      )}
+      {inc && (
+        <p className="mt-2 max-w-3xl text-xs leading-relaxed text-muted">
+          Note: on wstETH/WETH the market priced stETH 0.3–0.4% under its staking rate, which a band around NAV alone doesn't know; that pair wants a market
+          price feed as its reference, which the hook takes without a change. On gDAI/DAI the held moves are one 3-hour stretch with the pool 68 bps under NAV.
+        </p>
+      )}
       {L && (
         <Block
           title="A real pool's real managers, replayed"

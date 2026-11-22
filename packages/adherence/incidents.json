@@ -1,0 +1,83 @@
+{
+ "incident": "Gamma Strategies exploit, Arbitrum, 2024-01-04 03:30 UTC (attacker 0x5351536145610aa448a8bf85ba97c71caf31909c); sources: https://rekt.news/gamma-strategies-rekt, https://medium.com/gamma-strategies/post-mortem-remediation-plan-9a62f10d90f3",
+ "split": 1704339037,
+ "runs": [
+  {
+   "name": "gamma-gdai-dai",
+   "what": "Gamma xgDAI-DAI01 vault, Uniswap v3 gDAI/DAI 0.01%, Arbitrum",
+   "pool": "0x9f934d552476c992de3751a4873f2c1fbeb032b2",
+   "owner": "0x33985ca762541e2412f454c6f2e7ec677645d1df",
+   "from": 156875329,
+   "to": 166876500,
+   "nav": "erc4626:0xd85E038593d7A098614721EaE955EC2022B9B91B",
+   "marks": [
+    "0x6116f311ac199d6f608c52e44c93a0e6961f10380fd379873b8bf27c92402462",
+    "0xbbc005af95fdb0decf477989059f70ebae8433955ac3ab1cf77a30ff30f0b615",
+    "0x1d15941310ff18ca516e74afa567aba8be1056283479455e216959a0cebb9411",
+    "0x2c323b4d940858712d6ffa52a9956b58dcd0f39fcd3043ba9c0a1c9f1e2799ab",
+    "0xcbb7ba9aca8467c561e7a1213556fc0da0a7d80d076c08856b590de9ff03f838",
+    "0xa96584f8ab7c27daea33798bb8a66286c75a2ba57eee3b4192c771f4eb4ac609",
+    "0x4024d440372041dd06cdd02fe396f5d9d6c4bdb190c22c865540640c6291d54f"
+   ]
+  },
+  {
+   "name": "gamma-camelot-usdt-usdce",
+   "what": "Gamma aUSDT-USDCe vault, Camelot (Algebra) USDT/USDC.e, Arbitrum",
+   "pool": "0x3ab5dd69950a948c55d1fbfb7500bf92b4bd4c48",
+   "owner": "0x61a7b3dae70d943c6f2ea9ba4ffd2fecc6af15e4",
+   "from": 166170000,
+   "to": 166876500,
+   "nav": "const",
+   "marks": [
+    "0x025cf2858723369d606ee3abbc4ec01eab064a97cc9ec578bf91c6908679be75",
+    "0x1e1a6016d230f0043425e3ec223bd3c22ae113ea19557d355aec356299524e11",
+    "0xf71e6e5164f8fb866873eb2ac6a600a5148c374d92b89ecbb37ce540a86a4550",
+    "0xa1bfd596dfe59b0bbf7787bce07fdd32b10a8f345c5df552dbc2a42a146ea4bf",
+    "0xb678ceb8da285bd6367a3e01af245d93dd23ab8f00a15157955c033a2b3b92c3"
+   ]
+  },
+  {
+   "name": "gamma-ramses-usdc-usdce",
+   "what": "Gamma xUSDC-USDCE005 vault, Ramses USDC/USDC.e, Arbitrum",
+   "pool": "0x562d29b54d2c57f8620c920415c4dceadd6de2d2",
+   "owner": "0x80709a760ff54112bd3e0ce31c104d912ba51774",
+   "from": 166170000,
+   "to": 166876500,
+   "nav": "const",
+   "marks": [
+    "0xadb209cc735cec128adc9dff43bc4666cf37037efd375970eaf23a2f9fda6e03",
+    "0xe2301118a4ad24b944a6190b24fac26ed5a340a4a7f52788484dcce0d6f9585e",
+    "0xf23c38b79806433fdd85c9b2aa70971d97d284e8ec155e0cd4141d2957911ea7",
+    "0x933b52807d69b0963ff27cf466180653976fb6894316998cd765ff6f775eaa90",
+    "0x70460b1544bdeb3b2fa42fca6731b9c1d4a851feb0176ff5fe31e60d7cd6e631",
+    "0x4c95a9bfb871a02d26dc07e2c34e72b6ac39e24ee4e50d86d916029da1778f28",
+    "0x819f8a3ce9c0b48c30668044798dbcea03e338fdec9ef1122285e89e7959c7da",
+    "0xff88d10bc452c3dcf04e4ea42c585b86ac521728a40d70ec97e846ed0f0d1597"
+   ]
+  },
+  {
+   "name": "gamma-camelot-wsteth-weth",
+   "what": "Gamma awstETH-WETH vault, Camelot (Algebra) wstETH/WETH, Arbitrum",
+   "pool": "0xdeb89de4bb6ecf5bfed581eb049308b52d9b2da7",
+   "owner": "0x3d53ac3abec01827caae5bc934d46b171cea2206",
+   "from": 156875329,
+   "to": 166876500,
+   "nav": "file:data/navs/wsteth-2023-12.json",
+   "yield1": "false",
+   "marks": [
+    "0x6e0a65c98db07bc8062aaf60f19a20ddf2360964cd76398dfb604b6eac574edc",
+    "0xa54c4d01df6e36251f011c85a718c4175592b8413778da7eff8f5f317c16434b",
+    "0xe63c77d4a205e1036a230b483753876a93915706af24264e64e470919339ab98",
+    "0x94b3b081b72c4dbc4f35eed4d04abd72657c25f4e2f632eb4f4a0014476a2073",
+    "0x1b9911770ef30e51ecec6992c623c79af9871e2898d34f2adaeb8a8ab1a75354",
+    "0xfb044b7d892b812b430decba322922d17c3f902db6040d872d0f845e6eae7ce1",
+    "0x9b70a7ae1c493e828326372eacf90ebc4d383360667a95859a91f59993c5feca",
+    "0xf99d4164aa91d94b8b2237a4fbe789c0d117460dcbe2242e832f95447166892b",
+    "0x78b1ebe03b6b60cfa74aea1f4fcacaf81fec717f5934b261581c118277c9400b",
+    "0xcfdc8147022e8133e74d3576d43ffb56543de30ecf2a4c8c154e51ab18551926",
+    "0x43a016f1371a5ad4032fc10f1f5c1f0a7fdea4962b7fbbee79e9905f21e270d6",
+    "0xe4bf6f1c964a89d48af60216ce110f4bf54fcbada20b7cefaf6bea55c9f4d542"
+   ]
+  }
+ ]
+}
