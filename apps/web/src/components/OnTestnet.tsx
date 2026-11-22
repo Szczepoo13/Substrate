@@ -5,6 +5,7 @@ import { createPublicClient, decodeEventLog, defineChain, fallback, http, type A
 import { mandateVaultAbi, reactiveNavOracleAbi } from "@substrate/abi";
 import { REASONS } from "@adh/types.ts";
 import { REASON_TEXT } from "@/lib/constants";
+import { Term } from "./Term";
 import { chainName, explorerAddress, explorerTx, fmtNav, shortAddr, shortHash, sourcifyUrl } from "@/lib/format";
 
 const UNICHAIN_SEPOLIA = 1301;
@@ -124,12 +125,12 @@ function Ext({ href, children, mono }: { href?: string; children: ReactNode; mon
   );
 }
 
-function Hop({ chain, label, href }: { chain: number; label: string; href?: string }) {
+function Hop({ chain, label, tech, href }: { chain: number; label: string; tech: string; href?: string }) {
   return (
     <div className="min-w-0">
       <div className="text-xs text-muted">{chainName(chain)}</div>
       <div className="mt-0.5 text-sm">
-        <Ext href={href}>{label}</Ext>
+        <Ext href={href}>{label}</Ext> <span className="font-mono text-[11px] text-muted">{tech}</span>
       </div>
     </div>
   );
@@ -197,8 +198,9 @@ export function OnTestnet() {
           <span className={`h-2 w-2 rounded-full ${nav.data ? "bg-ok" : nav.isError ? "bg-bad" : "bg-muted"}`} aria-hidden />
           {nav.data ? "Read from Unichain Sepolia just now" : nav.isError ? "Couldn't reach Unichain Sepolia" : "Reading Unichain Sepolia…"}
         </p>
-        <p className="font-display mt-2 text-2xl font-semibold">
-          NAV {nav.data ? fmtNav(nav.data.rate) : "…"} <span className="text-base font-medium text-muted">USDe per sUSDe</span>
+        <p className="mt-3 text-sm font-medium">The fair value the hook uses right now</p>
+        <p className="font-display mt-1 text-2xl font-semibold">
+          <Term k="nav">NAV</Term> {nav.data ? fmtNav(nav.data.rate) : "…"} <span className="text-base font-medium text-muted">USDe per sUSDe</span>
         </p>
         <p className="mt-1 text-sm text-muted">
           {nav.data ? `Set by Reactive Network ${ago(nav.data.last)}, from Ethereum Sepolia.` : " "}{" "}
@@ -256,29 +258,35 @@ export function OnTestnet() {
       <div className="space-y-6">
         <div>
           <p className="text-sm font-medium">
-            NAV relay <span className="ml-1 font-normal text-muted">{ev.navRelay.seconds} s across three chains</span>
+            How fair value gets here{" "}
+            <span className="ml-1 font-normal text-muted">
+              Ethereum to Unichain through <Term k="reactive">Reactive Network</Term> in {ev.navRelay.seconds} s, no keeper bot
+            </span>
           </p>
           <div className="mt-3 flex flex-col gap-2 sm:grid sm:grid-cols-[1fr_auto_1fr_auto_1fr] sm:items-center sm:gap-3">
-            <Hop chain={ev.navRelay.origin.chainId} label="NavPosted" href={explorerTx(ev.navRelay.origin.chainId, ev.navRelay.origin.tx)} />
+            <Hop chain={ev.navRelay.origin.chainId} label="NAV posted" tech="NavPosted" href={explorerTx(ev.navRelay.origin.chainId, ev.navRelay.origin.tx)} />
             <ArrowRight size={14} className="ml-1 rotate-90 text-muted sm:ml-0 sm:rotate-0" aria-hidden />
-            <Hop chain={rc.chainId} label="react()" href={explorerAddress(rc.chainId, rc.address)} />
+            <Hop chain={rc.chainId} label="Reactive picks it up" tech="react()" href={explorerAddress(rc.chainId, rc.address)} />
             <ArrowRight size={14} className="ml-1 rotate-90 text-muted sm:ml-0 sm:rotate-0" aria-hidden />
-            <Hop chain={ev.navRelay.destination.chainId} label="NavCheckpoint" href={explorerTx(ev.navRelay.destination.chainId, ev.navRelay.destination.tx)} />
+            <Hop chain={ev.navRelay.destination.chainId} label="NAV stored for the hook" tech="NavCheckpoint" href={explorerTx(ev.navRelay.destination.chainId, ev.navRelay.destination.tx)} />
           </div>
         </div>
         <div>
           <p className="text-sm font-medium">
-            Rebase trigger <span className="ml-1 font-normal text-muted">{ev.rebaseTrigger.seconds} s from swap to callback</span>
+            Re-centring when the price comes back{" "}
+            <span className="ml-1 font-normal text-muted">{ev.rebaseTrigger.seconds} s from the swap to the callback</span>
           </p>
           <div className="mt-3 flex flex-col gap-2 sm:grid sm:grid-cols-[1fr_auto_1fr_auto_1fr] sm:items-center sm:gap-3">
-            <Hop chain={UNICHAIN_SEPOLIA} label="Swap at NAV" href={explorerTx(UNICHAIN_SEPOLIA, ev.rebaseTrigger.swap.tx)} />
+            <Hop chain={UNICHAIN_SEPOLIA} label="A swap at NAV" tech="Swap" href={explorerTx(UNICHAIN_SEPOLIA, ev.rebaseTrigger.swap.tx)} />
             <ArrowRight size={14} className="ml-1 rotate-90 text-muted sm:ml-0 sm:rotate-0" aria-hidden />
-            <Hop chain={rc.chainId} label="react()" href={explorerAddress(rc.chainId, rc.address)} />
+            <Hop chain={rc.chainId} label="Reactive picks it up" tech="react()" href={explorerAddress(rc.chainId, rc.address)} />
             <ArrowRight size={14} className="ml-1 rotate-90 text-muted sm:ml-0 sm:rotate-0" aria-hidden />
             <div className="min-w-0">
               <div className="text-xs text-muted">{chainName(UNICHAIN_SEPOLIA)}</div>
               <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-sm">
-                <span>RebaseTrigger ×{ev.rebaseTrigger.callbacks.length}</span>
+                <span>
+                  Callback to the vaults ×{ev.rebaseTrigger.callbacks.length} <span className="font-mono text-[11px] text-muted">RebaseTrigger</span>
+                </span>
                 {ev.rebaseTrigger.callbacks.map((c, i) => (
                   <span key={c.tx} className="text-xs text-muted">
                     <Ext href={explorerTx(UNICHAIN_SEPOLIA, c.tx)}>{`#${i + 1}`}</Ext>
@@ -293,7 +301,7 @@ export function OnTestnet() {
       {/* the smoke test on the live pool */}
       <div>
         <p className="text-sm font-medium">
-          Smoke test on the live pool <span className="ml-1 font-normal text-muted">{passed} of {smoke.results.length} passed</span>
+          Checks run on the live pool <span className="ml-1 font-normal text-muted">{passed} of {smoke.results.length} passed</span>
         </p>
         <ul className="mt-2 text-sm">
           {smoke.results.map((r) => (
@@ -347,7 +355,7 @@ function RecordedAttack({ a }: { a: Attack }) {
   return (
     <div>
       <p className="text-sm font-medium">
-        The demo's attack, on these pools{" "}
+        The demo attack, run on these pools{" "}
         <span className="ml-1 font-normal text-muted">
           {new Date(a.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
           {a.agent === "live" ? " · a real Claude call" : ""}

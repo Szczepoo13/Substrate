@@ -1,10 +1,11 @@
 import { motion } from "motion/react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ArrowUp } from "lucide-react";
 import { Area, ComposedChart, Line, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from "recharts";
 import type { Mode } from "@adh/types.ts";
 import { cn } from "@/lib/utils";
 import type { Model } from "@/lib/view";
+import { Term } from "./Term";
 
 interface Row {
   step: number;
@@ -44,16 +45,10 @@ export function StoryChart({ model, idx, rejectedAt, tall }: { model: Model; idx
 
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted">
-        <Key line="var(--chart-tick)" label="Pool price" />
-        <Key line="var(--chart-ema)" label="Price memory" dashed />
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-4 rounded-[3px]" style={{ background: "var(--band)", boxShadow: "inset 0 0 0 1px var(--band-line)" }} />
-          NAV band
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <ArrowUp size={12} /> sUSDe cheaper than NAV
-        </span>
+      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p className="text-sm font-medium">
+          Price against fair value <span className="font-normal text-muted">· in <Term k="bps">bps</Term> from <Term k="nav">NAV</Term></span>
+        </p>
         <div className="relative ml-auto flex text-xs font-medium" role="tablist" aria-label="Pool">
           {(["ENFORCE", "SHADOW"] as Mode[]).map((m) => (
             <button
@@ -71,9 +66,24 @@ export function StoryChart({ model, idx, rejectedAt, tall }: { model: Model; idx
           ))}
         </div>
       </div>
-      <p className="-mt-1 mb-3 text-xs text-muted">
-        Dashed: where the price has been trading. Shaded: the band around fair value. A liquidity move passes only when the price and its memory agree inside the
-        band.
+      <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted">
+        <Key line="var(--chart-tick)" label="Pool price" />
+        <Key line="var(--chart-ema)" label={<Term k="memory">Price memory</Term>} dashed />
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-4 rounded-[3px]" style={{ background: "var(--band)", boxShadow: "inset 0 0 0 1px var(--band-line)" }} />
+          <Term k="band">Allowed band</Term>
+        </span>
+        {mode === "ENFORCE" && (
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-bad" /> Move refused
+          </span>
+        )}
+        <span className="inline-flex items-center gap-1">
+          <ArrowUp size={12} /> sUSDe cheaper than NAV
+        </span>
+      </div>
+      <p className="-mt-1 mb-3 max-w-2xl text-xs leading-relaxed text-muted">
+        Liquidity may move only while the price is inside the band and matches its memory. A price pushed a moment ago doesn't match yet.
       </p>
       <div className={cn("w-full", tall ? "h-[420px] sm:h-[520px]" : "h-[280px] sm:h-[360px]")}>
         <ResponsiveContainer width="100%" height="100%">
@@ -111,7 +121,7 @@ function RejectDot(props: { cx?: number; cy?: number }) {
   );
 }
 
-function Key({ line, label, dashed }: { line: string; label: string; dashed?: boolean }) {
+function Key({ line, label, dashed }: { line: string; label: ReactNode; dashed?: boolean }) {
   return (
     <span className="inline-flex items-center gap-1.5">
       <svg width="16" height="6" aria-hidden>

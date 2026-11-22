@@ -5,16 +5,25 @@ import { REASON_TEXT } from "@/lib/constants";
 import { explorerTx, fmtNav, fmtPct, fmtUsdSigned, reasonsOf, shortAddr, shortHash } from "@/lib/format";
 import { num, str } from "@/lib/events";
 import { cn } from "@/lib/utils";
+import { reasonsPlain } from "@/lib/glossary";
+import { Term } from "./Term";
 import { eventsUpTo, hrefWith, movesUpTo, type Model, tagOf, verdictsUpTo } from "@/lib/view";
 
 const TABS = ["Allocators", "Moves", "AI agent", "Reactive"] as const;
 type TabName = (typeof TABS)[number];
+const LEDE: Record<TabName, string> = {
+  Allocators: "Three allocators ran the same script on both pools. The numbers are for the protected pool, over the whole run.",
+  Moves: "Every liquidity move so far, newest first, on both pools.",
+  "AI agent": "What the agent read, what it proposed, and what the hook said.",
+  Reactive: "Fair-value updates relayed from Ethereum, and base ranges re-centred when the price came back.",
+};
 
 /** Everything below the story, one tab at a time. */
 export function Details({ model, idx }: { model: Model; idx: number }) {
   const [tab, setTab] = useState<TabName>("Allocators");
   return (
     <section aria-label="Details">
+      <h2 className="font-display mb-3 text-2xl font-semibold">Who did what</h2>
       <div className="-mx-4 flex gap-5 overflow-x-auto whitespace-nowrap border-b border-border px-4 text-sm font-medium sm:mx-0 sm:px-0" role="tablist">
         {TABS.map((t) => (
           <button
@@ -32,6 +41,7 @@ export function Details({ model, idx }: { model: Model; idx: number }) {
         ))}
       </div>
       <div className="pt-4" role="tabpanel">
+        <p className="mb-3 text-sm text-muted">{LEDE[tab]}</p>
         {tab === "Allocators" && <Allocators model={model} idx={idx} />}
         {tab === "Moves" && <Moves model={model} idx={idx} />}
         {tab === "AI agent" && <Agent model={model} idx={idx} />}
@@ -60,11 +70,19 @@ function Allocators({ model, idx }: { model: Model; idx: number }) {
       <table className="w-full text-sm">
         <thead>
           <tr>
-            <Th>Allocator</Th>
-            <Th right>PnL at NAV</Th>
-            <Th right hideSm>Settled markout</Th>
-            <Th right hideSm>Time in range</Th>
-            <Th right>Rejected</Th>
+            <Th>
+              <Term k="allocator">Allocator</Term>
+            </Th>
+            <Th right>
+              <Term k="pnl">Profit at NAV</Term>
+            </Th>
+            <Th right hideSm>
+              <Term k="markout">Markout</Term>
+            </Th>
+            <Th right hideSm>
+              <Term k="timeInRange">Time in range</Term>
+            </Th>
+            <Th right>Moves refused</Th>
             <Th right>{""}</Th>
           </tr>
         </thead>
@@ -82,7 +100,7 @@ function Allocators({ model, idx }: { model: Model; idx: number }) {
               <td className="tabular hidden py-3 text-right sm:table-cell">{fmtPct(r.timeInBandPct)}</td>
               <td className="tabular py-3 text-right" title={reasonsOf(r.rejections)}>
                 {r.rejectionsTotal}
-                {r.rejectionsTotal > 0 && <span className="ml-1.5 hidden font-mono text-[11px] text-muted md:inline">{reasonsOf(r.rejections)}</span>}
+                {r.rejectionsTotal > 0 && <span className="ml-1.5 hidden text-xs text-muted md:inline">{reasonsPlain(r.rejections)}</span>}
               </td>
               <td className="py-3 text-right">
                 <a

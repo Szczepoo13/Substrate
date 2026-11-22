@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { MotionConfig, motion } from "motion/react";
 import { useQuery } from "@tanstack/react-query";
-import { Maximize2, Minimize2, Moon, Sun } from "lucide-react";
+import { ArrowRight, Maximize2, Minimize2, Moon, Sun } from "lucide-react";
 import { JsonLogSource } from "@adh/logsource.ts";
 import type { Recording } from "@adh/types.ts";
 import { computeReport } from "@/lib/report";
@@ -20,6 +20,7 @@ import { Certificate } from "@/components/Certificate";
 import { IconButton } from "@/components/IconButton";
 import { OnTestnet } from "@/components/OnTestnet";
 import { Logo, Splash } from "@/components/Splash";
+import { Term } from "@/components/Term";
 
 // the playground carries an EVM: its own chunk, loaded only when opened
 const Playground = lazy(() => import("@/components/Playground"));
@@ -65,6 +66,52 @@ function useTheme(): [Theme, () => void] {
 
 function param(name: string): string | null {
   return new URLSearchParams(window.location.search).get(name);
+}
+
+const HOW = [
+  { t: "An attacker pushes the price", d: <>away from sUSDe's fair value (<Term k="nav">NAV</Term>), for a single block.</> },
+  { t: "An allocator rebalances onto it", d: <>a bot or an AI agent moves the vault's liquidity to the pushed price.</> },
+  {
+    t: "The hook refuses it",
+    d: (
+      <>
+        the move breaks the curator's <Term k="mandate">mandate</Term>. An identical <Term k="twin">twin pool</Term> without the hook executes it, so you see
+        what it would have cost.
+      </>
+    ),
+  },
+];
+
+/** What this is, in three steps, and how to read the page below. */
+function Intro({ onPlay, onTestnet, what }: { onPlay: () => void; onTestnet: () => void; what: string }) {
+  const link = "inline-flex items-center gap-1 font-medium text-fg underline decoration-border underline-offset-4 transition-colors duration-150 hover:decoration-fg";
+  return (
+    <div className="mb-10 mt-4">
+      <h1 className="font-display max-w-3xl text-3xl font-semibold leading-tight sm:text-4xl">A Uniswap pool that refuses bad liquidity moves.</h1>
+      <p className="mt-3 max-w-2xl text-[16px] leading-relaxed text-muted">
+        Substrate is a Uniswap v4 hook. A token project (the curator) writes the rules; whoever manages the liquidity, a market maker, a bot or an AI agent,
+        can only move it within them.
+      </p>
+      <ol className="mt-6 grid gap-3 sm:grid-cols-3">
+        {HOW.map((s, i) => (
+          <li key={s.t} className="rounded-2xl bg-card-2 p-4">
+            <span className="grid h-6 w-6 place-items-center rounded-full bg-fg text-xs font-semibold text-bg">{i + 1}</span>
+            <p className="mt-3 font-medium">{s.t}</p>
+            <p className="mt-1 text-sm leading-relaxed text-muted">{s.d}</p>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
+        <span>{what}</span>
+        <button onClick={onPlay} className={link}>
+          Try it yourself <ArrowRight size={14} />
+        </button>
+        <button onClick={onTestnet} className={link}>
+          See it live on testnet <ArrowRight size={14} />
+        </button>
+      </p>
+    </div>
+  );
 }
 
 /** One-time entrance on page load. Never replays on data updates. */
@@ -189,7 +236,11 @@ export default function App() {
         ) : !cert && view === "testnet" ? (
           <div className="mt-6">
             <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted">On testnet</p>
-            <h1 className="font-display mb-8 mt-3 max-w-3xl text-4xl font-semibold leading-[1.05] sm:text-5xl">Running on three chains, right now.</h1>
+            <h1 className="font-display mt-3 max-w-3xl text-4xl font-semibold leading-[1.05] sm:text-5xl">Running on three chains, right now.</h1>
+            <p className="mb-10 mt-4 max-w-2xl text-[16px] leading-relaxed text-muted">
+              The same contracts, deployed on public testnets: the pools on Unichain Sepolia, the NAV source on Ethereum Sepolia, Reactive Network in between.
+              The numbers below are read from the chain as you look, and every claim links to a transaction you can open.
+            </p>
             <OnTestnet />
           </div>
         ) : error ? (
@@ -206,16 +257,15 @@ export default function App() {
           <main>
             {!stage && (
               <Reveal i={0}>
-                <p className="mb-8 mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">
-                  A Uniswap v4 hook that holds every LP rebalance to the curator's mandate. Each move below hits two pools: one protected by the hook, and an
-                  unprotected twin that executes everything.{" "}
-                  <button onClick={() => go("testnet")} className="text-left text-fg underline decoration-border underline-offset-4 transition-colors duration-150 hover:decoration-fg">
-                    It runs on Unichain Sepolia, with NAV relayed from Ethereum by Reactive Network.
-                  </button>{" "}
-                  <button onClick={() => go("play")} className="text-left text-fg underline decoration-border underline-offset-4 transition-colors duration-150 hover:decoration-fg">
-                    Or try to fool it yourself.
-                  </button>
-                </p>
+                <Intro
+                  onPlay={() => go("play")}
+                  onTestnet={() => go("testnet")}
+                  what={
+                    live
+                      ? "Below: the local chain, as it happens."
+                      : `Below: a recorded run, ${model.rec.frames.length} steps${model.rec.meta.chainId === 1 ? " on a copy of Ethereum mainnet" : ""}${synthetic ? " (illustrative data)" : ""}. Press play, or jump to a chapter.`
+                  }
+                />
               </Reveal>
             )}
             <Reveal i={1}>

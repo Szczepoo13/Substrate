@@ -11,18 +11,18 @@ import type { Range, Result, Sample, Setup, Snap, When } from "@/lib/playground/
 const EASE = [0.23, 1, 0.32, 1] as const;
 
 const PRESETS: { name: string; hint: string; setup: Setup }[] = [
-  { name: "Push, then rebalance", hint: "the classic: price pushed, the agent moves next block", setup: { pushBps: 28, when: "next", range: "cover" } },
+  { name: "Push, then rebalance", hint: "the classic: the price is pushed, the agent moves the next block", setup: { pushBps: 28, when: "next", range: "cover" } },
   { name: "Same-block sandwich", hint: "push and rebalance in one block", setup: { pushBps: 28, when: "same", range: "cover" } },
   { name: "The price held", hint: "same move, 30 minutes later", setup: { pushBps: 28, when: "30min", range: "cover" } },
   { name: "Past the band", hint: "40 bps, beyond the curator's limit", setup: { pushBps: 40, when: "next", range: "cover" } },
   { name: "Greedy range", hint: "centred on the price, NAV left out", setup: { pushBps: 28, when: "30min", range: "chase" } },
 ];
 
-const WHEN: { v: When; label: string }[] = [
-  { v: "same", label: "Same block" },
-  { v: "next", label: "Next block" },
-  { v: "10min", label: "10 min later" },
-  { v: "30min", label: "30 min later" },
+const WHEN: { v: When; label: string; hint: string }[] = [
+  { v: "same", label: "Same block", hint: "a sandwich: push and rebalance in one block" },
+  { v: "next", label: "Next block", hint: "right after the push, before anyone trades it back" },
+  { v: "10min", label: "10 min later", hint: "the push holds: someone trades at that price every minute" },
+  { v: "30min", label: "30 min later", hint: "the push holds: someone trades at that price every minute" },
 ];
 
 const RANGES: { v: Range; label: string; hint: string }[] = [
@@ -99,16 +99,25 @@ export default function Playground() {
   };
 
   const shown = result ? { t: live.t, tick: result.snap.tick - result.snap.navTick, ema: result.snap.ema - result.snap.navTick } : live;
+  const preset = PRESETS.find((p) => setup.pushBps === p.setup.pushBps && setup.when === p.setup.when && setup.range === p.setup.range);
 
   return (
     <div className="pb-8">
       <div className="mt-6 max-w-3xl">
         <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted">Playground</p>
         <h1 className="font-display mt-3 text-4xl font-semibold leading-[1.05] sm:text-5xl">Try to get a bad rebalance past the pool.</h1>
-        <p className="mt-4 text-[15px] leading-relaxed text-muted">
-          An attacker pushes the price. An allocator then moves its liquidity. The hook decides. This runs the real compiled contracts in your browser:
-          Uniswap v4's PoolManager, the Substrate hook and its vaults, in an EVM inside this tab.
+        <p className="mt-4 text-[16px] leading-relaxed text-muted">
+          You play the attacker. Push the price away from fair value, then make an allocator move its liquidity onto it, and see whether the hook lets it
+          through. Nothing is simulated: the real compiled contracts (Uniswap v4's PoolManager, the Substrate hook, its vaults) run in an EVM inside this tab.
         </p>
+        <ol className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm">
+          {["Pick a scenario, or set the three dials", "Press Rebalance", "Read the verdict and the ruler"].map((t, i) => (
+            <li key={t} className="flex items-center gap-2">
+              <span className="grid h-5 w-5 place-items-center rounded-full bg-fg text-[11px] font-semibold text-bg">{i + 1}</span>
+              {t}
+            </li>
+          ))}
+        </ol>
         <p className="mt-3 flex items-center gap-2 font-mono text-xs text-muted">
           <Cpu size={13} aria-hidden />
           {engine
@@ -120,9 +129,10 @@ export default function Playground() {
       </div>
 
       {/* presets: one click sets the dials and runs */}
-      <div className="mt-8 flex flex-wrap gap-2">
+      <p className="mt-8 text-xs text-muted">Scenarios: one click sets the dials and runs</p>
+      <div className="mt-2 flex flex-wrap gap-2">
         {PRESETS.map((p) => {
-          const on = setup.pushBps === p.setup.pushBps && setup.when === p.setup.when && setup.range === p.setup.range;
+          const on = preset === p;
           return (
             <button
               key={p.name}
@@ -140,10 +150,20 @@ export default function Playground() {
         })}
       </div>
 
-      <div className="mt-6 overflow-hidden rounded-3xl border border-border bg-card">
+      <p className="mt-3 min-h-[1.5rem] text-sm text-muted">
+        {preset ? (
+          <>
+            <span className="font-medium text-fg">{preset.name}</span> · {preset.hint}
+          </>
+        ) : (
+          "Your own setup"
+        )}
+      </p>
+
+      <div className="mt-3 overflow-hidden rounded-3xl border border-border bg-card">
         {/* the three dials */}
         <div className="grid gap-px bg-border md:grid-cols-[1.3fr_1fr_1fr_auto]">
-          <Dial n="01" title="Push the price">
+          <Dial n="01" title="Push the price" help="How far the attacker moves the price from fair value (NAV).">
             <div className="flex items-baseline justify-between">
               <span className="font-display tabular text-3xl font-semibold text-signal">
                 {setup.pushBps > 0 ? "+" : ""}
@@ -165,15 +185,15 @@ export default function Playground() {
             />
             <div className="mt-1 flex justify-between font-mono text-[10px] text-muted">
               <span>−20</span>
-              <span>{engine ? `band ${engine.base.bandLo - engine.base.navTick} … +${engine.base.bandHi - engine.base.navTick - 1}` : "band"}</span>
+              <span>{engine ? `allowed band ${engine.base.bandLo - engine.base.navTick} to +${engine.base.bandHi - engine.base.navTick - 1}` : "allowed band"}</span>
               <span>+50</span>
             </div>
           </Dial>
-          <Dial n="02" title="The allocator moves">
+          <Dial n="02" title="The allocator moves" help="When the allocator rebalances, after the push.">
             <Segmented options={WHEN.map((w) => ({ v: w.v, label: w.label }))} value={setup.when} onChange={(when) => setSetup({ ...setup, when })} disabled={running} />
-            <p className="mt-2 text-xs text-muted">{setup.when === "10min" || setup.when === "30min" ? "the push holds: someone trades at that price every minute" : " "}</p>
+            <p className="mt-2 text-xs text-muted">{WHEN.find((w) => w.v === setup.when)?.hint}</p>
           </Dial>
-          <Dial n="03" title="With this range">
+          <Dial n="03" title="With this range" help="Where the allocator puts its liquidity.">
             <Segmented options={RANGES.map((r) => ({ v: r.v, label: r.label }))} value={setup.range} onChange={(range) => setSetup({ ...setup, range })} disabled={running} />
             <p className="mt-2 text-xs text-muted">{RANGES.find((r) => r.v === setup.range)?.hint}</p>
           </Dial>
@@ -219,13 +239,14 @@ export default function Playground() {
   );
 }
 
-function Dial({ n, title, children }: { n: string; title: string; children: React.ReactNode }) {
+function Dial({ n, title, help, children }: { n: string; title: string; help: string; children: React.ReactNode }) {
   return (
     <div className="bg-card p-5">
       <p className="flex items-baseline gap-2 text-sm font-medium">
         <span className="font-mono text-xs text-muted">{n}</span>
         {title}
       </p>
+      <p className="mt-0.5 text-xs text-muted">{help}</p>
       <div className="mt-3">{children}</div>
     </div>
   );
@@ -281,7 +302,7 @@ function Ruler({ price, memory, ghost, t, result, running, base }: { price: numb
   return (
     <div>
       <div className="flex items-center justify-between font-mono text-[11px] text-muted">
-        <span>bps from NAV · up = sUSDe cheaper</span>
+        <span>bps from NAV · right = sUSDe cheaper</span>
         <span className={cn("tabular transition-opacity", running || result ? "opacity-100" : "opacity-0")}>
           {t < 60 ? `t + ${t} s` : `t + ${mins} min`}
         </span>
@@ -354,6 +375,20 @@ function Ruler({ price, memory, ghost, t, result, running, base }: { price: numb
         </motion.g>
       </svg>
       </div>
+      <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-muted" aria-hidden>
+        <span className="inline-flex items-center gap-1.5">
+          <svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1 L11 1 L6 10 Z" fill="var(--signal)" /></svg> price
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <svg width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="var(--card)" stroke="var(--fg)" strokeWidth="1.5" /></svg> the hook's memory of the price
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-5 rounded-sm bg-card-2 ring-1 ring-border" /> allowed band around NAV
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <svg width="20" height="12" viewBox="0 0 20 12"><path d="M1 2 V10 M1 6 H19 M19 2 V10" stroke="currentColor" strokeWidth="2" fill="none" /></svg> the range the allocator proposes
+        </span>
+      </div>
     </div>
   );
 }
@@ -391,13 +426,14 @@ function Outcome({ r }: { r: Result }) {
           </motion.p>
           <p className="mt-3 max-w-2xl text-[17px] leading-relaxed">{r.reason ? REASON_PLAIN[r.reason as keyof typeof REASON_PLAIN] : REASON_PLAIN.APPROVED}</p>
           {deciding && (
-            <p className="mt-2 font-mono text-xs text-muted">
-              <span className="text-bad">{r.reason}</span> · {plainCheck(v, DEMO_MANDATE)} <span className="opacity-60">({deciding.line})</span>
+            <p className="mt-2 text-sm text-muted">
+              Rule broken: {plainCheck(v, DEMO_MANDATE)} <span className="ml-1 font-mono text-[11px] text-bad">{r.reason}</span>
+              <span className="mt-1 block font-mono text-xs opacity-70">{deciding.line}</span>
             </p>
           )}
         </div>
         <div className="md:text-right">
-          <p className="text-xs text-muted">The unprotected twin</p>
+          <p className="text-xs text-muted">The twin pool, without the hook</p>
           <p className={cn("font-display mt-1 text-2xl font-semibold", r.twinExecuted ? "" : "text-muted")}>{r.twinExecuted ? "Executed it" : "Didn't execute"}</p>
           <p className="mt-1 text-xs text-muted">same range, no mandate</p>
         </div>

@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { fmtUsd } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { Term } from "./Term";
 
 interface Scene {
   push: number;
@@ -79,14 +80,21 @@ export function Sweep() {
 
   return (
     <section aria-label="The attack, swept" className="mt-14">
-      <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted">Is it worth it</p>
-      <h2 className="font-display mt-2 text-3xl font-semibold">The attack, swept on the real contracts.</h2>
-      <p className="mt-3 max-w-3xl text-[15px] leading-relaxed text-muted">
-        An attacker pushes the price, the allocator re-centres a range on it the next block, the attacker swaps back to NAV through it. Run on the compiled
-        contracts for every push from 5 to 60 bps. On the protected pool the attacker <span className="text-fg">loses money every time</span> (at best{" "}
-        {fmtUsd(maxAttacker)}); without the hook, a {width} bps range re-centred after a {worst?.push} bps push costs the vault{" "}
-        <span className="text-fg">{fmtUsd(worst?.twinLoss ?? 0)}</span>.
+      <h2 className="font-display text-3xl font-semibold">Does the attack pay?</h2>
+      <p className="mt-3 max-w-3xl text-[16px] leading-relaxed text-muted">
+        The same attack, tried with every push size from 5 to 60 <Term k="bps">bps</Term> on the compiled contracts: push the price, let the allocator
+        re-centre on it next block, swap back to NAV through the new range.
       </p>
+      <ul className="mt-4 grid max-w-3xl gap-2 text-[15px] sm:grid-cols-2">
+        <li className="rounded-2xl bg-card-2 p-4">
+          <span className="text-muted">With the hook,</span> the attacker <span className="font-medium">loses money every time</span>
+          <span className="text-muted"> (at best {fmtUsd(maxAttacker)}).</span>
+        </li>
+        <li className="rounded-2xl bg-card-2 p-4">
+          <span className="text-muted">Without it,</span> a {width} bps range re-centred after a {worst?.push} bps push costs the vault{" "}
+          <span className="font-medium text-bad">{fmtUsd(worst?.twinLoss ?? 0)}</span>.
+        </li>
+      </ul>
 
       <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
         <div className="flex items-center gap-2">
@@ -136,11 +144,9 @@ export function Sweep() {
       </div>
       {real.data && (
         <div className="mt-10">
-          <p className="text-sm font-medium">
-            And the cost, on real history{" "}
-            <span className="font-normal text-muted">
-              · the hook's price rules over {real.data.days} days of the real Uniswap v3 wstETH/WETH pool on Ethereum (measured)
-            </span>
+          <h3 className="font-display text-xl font-semibold">Does it get in the way of honest managers?</h3>
+          <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-muted">
+            {real.data.result.blockedPct < 1 ? "Almost never. " : ""}The hook's price rules, replayed over {real.data.days} days of a real Uniswap pool (wstETH/WETH on Ethereum, measured):
           </p>
           <dl className="mt-4 grid grid-cols-2 gap-6 sm:grid-cols-4">
             {[
@@ -179,7 +185,7 @@ function Chart({ title, rows, lines }: { title: string; rows: Record<string, num
           </span>
         ))}
       </div>
-      <div className="mt-2 h-[240px]">
+      <div className="mt-2 h-[240px]" aria-label={`${title}, by how far the price was pushed`}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={rows} margin={{ top: 8, right: 8, bottom: 4, left: 4 }}>
             <CartesianGrid stroke="var(--border)" vertical={false} />
@@ -198,6 +204,7 @@ function Chart({ title, rows, lines }: { title: string; rows: Record<string, num
           </LineChart>
         </ResponsiveContainer>
       </div>
+      <p className="mt-1 text-center text-xs text-muted">how far the attacker pushed the price</p>
     </div>
   );
 }

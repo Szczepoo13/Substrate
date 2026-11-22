@@ -4,6 +4,7 @@ import { Check, ChevronDown, X } from "lucide-react";
 import { REASON_PLAIN } from "@/lib/constants";
 import { explain, plainCheck } from "@/lib/explain";
 import { cn } from "@/lib/utils";
+import { Term } from "./Term";
 import { type Model, tagOf, movesUpTo } from "@/lib/view";
 
 const EASE = [0.23, 1, 0.32, 1] as const;
@@ -20,7 +21,9 @@ export function Verdict({ model, idx }: { model: Model; idx: number }) {
 
   return (
     <section aria-live="polite" aria-label="Last verdict">
-      <p className="text-xs text-muted">Last move on the protected pool</p>
+      <p className="text-xs text-muted">
+        The hook's latest decision <span className="hidden sm:inline">· on the <Term k="protected">protected pool</Term></span>
+      </p>
       {!latest ? (
         <p className="font-display mt-2 text-3xl font-semibold text-muted">Waiting</p>
       ) : (
@@ -47,10 +50,10 @@ export function Verdict({ model, idx }: { model: Model; idx: number }) {
             </motion.div>
 
             <p className="mt-3 text-[15px] leading-relaxed">{latest.reason ? REASON_PLAIN[latest.reason] : REASON_PLAIN.APPROVED}</p>
-            <p className="tabular mt-2 font-mono text-xs text-muted">
+            <p className="tabular mt-2 text-sm text-muted">
               {latest.reason ? (
                 <>
-                  <span className="text-bad">{latest.reason}</span> · {plainCheck(latest, model.mandate)}
+                  Rule broken: {plainCheck(latest, model.mandate)} <span className="ml-1 font-mono text-[11px] text-bad">{latest.reason}</span>
                 </>
               ) : (
                 `${checks.length} of ${checks.length} checks passed`
@@ -58,18 +61,22 @@ export function Verdict({ model, idx }: { model: Model; idx: number }) {
             </p>
             <p className="mt-2 flex items-center gap-1.5 text-sm text-muted">
               <span className="h-2 w-2 rounded-full" style={{ background: tagOf(model, latest.vault)?.color }} />
-              {latest.allocatorLabel}
+              Proposed by {latest.allocatorLabel}
               <span aria-hidden>·</span>
               block {latest.blockNumber}
             </p>
-            {twin && !twin.approved && <p className="mt-1 text-sm text-muted">The unprotected twin executed the same move.</p>}
+            {twin && !twin.approved && (
+              <p className="mt-1 text-sm text-muted">
+                The <Term k="twin">twin</Term> executed the same move.
+              </p>
+            )}
 
             <button
               onClick={() => setOpen((o) => !o)}
               aria-expanded={open}
               className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-muted transition-colors duration-150 hover:text-fg"
             >
-              All values
+              Show the numbers
               <ChevronDown size={14} className={cn("transition-transform duration-200 ease-[var(--ease-out)]", open && "rotate-180")} />
             </button>
             <AnimatePresence initial={false}>

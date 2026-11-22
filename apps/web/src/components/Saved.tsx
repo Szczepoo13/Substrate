@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { fmtUsd, fmtUsdSignedNum } from "@/lib/format";
 import { blockedAt, type Model } from "@/lib/view";
+import { Term } from "./Term";
 
 function useCountUp(target: number, ms = 700) {
   const [v, setV] = useState(target);
@@ -47,7 +48,9 @@ export function Saved({ model, idx }: { model: Model; idx: number }) {
 
   return (
     <section aria-label="Saved for LPs">
-      <p className="text-xs text-muted">Saved for LPs, vs the unprotected twin</p>
+      <p className="text-xs text-muted">
+        Saved for the vaults, vs the <Term k="twin">twin</Term>
+      </p>
       <div className="relative mt-2">
         <AnimatePresence initial={false}>
           {pop && (
@@ -66,8 +69,9 @@ export function Saved({ model, idx }: { model: Model; idx: number }) {
         <div className={cn("font-display tabular text-5xl font-semibold", so.usd < 0 && "text-bad")}>{fmtUsd(shown)}</div>
       </div>
       <p className="tabular mt-1.5 text-sm text-muted">
-        {so.done} of {total} {total === 1 ? "attack" : "attacks"} stopped
+        {so.done} of {total} {total === 1 ? "attack" : "attacks"} counted so far
       </p>
+      <p className="mt-1 text-xs leading-relaxed text-muted">An attack is counted once the price has settled back and both pools can be compared.</p>
       {Math.abs(policy) >= 0.005 && ( // below a cent it would print "$0.00"
         <p className="tabular mt-3 text-xs leading-relaxed text-muted">
           {policy < 0

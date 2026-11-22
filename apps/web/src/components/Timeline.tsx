@@ -8,6 +8,15 @@ import type { Marker } from "@/lib/view";
 import { IconButton } from "./IconButton";
 
 const SPEEDS = [1, 2, 4];
+/** what each chapter shows, on hover */
+const CHAPTER_HINT: Record<string, string> = {
+  "Too narrow": "A market maker asks for a range tighter than the mandate allows.",
+  "Push, then rebalance": "The price is pushed for one block; the AI agent rebalances onto it the next block.",
+  Sandwich: "The price is pushed and a bot rebalances inside the same block.",
+  Oversized: "A market maker makes its active range bigger than the mandate allows.",
+  Migration: "The owner moves capital to another vault. Exits are never blocked.",
+  Reactive: "Fair value rises on Ethereum; Reactive Network relays it and re-centres the vaults.",
+};
 const EASE = [0.23, 1, 0.32, 1] as const;
 /** must match .timeline-range's thumb width: the thumb's centre travels from THUMB/2 to width - THUMB/2 */
 const THUMB = 14;
@@ -145,7 +154,8 @@ export function Timeline({
       </div>
 
       {!live && (
-        <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Chapters">
+        <div className="mt-3 flex flex-wrap items-center gap-1.5" aria-label="Chapters">
+          <span className="mr-1 text-xs text-muted">Jump to</span>
           {frames.map((fr, i) => ({ i, name: chapterOf(fr.label) })).filter((c) => c.name).map((c) => (
             <button
               key={c.i}
@@ -153,6 +163,7 @@ export function Timeline({
                 setIdx(c.i);
                 setPlaying(false);
               }}
+              title={CHAPTER_HINT[c.name!]}
               className={cn(
                 "rounded-full border px-2.5 py-1 text-xs transition-colors duration-150",
                 idx === c.i ? "border-fg bg-fg text-bg" : idx > c.i ? "border-border text-fg" : "border-border text-muted hover:text-fg",
@@ -161,6 +172,14 @@ export function Timeline({
               {c.name}
             </button>
           ))}
+          <span className="ml-auto hidden items-center gap-3 pl-3 text-xs text-muted sm:inline-flex" aria-hidden>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-bad" /> refused
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-ok" /> approved
+            </span>
+          </span>
         </div>
       )}
 
@@ -179,7 +198,7 @@ export function Timeline({
             {line}
           </motion.p>
         </AnimatePresence>
-        <p className="mt-1 text-xs text-muted">
+        <p className="mt-1.5 text-sm text-muted">
           Step {idx + 1} of {n} · block {f?.blockNumber ?? "–"}
         </p>
       </div>
