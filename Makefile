@@ -1,6 +1,9 @@
 # Substrate Mandate Hook
 -include .env
 export
+# the LLM key belongs to apps/agent-server alone (it reads .env itself); the addresses computed with $(shell cast ...)
+# are passed explicitly where a recipe needs them, so not exporting them keeps that from running for every target
+unexport ANTHROPIC_API_KEY DEPLOYER REACTIVE_SENDER
 
 MAINNET_RPC_URL ?= https://eth.drpc.org
 FORK_BLOCK ?= 26385000
