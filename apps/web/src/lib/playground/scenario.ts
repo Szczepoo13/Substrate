@@ -54,7 +54,7 @@ interface MandateView {
   activeMarginTicks: number;
   maxActiveRatio: number;
 }
-interface PlanT {
+export interface PlanT {
   tickLower: number;
   tickUpper: number;
   liquidity: bigint;
@@ -83,7 +83,7 @@ export async function snapshot(c: Chain, w: World): Promise<Snap> {
 const keep = (c: Chain, w: World, hook: Address) => c.send(w.trader, w.swapper, SWAP, "swap", [key(w, hook), false, 10n ** 9n, 0n]);
 
 /** 95% of the largest active liquidity the ratio allows against the vault's base (same as the fixture) */
-async function maxActiveLiq(c: Chain, w: World, l: number, u: number): Promise<bigint> {
+export async function maxActiveLiq(c: Chain, w: World, l: number, u: number): Promise<bigint> {
   const [bLiq] = await c.read<readonly [bigint, bigint]>(w.enforceVault, VAULT, "positions");
   const bL = await c.read<number>(w.enforceVault, VAULT, "baseL");
   const bU = await c.read<number>(w.enforceVault, VAULT, "baseU");
@@ -119,7 +119,7 @@ async function planFor(c: Chain, w: World, range: Range): Promise<PlanT> {
   };
 }
 
-function verdict(logs: { address: Address; topics: Hex[]; data: Hex }[], vault: Address): { applied: boolean; reason?: string } {
+export function verdict(logs: { address: Address; topics: Hex[]; data: Hex }[], vault: Address): { applied: boolean; reason?: string } {
   let applied = false;
   let reason: string | undefined;
   for (const l of logs) {
@@ -135,21 +135,8 @@ function verdict(logs: { address: Address; topics: Hex[]; data: Hex }[], vault: 
   return { applied, reason };
 }
 
-/** `onStep` lets the page animate the price memory while time passes */
-export async function play(c: Chain, w: World, s: Setup, onStep?: (p: Sample) => void | Promise<void>): Promise<Result> {
-  const t0 = performance.now();
-  const calls0 = c.calls;
-  const gas0 = c.gas;
-  const start = c.time;
-  const path: Sample[] = [];
-  const sample = async () => {
-    const x = await snapshot(c, w);
-    const p = { t: Number(c.time - start), tick: x.tick - x.navTick, ema: x.ema - x.navTick };
-    path.push(p);
-    await onStep?.(p); // the page paints here (the EVM is CPU-bound; this is where it yields)
-  };
-  await sample();
-
+/** The market part of the experiment: push both pools (or just trade), then let `when` pass with a trade a minute. */
+export async function prepare(c: Chain, w: World, s: Pick<Setup, "pushBps" | "when">, sample: () => Promise<void> = async () => {}): Promise<void> {
   const s0 = await snapshot(c, w);
   const target = s0.navTick + s.pushBps; // USDe is currency0 here: a higher tick = sUSDe cheaper than NAV
   c.advance();
@@ -172,14 +159,35 @@ export async function play(c: Chain, w: World, s: Setup, onStep?: (p: Sample) =>
       await sample();
     }
   }
+}
 
-  const plan = await planFor(c, w, s.range);
+/** The allocator sends one plan to its protected vault and to the twin: what each did with it. */
+export async function submit(c: Chain, w: World, plan: PlanT): Promise<{ approved: boolean; reason?: string; twinExecuted: boolean }> {
   const e = verdict((await c.send(w.allocator, w.enforceVault, VAULT, "setActive", [plan])).logs, w.enforceVault);
   const t = verdict((await c.send(w.allocator, w.shadowVault, VAULT, "setActive", [plan])).logs, w.shadowVault);
+  return { approved: e.applied, reason: e.reason, twinExecuted: t.applied };
+}
+
+/** `onStep` lets the page animate the price memory while time passes */
+export async function play(c: Chain, w: World, s: Setup, onStep?: (p: Sample) => void | Promise<void>): Promise<Result> {
+  const t0 = performance.now();
+  const calls0 = c.calls;
+  const gas0 = c.gas;
+  const start = c.time;
+  const path: Sample[] = [];
+  const sample = async () => {
+    const x = await snapshot(c, w);
+    const p = { t: Number(c.time - start), tick: x.tick - x.navTick, ema: x.ema - x.navTick };
+    path.push(p);
+    await onStep?.(p); // the page paints here (the EVM is CPU-bound; this is where it yields)
+  };
+  await sample();
+  await prepare(c, w, s, sample);
+
+  const plan = await planFor(c, w, s.range);
+  const r = await submit(c, w, plan);
   return {
-    approved: e.applied,
-    reason: e.reason,
-    twinExecuted: t.applied,
+    ...r,
     plan: { tickLower: plan.tickLower, tickUpper: plan.tickUpper },
     snap: await snapshot(c, w),
     path,

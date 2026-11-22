@@ -165,9 +165,10 @@ export function Sweep() {
       )}
 
       <p className="mt-6 max-w-3xl text-xs leading-relaxed text-muted">
-        Vault ≈ {fmtUsd(vault, 0)}, the allocator's range sized at the mandate's cap (1/12 of the base), 1 bp pool fee; values at NAV, uncollected fees not
-        counted. The cost side is in the same data: after a small push, refusing a wide, harmless re-centre can leave the protected vault a few dollars behind its
-        twin. Source: <span className="font-mono">contracts/test/unit/Sweep.t.sol</span>, which also asserts that the attacker never profits on the protected pool.
+        Vault ≈ {fmtUsd(vault, 0)}, the allocator's range sized at the mandate's cap (1/12 of the base), 1 bp pool fee; values at NAV with every fee counted.
+        Each vault is its pool's only LP, so what the twin loses is exactly what the attacker makes. Source:{" "}
+        <span className="font-mono">contracts/test/unit/Sweep.t.sol</span>, which also asserts that the attacker never profits on the protected pool and that
+        the protected vault never ends behind its twin.
       </p>
     </section>
   );

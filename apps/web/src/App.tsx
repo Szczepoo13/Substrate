@@ -16,6 +16,7 @@ import { Verdict } from "@/components/Verdict";
 import { Saved } from "@/components/Saved";
 import { Details } from "@/components/Details";
 import { Sweep } from "@/components/Sweep";
+import { Studies } from "@/components/Studies";
 import { Certificate } from "@/components/Certificate";
 import { IconButton } from "@/components/IconButton";
 import { OnTestnet } from "@/components/OnTestnet";
@@ -289,6 +290,7 @@ export default function App() {
               </Reveal>
             )}
             {!stage && <Sweep />}
+            {!stage && <Studies />}
             {!stage && (
               <footer className="mt-12 text-xs text-muted">
                 Every number here is recomputed from on-chain logs and recorded holdings.

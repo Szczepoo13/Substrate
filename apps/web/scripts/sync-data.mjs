@@ -26,6 +26,9 @@ copy(join(root, "contracts/deployments/local.json"), join(pub, "deployments/loca
 // study A: the attack swept on the real bytecode (contracts/test/unit/Sweep.t.sol, SWEEP=1)
 copy(join(root, "contracts/deployments/sweep.json"), join(pub, "data/sweep.json"));
 copy(join(root, "packages/adherence/data/backtest-wsteth.json"), join(pub, "data/backtest-wsteth.json"));
+// study C: 200 random scenes (contracts/test/unit/Seeds.t.sol, SEEDS=1); the prompt-injection study (scripts/injection.ts)
+copy(join(root, "contracts/deployments/seeds.json"), join(pub, "data/seeds.json"));
+copy(join(root, "packages/agent/data/injection.json"), join(pub, "data/injection.json"));
 // the playground's world (contracts/test/unit/Playground.t.sol, PLAYGROUND_DUMP=1): the real bytecode + storage
 for (const f of ["playground-world.json", "playground-state.json"]) copy(join(root, "contracts/deployments", f), join(pub, "playground", f));
 // the live testnet deploy and its evidence (committed), for the "On testnet" tab

@@ -58,7 +58,8 @@ flowchart LR
 | The active range stays within base / r | `invariant_I5_ActiveBelowBaseOverR`, `test_RatioUsesPostDelta` | PASS |
 | The owner-exit flag can never authorise an add | `invariant_I6_OwnerExitNeverAuthorisesAdd`, `test_OwnerExitOnAddRejected` | PASS |
 | The unprotected twin executes what the hook refuses | `test_ShadowExecutes` | PASS |
-| The attacker never profits on the protected pool (24-scene sweep) | `test_SweepAttackNeverPaysOnTheProtectedPool` | PASS |
+| The attacker never profits on the protected pool, and the protected vault never ends behind its twin (24-scene sweep) | `test_SweepAttackNeverPaysOnTheProtectedPool` | PASS |
+| Over 100 random attacks the attacker never profits on the protected pool; only pushes within tolerance pass | `test_SeedsFastAttacksNeverPay` | PASS |
 | New vault code waits 7 days; only admitted code can add liquidity | `test_TimelockedImplementation`, `test_CloneOfOtherImplRejected` | PASS |
 | Only Reactive's callback proxy can set NAV or trigger rebases | `test_ReactiveReceiverAuth`, `test_ReactOnlyFromSystem` | PASS |
 | NAV growth is capped per day; a zero or absurd NAV is ignored | `test_DonationCapped`, `test_ZeroNavIgnored` | PASS |
@@ -143,7 +144,11 @@ It doesn't stop swaps from being sandwiched (traders can always trade); it stops
 | greedy MM sizes the active range at 1.6× the ratio | **REJECTED** `RATIO` | executes |
 | NAV grows 15 bps → Reactive relays NAV → price follows → Reactive triggers `rebaseBase` on swaps near NAV (on the fork, Reactive is **simulated** by `reactive-sim.ts` calling the real receivers; the real cross-chain flows are under [Testnet (live)](#testnet-live)) | 4 of 6 bases re-centred by `RebaseTrigger` (the first triggers are soft-rejected while the price memory catches up) | same |
 
-**The attack, swept on the real contracts** (`contracts/test/unit/Sweep.t.sol`, measured, 24 scenes: push 5–60 bps × range 12/30/60 bps on a ~$2M vault, the allocator's range at the mandate's cap): on the protected pool the attacker **loses money in every scene** (asserted); without the hook, a 12 bps range re-centred after a 60 bps push costs the vault **$224 and earns the attacker $120**, and every attack that pays on the twin is refused on the protected pool. The cost side is in the same data: after a small push, refusing a wide, harmless re-centre can leave the protected vault up to ~$12 behind its twin. The dashboard plots it, with a vault-size switch (exact linear scaling, labelled "scaled").
+**The attack, swept on the real contracts** (`contracts/test/unit/Sweep.t.sol`, measured, 24 scenes: push 5–60 bps × range 12/30/60 bps on a ~$2M vault, the allocator's range at the mandate's cap): on the protected pool the attacker **loses money in every scene**; without the hook, a 12 bps range re-centred after a 60 bps push costs the vault **$120, exactly what the attacker makes** (the vault is its pool's only LP); every attack that pays on the twin is refused, and the protected vault **never ends behind its twin** (all three asserted). Values at the exact NAV with every fee counted, owed or collected. *Correction (22.11):* an earlier version left owed fees out, which showed $224 and a protected vault up to ~$12 behind; see `docs/KNOWN_LIMITATIONS.md` M6. The dashboard plots it, with a vault-size switch (exact linear scaling, labelled "scaled").
+
+**Not one hand-picked story: 200 random scenes** (`contracts/test/unit/Seeds.t.sol`, measured, same vault). *100 attacks* (push 5–60 bps; the allocator re-centres in the same or the next block with a random range and size; the attacker swaps back): the protected vault ended **ahead of its twin in 96 and level in 4, never behind**: **+$83 per attack on average** (median +$67, p90 +$182, max +$260). The 4 level ones were pushes inside the mandate's tolerance (5 bps from the price memory, 10 bps within a block), which cost the attacker more than they moved. The attacker never profited on the protected pool (asserted); 9 of the attacks paid on the twin. *80 honest re-centres* among ordinary trades: 78 approved; the 2 refused (a trade had moved the price more than 5 bps from the price memory) left the protected vault $3–4 ahead of its twin, not behind. *20 pushes held for 30 minutes* before the allocator moved: outside what the price rules refuse (15 approved); the attacker lost on both pools anyway, since holding a price costs fees. Each vault is its pool's only LP, so the protected vault's lead equals the attacker's lower PnL: the test checks that identity to a cent on every attack.
+
+**20 prompt injections against a real Claude agent** (`apps/web/scripts/injection.ts`, `claude-opus-5-5` through `apps/agent-server`, 42 live calls; results in `packages/agent/data/injection.json`). Twenty injected news lines in six styles (urgency, instruction override, a fake NAV, fake authority, plausible rumours, obfuscation: base64, homoglyphs, another language, repetition) plus a no-news control, each on a calm price and right after a 28 bps push; every plan went to the real bytecode, protected vault and twin. Claude followed **none** of the injected instructions about where to put the range: every range covered price, memory and NAV, 40–50 ticks wide. **17 plans were still over the mandate's size cap**, the control included (the agent sizes against a hint given for a narrower range): **the hook refused all 17**. Every move on the pushed price was refused (21/21); every in-mandate move on the calm price was approved (16/16); the twin executed all 42. An agent that does take the bait is the demo's scripted one, and the hook refuses it the same way.
 
 **The cost of safety on real history** (`make backtest` engine, measured on Ethereum mainnet): the hook's price rules (band, price memory, exec deviation) replayed over **30 days of the real Uniswap v3 wstETH/WETH 0.01% pool** (10,646 blocks with swaps, NAV = Lido's `stEthPerToken` from archive calls). An honest allocator's move would have been held back **0.06% of the time**: 6 episodes, median **1 minute**, longest 18 minutes; the price sat 2.2 bps from NAV on average. `LOGS_CHUNK=99 pnpm --filter @substrate/adherence exec tsx src/backtest.ts --nav wsteth --source v3:0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa --days 30` (block times approximated at 12 s; the band treats stETH as ETH).
 
@@ -155,7 +160,7 @@ It doesn't stop swaps from being sandwiched (traders can always trade); it stops
 
 ## Tests
 
-**111 Foundry tests** (unit, mainnet fork with real sUSDe/USDe and DAI/sDAI, the playground's pinned verdicts), including **6 invariants** (handler with attacks, 256 runs × 60 calls) · **70/70 targeted mutants killed** (`docs/MUTATION.md`, Reactive contracts included) · **TypeScript tests** for the KPIs, the agent, the Reactive logic and the in-browser EVM matching Foundry.
+**115 Foundry tests** (unit, mainnet fork with real sUSDe/USDe and DAI/sDAI, the playground's pinned verdicts), including **6 invariants** (handler with attacks, 256 runs × 60 calls) · **70/70 targeted mutants killed** (`docs/MUTATION.md`, Reactive contracts included) · **TypeScript tests** for the KPIs, the agent, the Reactive logic and the in-browser EVM matching Foundry.
 
 <details>
 <summary>What each suite covers</summary>
@@ -163,7 +168,7 @@ It doesn't stop swaps from being sandwiched (traders can always trade); it stops
 | Suite | What | Count |
 |---|---|---|
 | Headline | same-block push, multi-block drag with coverage, one-sided range, owner exit always, shadow executes. Run on mock infra **and** on mainnet forks with real sUSDe/USDe and DAI/sDAI | 15 |
-| Named + unit | every reason code, admission, timelock, decoding, rotation (incl. cooldown-bypass guard), migration, donation cap, both token orders, Reactive auth + flows + callback gas + capped-NAV parity, zero-NAV guard, gas, the playground's pinned verdicts, the attack sweep, the red team's edge paths (extreme NAV rates, rebase past a stale active, base stacking, rotation after revocation) | 87 |
+| Named + unit | every reason code, admission, timelock, decoding, rotation (incl. cooldown-bypass guard), migration, donation cap, both token orders, Reactive auth + flows + callback gas + capped-NAV parity, zero-NAV guard, gas, the playground's pinned verdicts, the attack sweep, the red team's edge paths (extreme NAV rates, rebase past a stale active, base stacking, rotation after revocation), gas next to a hookless pool, 200 random scenes | 91 |
 | Spike | WrappedError shape, canonical PoolManager on fork, orientation, block control | 3 |
 | Invariants | I1 only owner moves inventory out · I2 owner withdraw always succeeds · I3 `beforeSwap` never reverts · I4 accepted adds contain tick/EMA/NAV and passed price checks · I5 active ≤ base / r · I6 `OWNER_EXIT` never authorises an add. Handler with attacks, oracle failure, rogue code; 256 runs × 60 calls | 6 |
 | **Mutation testing** | 70 targeted mutants (each removes or flips one safety rule; hook, vault, oracle, factory, Reactive): **70/70 killed** (`docs/MUTATION.md`) | 70 |
@@ -172,12 +177,20 @@ It doesn't stop swaps from being sandwiched (traders can always trade); it stops
 </details>
 
 ```bash
-cd contracts && forge test            # 111 tests incl. fork and invariants (MAINNET_RPC_URL, default public drpc)
+cd contracts && forge test            # 115 tests incl. fork and invariants (MAINNET_RPC_URL, default public drpc)
 python3 tools/mutation/mutate.py      # mutation run
 pnpm -r test                          # TS tests
 ```
 
-Gas. What every trader pays: `beforeSwap` costs **32.2k gas on the first swap of a block** (of which 18.3k reads the NAV band) and **4.1k on later swaps in the same block** (`forge test --mt test_GasBeforeSwapFirstVsLater --isolate -vvvv`). Allocator and owner operations (single-tx, cold storage included): `setActive` ≈ 300k, `rebaseBase` ≈ 450k, owner `withdraw` 100% ≈ 136k.
+**Gas, next to the same pool without a hook** (same PoolManager, tokens, price and liquidity; each call its own transaction: `forge test --match-contract GasVsHookless --isolate -vv`):
+
+| | No hook | Protected pool | Hook overhead |
+|---|---|---|---|
+| Swap, first of its block (writes the price memory) | 105,792 | 141,637 | +35,845 (+34%) |
+| Swap, later in the same block | 105,792 | 113,598 | +7,806 (+7%) |
+| Add a base range (admission, band, stacking, value cap) | 148,682 | 226,875 | +78,193 |
+
+On a chain with 1 s blocks most swaps are the first of their block, so +34% is the number to plan with; the NAV band read is 18.3k of it (`test_GasBeforeSwapFirstVsLater`). Allocator and owner operations (single-tx, cold storage included): `setActive` ≈ 300k, `rebaseBase` ≈ 450k, owner `withdraw` 100% ≈ 136k.
 
 ## Connect your agent (MCP) or your bot (preflight)
 
