@@ -1,0 +1,34 @@
+{
+  "name": "beefy-arb-wsteth-weth",
+  "pool": "0x35218a1cbac5bbc3e57fd9bd38219d37571b3537",
+  "vault": "0xb13f133527022c543c12ab23db4a07a1a23b18d2",
+  "fromBlock": 520860000,
+  "toBlock": 520897500,
+  "nav": "file:data/navs/wsteth-2026-11-03.json",
+  "yieldIsCurrency1": false,
+  "swaps": 137,
+  "vaultMoves": 1,
+  "incident": {
+    "moves": 1,
+    "refused": 1,
+    "transactions": [
+      {
+        "tx": "0x2883adc16aa9f3057026c6fa188ab71012fbce7378f9f4d3fdaf0f49b9c4b513",
+        "block": 520897428,
+        "ts": 1793715600,
+        "reason": "OUT_OF_BAND",
+        "tick": 2275,
+        "prevClose": 2275,
+        "ema": 2219,
+        "navTick": 2218
+      }
+    ]
+  },
+  "ordinary": {
+    "moves": 0,
+    "heldBack": 0,
+    "reasons": {},
+    "held": []
+  },
+  "note": "price rules only (band 30/10 bps around the reference, 5 bps price memory, 10 bps inside a block); real block timestamps; the memory's first hour not scored"
+}
