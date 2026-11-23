@@ -1,47 +1,111 @@
 {
-  "note": "Reactive Network flows observed live on 18.11.2026 (reactive-lib-omni). Every hash is on a public explorer.",
-  "reactiveContract": {
-    "chainId": 5318007,
-    "address": "0xb2B2Ac5bD14f701204D003173F6C659E58803F3b",
-    "deployTx": "0x986e3eb078b9c31bbb08eba7d76b8c77cf33d14667cfa656e0c043b760c3dc6b",
-    "block": 8684936,
-    "subscriptions": "5 active in rnk_getFilters: NavPosted on the Sepolia beacon, Swap of the ENFORCE pool, BaseRebased of 3 vaults"
+ "note": "Reactive Network flows observed live (reactive-lib-omni): 18.11.2026 (first NAV relay; rebase trigger with the bases still covering the band) and 23.11.2026 (NAV +15 bps in all, then the bases re-centred by Reactive with needed=true). Every hash is on a public explorer.",
+ "reactiveContract": {
+  "chainId": 5318007,
+  "address": "0xb2B2Ac5bD14f701204D003173F6C659E58803F3b",
+  "deployTx": "0x986e3eb078b9c31bbb08eba7d76b8c77cf33d14667cfa656e0c043b760c3dc6b",
+  "block": 8684936,
+  "subscriptions": "5 active in rnk_getFilters: NavPosted on the Sepolia beacon, Swap of the ENFORCE pool, BaseRebased of 3 vaults"
+ },
+ "navRelay": {
+  "origin": {
+   "chainId": 11155111,
+   "contract": "0xD7977FC63eE6e156898576B2A78B78a6b0CE2b6e",
+   "event": "NavPosted",
+   "tx": "0x600f75c638a82aef26fa17068ba1ba52d6d6d6ca18e98bcc3564d7d57754acc8",
+   "block": 12164304,
+   "timestamp": 1795039992,
+   "rate": "1257499999999999999"
   },
-  "navRelay": {
-    "origin": {
-      "chainId": 11155111,
-      "contract": "0xD7977FC63eE6e156898576B2A78B78a6b0CE2b6e",
-      "event": "NavPosted",
-      "tx": "0x600f75c638a82aef26fa17068ba1ba52d6d6d6ca18e98bcc3564d7d57754acc8",
-      "block": 12164304,
-      "timestamp": 1795039992,
-      "rate": "1257499999999999999"
-    },
-    "destination": {
-      "chainId": 1301,
-      "contract": "0x14d0290912340a42f8e76BfF15b4aC5205e10DD7",
-      "event": "NavCheckpoint",
-      "tx": "0x0e38e17efa20c7385389768d59cac9fae0c68982f5942c92cb6418355b9345d1",
-      "block": 68187567,
-      "timestamp": 1795039995
-    },
-    "seconds": 3
+  "destination": {
+   "chainId": 1301,
+   "contract": "0x14d0290912340a42f8e76BfF15b4aC5205e10DD7",
+   "event": "NavCheckpoint",
+   "tx": "0x0e38e17efa20c7385389768d59cac9fae0c68982f5942c92cb6418355b9345d1",
+   "block": 68187567,
+   "timestamp": 1795039995
   },
-  "rebaseTrigger": {
-    "swap": {
-      "chainId": 1301,
-      "note": "smoke step 3: price back to NAV on the ENFORCE pool",
-      "tx": "0xdaa32c280f512487748d568394a62ec956c7a1d5ed82446165e201588f2504c4",
-      "block": 68187613,
-      "timestamp": 1795040041
-    },
-    "callbacks": [
-      { "vault": "0x4eaefe85619ed1f6946b548c280e51f76c52ebfa", "tx": "0x712bc6564d07fdada3cffda4ba466642e14a1b9fb684e1bbf3bba88594fc378e", "block": 68187615 },
-      { "vault": "0xe42c7d83c99c21a40ffca0f94e45eaea23eaffe3", "tx": "0xf4b8684596bd925bb64ec20f5cfc08dc861312f93c82cc4731aa1c9b793dd180", "block": 68187616 },
-      { "vault": "0x0349a2fded8a15f53cb65bb2e84c52c8b028f5fe", "tx": "0x2bceacd9d283c1b5ee2d6bb2538eab64458c6ee7eaeb0786c669dcc838972b1d", "block": 68187616 }
-    ],
-    "result": "Triggered(needed=false): the bases already covered the band, so nothing to re-centre",
-    "seconds": 2
+  "seconds": 3
+ },
+ "rebaseTrigger": {
+  "swap": {
+   "chainId": 1301,
+   "note": "23.11.2026: a swap near the new NAV on the ENFORCE pool (tick 2301 -> 2303; NAV tick 2306, price memory 2300)",
+   "tx": "0x475e1947b9c8fb9ee89a9e459ffee1598b798c21e5a8334a8c5af2758673a4f2",
+   "block": 68573196,
+   "timestamp": 1795425624
   },
-  "callbackProxy": { "chainId": 1301, "address": "0x775c9B990ADe401060B78D0e98684eEf8d2466C1" }
+  "callbacks": [
+   {
+    "vault": "0x4eaefe85619ed1f6946b548c280e51f76c52ebfa",
+    "tx": "0x98cf7bf2c1710dde14d1cba3bf66db75211650f6c817af68e396cf14aff2f943",
+    "block": 68573198
+   },
+   {
+    "vault": "0xe42c7d83c99c21a40ffca0f94e45eaea23eaffe3",
+    "tx": "0x28de3638a131c346e489d8e69ca96b064667f14725f0b6415626e159db682c63",
+    "block": 68573198
+   },
+   {
+    "vault": "0x0349a2fded8a15f53cb65bb2e84c52c8b028f5fe",
+    "tx": "0x8d8eeef41a56c39f7b82986ab7c56daee7d1d51ca00fa1ad25ba49020d6b504e",
+    "block": 68573199
+   }
+  ],
+  "result": "Triggered(needed=true, ok=true) and BaseRebased in all three vaults: base [2251, 2312) -> [2266, 2327), back over the band around the new NAV; needsRebase() false after",
+  "seconds": 2
+ },
+ "callbackProxy": {
+  "chainId": 1301,
+  "address": "0x775c9B990ADe401060B78D0e98684eEf8d2466C1"
+ },
+ "rebaseTriggerCovered": {
+  "swap": {
+   "chainId": 1301,
+   "note": "smoke step 3: price back to NAV on the ENFORCE pool",
+   "tx": "0xdaa32c280f512487748d568394a62ec956c7a1d5ed82446165e201588f2504c4",
+   "block": 68187613,
+   "timestamp": 1795040041
+  },
+  "callbacks": [
+   {
+    "vault": "0x4eaefe85619ed1f6946b548c280e51f76c52ebfa",
+    "tx": "0x712bc6564d07fdada3cffda4ba466642e14a1b9fb684e1bbf3bba88594fc378e",
+    "block": 68187615
+   },
+   {
+    "vault": "0xe42c7d83c99c21a40ffca0f94e45eaea23eaffe3",
+    "tx": "0xf4b8684596bd925bb64ec20f5cfc08dc861312f93c82cc4731aa1c9b793dd180",
+    "block": 68187616
+   },
+   {
+    "vault": "0x0349a2fded8a15f53cb65bb2e84c52c8b028f5fe",
+    "tx": "0x2bceacd9d283c1b5ee2d6bb2538eab64458c6ee7eaeb0786c669dcc838972b1d",
+    "block": 68187616
+   }
+  ],
+  "result": "Triggered(needed=false): the bases already covered the band, so nothing to re-centre",
+  "seconds": 2
+ },
+ "navRelaySecond": {
+  "note": "23.11.2026: the last +5 bps posted (NAV 1.2575 -> 1.25938625 in all); the Unichain oracle had gone stale (82 h without a checkpoint) and was fresh again 6 s later",
+  "origin": {
+   "chainId": 11155111,
+   "contract": "0xD7977FC63eE6e156898576B2A78B78a6b0CE2b6e",
+   "event": "NavPosted",
+   "tx": "0x7e89495200c2975ffd6aa07a1bc87fd8c3ca76543fb033bec72d8b9553ae3a64",
+   "block": 12194770,
+   "timestamp": 1795425564,
+   "rate": "1259386249999999999"
+  },
+  "destination": {
+   "chainId": 1301,
+   "contract": "0x14d0290912340a42f8e76BfF15b4aC5205e10DD7",
+   "event": "NavCheckpoint",
+   "tx": "0xdaf190a5f0f477e608a11dbdc99e188a417a124d31a41d954ad9dd15df113a8a",
+   "block": 68573142,
+   "timestamp": 1795425570
+  },
+  "seconds": 6
+ }
 }

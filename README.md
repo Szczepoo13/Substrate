@@ -224,7 +224,7 @@ From code: `canRebalance`, `suggestRange`, `maxLiquidity`, `checkRange` in `pack
 
 ## Partner integrations
 
-**Reactive Network**: cross-chain NAV relay and automatic base rebase. Both flows ran live, cross-chain, on 18.11.2026 (see [Testnet (live)](#testnet-live)). In code:
+**Reactive Network**: cross-chain NAV relay and automatic base rebase. Both flows ran live, cross-chain, on 18.11.2026, and on 23.11.2026 the whole loop with no keeper: NAV posted on Ethereum Sepolia, on Unichain 6 s later; a swap near the new NAV, and 2–3 s later Reactive's `RebaseTrigger` callbacks re-centred all three vaults' bases (`BaseRebased`, `needed=true`; txs in `docs/TESTNET.md`). In code:
 - `contracts/src/reactive/NavBeacon.sol`: origin (Ethereum Sepolia) emits `NavPosted(rate, ts)` from the ERC-4626.
 - `contracts/src/reactive/SubstrateReactive.sol`: reactive contract (Lasna). Subscribes to `NavPosted`, the pool's PoolManager `Swap` (filtered by poolId) and vaults' `BaseRebased`; `react()` relays NAV and, when `|tick − navTick| ≤ 5`, triggers `rebaseBase` (debounced per vault).
 - `contracts/src/reactive/ReactiveNavOracle.sol` and `RebaseTrigger.sol`: destination (Unichain Sepolia) `AbstractCallback` receivers, authenticated by the callback proxy **and** the address of our SubstrateReactive on Lasna (reactive-lib-omni).

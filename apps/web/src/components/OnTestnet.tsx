@@ -77,7 +77,7 @@ interface Evidence {
     destination: { chainId: number; contract: Address; tx: string };
     seconds: number;
   };
-  rebaseTrigger: { swap: { tx: string }; callbacks: { vault: string; tx: string }[]; seconds: number };
+  rebaseTrigger: { swap: { tx: string }; callbacks: { vault: string; tx: string }[]; seconds: number; result?: string };
 }
 interface Smoke {
   results: { step: string; tx?: string; ok: boolean; note: string }[];
@@ -295,6 +295,7 @@ export function OnTestnet() {
               </div>
             </div>
           </div>
+          {ev.rebaseTrigger.result && <p className="mt-2 max-w-3xl text-sm text-muted">{ev.rebaseTrigger.result}</p>}
         </div>
       </div>
 
