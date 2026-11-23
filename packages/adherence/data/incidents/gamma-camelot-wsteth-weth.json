@@ -16,121 +16,121 @@
         "tx": "0x6e0a65c98db07bc8062aaf60f19a20ddf2360964cd76398dfb604b6eac574edc",
         "block": 166874066,
         "ts": 1704339226,
+        "reason": "OUT_OF_BAND",
         "tick": 251,
         "prevClose": 1395,
         "ema": 1394,
-        "navTick": 1418,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1418
       },
       {
         "tx": "0xa54c4d01df6e36251f011c85a718c4175592b8413778da7eff8f5f317c16434b",
         "block": 166874141,
         "ts": 1704339245,
+        "reason": "OUT_OF_BAND",
         "tick": 251,
         "prevClose": 1395,
         "ema": 1394,
-        "navTick": 1418,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1418
       },
       {
         "tx": "0xe63c77d4a205e1036a230b483753876a93915706af24264e64e470919339ab98",
         "block": 166874190,
         "ts": 1704339257,
+        "reason": "OUT_OF_BAND",
         "tick": 251,
         "prevClose": 1395,
         "ema": 1394,
-        "navTick": 1418,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1418
       },
       {
         "tx": "0x94b3b081b72c4dbc4f35eed4d04abd72657c25f4e2f632eb4f4a0014476a2073",
         "block": 166874245,
         "ts": 1704339271,
+        "reason": "OUT_OF_BAND",
         "tick": 251,
         "prevClose": 1395,
         "ema": 1394,
-        "navTick": 1418,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1418
       },
       {
         "tx": "0x1b9911770ef30e51ecec6992c623c79af9871e2898d34f2adaeb8a8ab1a75354",
         "block": 166874296,
         "ts": 1704339284,
+        "reason": "OUT_OF_BAND",
         "tick": 251,
         "prevClose": 1394,
         "ema": 1394,
-        "navTick": 1418,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1418
       },
       {
         "tx": "0xfb044b7d892b812b430decba322922d17c3f902db6040d872d0f845e6eae7ce1",
         "block": 166874356,
         "ts": 1704339299,
+        "reason": "OUT_OF_BAND",
         "tick": 251,
         "prevClose": 1394,
         "ema": 1394,
-        "navTick": 1418,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1418
       },
       {
         "tx": "0x9b70a7ae1c493e828326372eacf90ebc4d383360667a95859a91f59993c5feca",
         "block": 166874416,
         "ts": 1704339314,
+        "reason": "OUT_OF_BAND",
         "tick": 251,
         "prevClose": 1394,
         "ema": 1394,
-        "navTick": 1418,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1418
       },
       {
         "tx": "0xf99d4164aa91d94b8b2237a4fbe789c0d117460dcbe2242e832f95447166892b",
         "block": 166874468,
         "ts": 1704339327,
+        "reason": "OUT_OF_BAND",
         "tick": 251,
         "prevClose": 1394,
         "ema": 1394,
-        "navTick": 1418,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1418
       },
       {
         "tx": "0x78b1ebe03b6b60cfa74aea1f4fcacaf81fec717f5934b261581c118277c9400b",
         "block": 166874526,
         "ts": 1704339341,
+        "reason": "OUT_OF_BAND",
         "tick": 251,
         "prevClose": 1394,
         "ema": 1394,
-        "navTick": 1418,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1418
       },
       {
         "tx": "0xcfdc8147022e8133e74d3576d43ffb56543de30ecf2a4c8c154e51ab18551926",
         "block": 166874591,
         "ts": 1704339358,
+        "reason": "OUT_OF_BAND",
         "tick": 251,
         "prevClose": 1394,
         "ema": 1394,
-        "navTick": 1418,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1418
       },
       {
         "tx": "0x43a016f1371a5ad4032fc10f1f5c1f0a7fdea4962b7fbbee79e9905f21e270d6",
         "block": 166874670,
         "ts": 1704339378,
+        "reason": "OUT_OF_BAND",
         "tick": 251,
         "prevClose": 1394,
         "ema": 1394,
-        "navTick": 1418,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1418
       },
       {
         "tx": "0xe4bf6f1c964a89d48af60216ce110f4bf54fcbada20b7cefaf6bea55c9f4d542",
         "block": 166874738,
         "ts": 1704339395,
+        "reason": "OUT_OF_BAND",
         "tick": 251,
         "prevClose": 1394,
         "ema": 1394,
-        "navTick": 1418,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1418
       }
     ]
   },
@@ -146,201 +146,201 @@
         "tx": "0xd6cecc6175ec9adaa5f4f22ce7b7c31ece3fd902a8d5a1fb05b2a7f0b99de536",
         "block": 158222787,
         "ts": 1702077771,
+        "reason": "EXEC_DEVIATION",
         "tick": 1363,
         "prevClose": 1363,
         "ema": 1382,
-        "navTick": 1392,
-        "reason": "EXEC_DEVIATION"
+        "navTick": 1392
       },
       {
         "tx": "0x640a166091ca23ab108b247ba2b032cbb2873149705506c2bbd2b7f8752e7e30",
         "block": 158223045,
         "ts": 1702077848,
+        "reason": "EXEC_DEVIATION",
         "tick": 1363,
         "prevClose": 1363,
         "ema": 1380,
-        "navTick": 1392,
-        "reason": "EXEC_DEVIATION"
+        "navTick": 1392
       },
       {
         "tx": "0x7bc7fbde16c68999355059f178900f29ef3894a6f34b34aa111f619cfc9aa63c",
         "block": 158223195,
         "ts": 1702077894,
+        "reason": "EXEC_DEVIATION",
         "tick": 1363,
         "prevClose": 1363,
         "ema": 1379,
-        "navTick": 1392,
-        "reason": "EXEC_DEVIATION"
+        "navTick": 1392
       },
       {
         "tx": "0x1f68d1b9acb3ef80a100ecaec36b51f77dde0bce42dc4df748e9733f4ef24f2a",
         "block": 158224441,
         "ts": 1702078267,
+        "reason": "EXEC_DEVIATION",
         "tick": 1366,
         "prevClose": 1366,
         "ema": 1373,
-        "navTick": 1392,
-        "reason": "EXEC_DEVIATION"
+        "navTick": 1392
       },
       {
         "tx": "0xd8cb5685c2a8caf9b4e8a4a691e69392670ca7f01975beeb6f618789f650b770",
         "block": 163441134,
         "ts": 1703467973,
+        "reason": "OUT_OF_BAND",
         "tick": 1369,
         "prevClose": 1369,
         "ema": 1378,
-        "navTick": 1409,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1409
       },
       {
         "tx": "0x5e64109102208f4134045fa71d9b1bf57765a0f7515e881c63e14ba2b2d018e9",
         "block": 163509888,
         "ts": 1703486099,
+        "reason": "OUT_OF_BAND",
         "tick": 1369,
         "prevClose": 1369,
         "ema": 1378,
-        "navTick": 1409,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1409
       },
       {
         "tx": "0x5bb6c2eda97924220fa7a0b6da88fbe1678622c0cd711ad3461ff579455819fb",
         "block": 163568420,
         "ts": 1703500982,
+        "reason": "OUT_OF_BAND",
         "tick": 1369,
         "prevClose": 1369,
         "ema": 1378,
-        "navTick": 1409,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1409
       },
       {
         "tx": "0x35953298bfe5513874c45011896917b31f1dda62f7b10a25b99e4f7bbd599280",
         "block": 165113845,
         "ts": 1703895547,
+        "reason": "OUT_OF_BAND",
         "tick": 1383,
         "prevClose": 1383,
         "ema": 1383,
-        "navTick": 1414,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1414
       },
       {
         "tx": "0x1d4f020a56e40c845aa1ef196a6880f35e23e5fdd5842aef7d1a98e50ec790fa",
         "block": 165154833,
         "ts": 1703905885,
+        "reason": "OUT_OF_BAND",
         "tick": 1382,
         "prevClose": 1382,
         "ema": 1383,
-        "navTick": 1414,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1414
       },
       {
         "tx": "0xddc95b1c0e9ee12cbd4c6a494d4fe7873ea642f1cc2bfbc1ce1187d8ccfabb2b",
         "block": 165553476,
         "ts": 1704007025,
+        "reason": "OUT_OF_BAND",
         "tick": 1383,
         "prevClose": 1383,
         "ema": 1383,
-        "navTick": 1414,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1414
       },
       {
         "tx": "0xf90c203e0489d320c1e280345369415ece025e54682ece2c538ac8088c4fb091",
         "block": 165665063,
         "ts": 1704034881,
+        "reason": "OUT_OF_BAND",
         "tick": 1383,
         "prevClose": 1383,
         "ema": 1383,
-        "navTick": 1414,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1414
       },
       {
         "tx": "0x2489e1f17c0f6e2a82ccc5d1b479b40121acb1ac49bab365d7e0feac9b3fe57f",
         "block": 165666080,
         "ts": 1704035134,
+        "reason": "OUT_OF_BAND",
         "tick": 1383,
         "prevClose": 1383,
         "ema": 1383,
-        "navTick": 1414,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1414
       },
       {
         "tx": "0x260b86b43ce47764fe67c4e0a860309040ebd4fd73f73dc8fac685387d31bb4f",
         "block": 165673596,
         "ts": 1704037009,
+        "reason": "OUT_OF_BAND",
         "tick": 1383,
         "prevClose": 1383,
         "ema": 1383,
-        "navTick": 1414,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1414
       },
       {
         "tx": "0x9e3b286e218340f0c1289d4e6c08b86730a4f5b9300273c370a67d38602ea444",
         "block": 165690029,
         "ts": 1704041120,
+        "reason": "OUT_OF_BAND",
         "tick": 1383,
         "prevClose": 1383,
         "ema": 1383,
-        "navTick": 1414,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1414
       },
       {
         "tx": "0x79a5640647ce300b1b341206e91ef607aebf3aea7dd54bf3962f24d8c6291208",
         "block": 165699229,
         "ts": 1704043422,
+        "reason": "OUT_OF_BAND",
         "tick": 1383,
         "prevClose": 1383,
         "ema": 1383,
-        "navTick": 1414,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1414
       },
       {
         "tx": "0xa57335f7aa9d92446d4afc49c0e8b7273d82553277d06bc2872f888c25944828",
         "block": 165937824,
         "ts": 1704104601,
+        "reason": "OUT_OF_BAND",
         "tick": 1383,
         "prevClose": 1383,
         "ema": 1384,
-        "navTick": 1415,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1415
       },
       {
         "tx": "0xf706b5df4bcc5dbbd8b27464b4e4d6ccd3ea098af3d969992f57820209c74b5d",
         "block": 165959375,
         "ts": 1704109954,
+        "reason": "OUT_OF_BAND",
         "tick": 1383,
         "prevClose": 1383,
         "ema": 1384,
-        "navTick": 1415,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1415
       },
       {
         "tx": "0xd459d2a6e62a09d96fb9d14c40b0025118c57e5a8adcb9a232df3d3cdfa4c250",
         "block": 166021307,
         "ts": 1704125349,
+        "reason": "OUT_OF_BAND",
         "tick": 1383,
         "prevClose": 1383,
         "ema": 1384,
-        "navTick": 1415,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1415
       },
       {
         "tx": "0xd927f7d633baea76f18d10db23e882ef9ae417a4dce325f6a04586b6b41ada1b",
         "block": 166026516,
         "ts": 1704126645,
+        "reason": "OUT_OF_BAND",
         "tick": 1383,
         "prevClose": 1383,
         "ema": 1384,
-        "navTick": 1415,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1415
       },
       {
         "tx": "0xb24349e25c426c2c30bcddc762e41133b7d18bc1e1d8211982a9024183505376",
         "block": 166038537,
         "ts": 1704129662,
+        "reason": "OUT_OF_BAND",
         "tick": 1383,
         "prevClose": 1383,
         "ema": 1384,
-        "navTick": 1415,
-        "reason": "OUT_OF_BAND"
+        "navTick": 1415
       }
     ]
   },

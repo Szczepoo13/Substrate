@@ -19,19 +19,19 @@ const STEP = Number(opt("--step", "21600"));
 const OUT = opt("--out")!;
 const client = createPublicClient({ transport: http(opt("--rpc", process.env.MAINNET_RPC_URL ?? "https://eth.drpc.org"), { retryCount: 6, retryDelay: 2000, timeout: 60_000 }) });
 
-/** the last mainnet block at or before `ts` (a few header reads: slots are 12 s, missed slots shift it a little) */
+const tsOf = async (b: bigint) => Number((await client.getBlock({ blockNumber: b })).timestamp);
+
+/** the last mainnet block at or before `ts`: jump by 12 s slots, then step to the exact block (missed slots) */
 async function blockAt(ts: number, guess?: bigint): Promise<bigint> {
   const head = await client.getBlock();
   let b = guess ?? head.number - BigInt(Math.max(0, Math.floor((Number(head.timestamp) - ts) / 12)));
   for (let k = 0; k < 8; k++) {
-    const h = await client.getBlock({ blockNumber: b });
-    const d = Math.floor((ts - Number(h.timestamp)) / 12);
-    if (d === 0) {
-      while (Number((await client.getBlock({ blockNumber: b })).timestamp) > ts) b -= 1n;
-      return b;
-    }
+    const d = Math.trunc((ts - (await tsOf(b))) / 12);
+    if (d === 0) break;
     b += BigInt(d);
   }
+  while ((await tsOf(b)) > ts) b -= 1n;
+  while ((await tsOf(b + 1n)) <= ts) b += 1n;
   return b;
 }
 
@@ -45,7 +45,7 @@ let guess: bigint | undefined;
 for (let ts = FROM; ts <= TO + STEP; ts += STEP) {
   const t = Math.min(ts, TO);
   const b = await blockAt(t, guess);
-  guess = b + BigInt(STEP / 12);
+  guess = b + BigInt(Math.floor(STEP / 12));
   let r = (await client.readContract({ address: WSTETH, abi: lido, functionName: "stEthPerToken", blockNumber: b })) as bigint;
   if (SOURCE === "wsteth-market") {
     const [, answer] = (await client.readContract({ address: STETH_ETH, abi: feedAbi, functionName: "latestRoundData", blockNumber: b })) as readonly [bigint, bigint, bigint, bigint, bigint];

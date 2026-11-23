@@ -130,6 +130,7 @@ async function navSeries(): Promise<[number, bigint][]> {
     for (let b = FROM; b <= TO + NAV_STEP; b += NAV_STEP) {
       const blk = Math.min(b, TO);
       const r = (await rpc(CALL_RPC, "eth_call", [{ to: vault, data }, hex(blk)])) as string;
+      if (typeof r !== "string" || r.length < 66) throw new Error(`convertToAssets at block ${blk} returned "${r}": vault not deployed yet, or the endpoint isn't an archive node`);
       out.push([await blockTs(blk), BigInt(r)]);
       if (blk === TO) break;
     }
@@ -161,6 +162,8 @@ async function main() {
   const acts = actionsByTx(mine.map((x) => ({ tx: x.l.tx, owner: OWNER, salt: "active" as const, liquidityDelta: x.delta })));
   for (const x of mine)
     ev.push({ kind: "modify", block: x.l.b, ts: x.l.ts, tx: x.l.tx, logIndex: x.l.i, owner: OWNER, tickLower: int24(x.l.t[2]), tickUpper: int24(x.l.t[3]), liquidityDelta: x.delta, salt: "active", action: acts.get(`${x.l.tx}|${OWNER}`) ?? "REBALANCE" });
+  // in chain order first: a NAV read then lands before the first event (swap or the vault's move) at or after its time
+  ev.sort((p, q) => p.block - q.block || (p.logIndex ?? 0) - (q.logIndex ?? 0));
   // each NAV read lands before the first event at or after its time
   const all: (ReplayEvent & { logIndex?: number })[] = [...ev];
   for (const [ts, rate] of navs.slice(1)) {
@@ -175,10 +178,10 @@ async function main() {
   const run = replayRun(all as ReplayEvent[], PRICE_RULES_MANDATE, { yieldIsCurrency1, init, checkValue: false, checkStructure: false });
 
   // one move = one transaction (held back if any checked change in it is); the memory's first hour isn't scored
-  const byTx = new Map<string, { block: number; ts: number; reason?: string; tick: number; prevClose: number; ema: number; navTick: number }>();
+  const byTx = new Map<string, { block: number; ts: number; reason: string | undefined; tick: number; prevClose: number; ema: number; navTick: number }>();
   for (const v of run.verdicts) {
     if (v.ts < first.ts + 3600) continue;
-    const m = byTx.get(v.tx) ?? { block: v.block, ts: v.ts, tick: v.tick, prevClose: v.prevClose, ema: v.ema, navTick: v.navTick };
+    const m = byTx.get(v.tx) ?? { block: v.block, ts: v.ts, reason: undefined, tick: v.tick, prevClose: v.prevClose, ema: v.ema, navTick: v.navTick };
     if (v.reason && PRICE.has(v.reason)) m.reason ??= v.reason;
     byTx.set(v.tx, m);
   }
@@ -205,7 +208,7 @@ async function main() {
   mkdirSync(dir, { recursive: true });
   writeFileSync(`${dir}${NAME}.json`, JSON.stringify(out, null, 2));
   console.log(`${NAME}: incident ${out.incident.refused}/${out.incident.moves} refused; ordinary moves held back ${out.ordinary.heldBack}/${out.ordinary.moves} ${JSON.stringify(out.ordinary.reasons)} -> data/incidents/${NAME}.json`);
-  for (const m of marked) console.log(`  ${m.tx.slice(0, 12)}… ${"reason" in m ? `${m.reason ?? "APPROVED"} tick ${m.tick} memory ${m.ema} close ${m.prevClose} NAV ${m.navTick}` : (m as { note: string }).note}`);
+  for (const m of marked) console.log(`  ${m.tx.slice(0, 12)}… ${"note" in m ? m.note : `${m.reason ?? "APPROVED"} tick ${m.tick} memory ${m.ema} close ${m.prevClose} NAV ${m.navTick}`}`);
 }
 
 await main();

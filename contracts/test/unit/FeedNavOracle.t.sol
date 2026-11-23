@@ -49,6 +49,16 @@ contract MockRedStoneAdapter is IRedStoneMultiFeedAdapter {
     }
 }
 
+/// a feed that answers latestRoundData with too few bytes
+contract ShortFeed {
+    fallback() external {
+        assembly {
+            mstore(0, 1)
+            return(0, 32)
+        }
+    }
+}
+
 /// a base reference (e.g. a staking rate) with a settable rate
 contract MockBase is INavOracle {
     uint256 public rate;
@@ -102,6 +112,40 @@ contract FeedNavOracleTest is LocalInfra {
         f.breakIt();
         o.update(); // a reverting feed doesn't revert the caller (the vault calls update before every move)
         assertEq(o.rate(), 1e18);
+    }
+
+    /// update() never reverts because of the feed: absurd values, future rounds, short replies are ignored
+    function test_UpdateNeverRevertsOnAWeirdFeed() public {
+        MockFeed f = new MockFeed(8, 1e8, block.timestamp);
+        FeedNavOracle o = new FeedNavOracle(f, INavOracle(address(0)), 0);
+        vm.warp(block.timestamp + 60);
+        f.set(1e60, block.timestamp); // answer * 1e18 would overflow
+        o.update();
+        assertEq(o.rate(), 1e18, "an overflowing answer is ignored, not a revert");
+        f.set(2e8, block.timestamp + 1 days); // a round "from the future" (e.g. milliseconds)
+        o.update();
+        assertEq(o.rate(), 1e18, "a future round is ignored");
+        assertEq(o.lastUpdate(), block.timestamp - 60, "and doesn't make the oracle fresh forever");
+        f.set(2e8, block.timestamp - 3600); // older than the stored round
+        o.update();
+        assertEq(o.rate(), 1e18, "an older round is ignored");
+        ShortFeed sf = new ShortFeed();
+        FeedNavOracle o2 = new FeedNavOracle(f, INavOracle(address(0)), 0); // built on a good feed
+        vm.etch(address(f), address(sf).code); // ...that then starts answering with too few bytes
+        o2.update();
+        assertGt(o2.rate(), 0);
+    }
+
+    /// a base that moves between two rounds of the feed is not lost (Lido's daily rebase vs a 24 h feed heartbeat)
+    function test_BaseMovesBetweenFeedRounds() public {
+        MockBase b = new MockBase(1.15e18, uint64(block.timestamp));
+        MockFeed f = new MockFeed(18, 0.999e18, block.timestamp);
+        FeedNavOracle o = new FeedNavOracle(f, b, 0);
+        vm.warp(block.timestamp + 1 hours);
+        b.set(1.1502e18, uint64(block.timestamp)); // the staking rate moves, the feed doesn't
+        o.update();
+        assertEq(o.rate(), uint256(1.1502e18) * 0.999e18 / 1e18, "the new base is stored");
+        assertEq(o.lastUpdate(), block.timestamp - 1 hours, "still as fresh as the older factor (the feed)");
     }
 
     function test_OptionalGrowthCap() public {
