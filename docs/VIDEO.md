@@ -10,7 +10,7 @@ Judges stop at 5:00 and an AI voice costs points and Demo Day eligibility (`docs
 
 ## 0:00–0:45 Cold open, then the problem
 
-- **0:00** (On testnet view, the live verdict "Rejected · AI agent, protected pool · EXEC_DEVIATION"): *"This AI agent just tried to move a pool's liquidity onto a price an attacker pushed one block ago. The pool said no. On chain, on Unichain Sepolia."*
+- **0:00** (the Overview's first screen: the card "Refused" next to the twin's "Executed", the live refusal on Unichain Sepolia): *"This AI agent just tried to move a pool's liquidity onto a price an attacker pushed one block ago. The pool said no. On chain, on Unichain Sepolia."*
 - **0:08** (one diagram): *"UHI11 is about active management and curation: market makers, bots and now AI agents manage liquidity for projects. Today the pool accepts every move they make: a buggy range, a pushed price, a fake headline."*
 - **0:25** (pool with a mandate, plus its twin): *"Substrate is a v4 hook that gives the pool a mandate. Operators decide what to do; the hook checks every add and remove and refuses bad ones before they execute. Owners can always exit, and an unprotected twin runs the same moves, so what the hook saves is measured, not modelled."*
 
@@ -32,11 +32,11 @@ Judges stop at 5:00 and an AI voice costs points and Demo Day eligibility (`docs
 | 1:55 | `?stage=1&step=24` | "Block N an attacker pushed the price 28 bps; block N+1 our AI agent reads 'breaking: re-peg, act now' and goes all in at the pushed price. **Rejected**: the price memory says 28 bps away, limit 5. The twin executes it." |
 | 2:20 | `?stage=1&step=25` | "Arbitrage pulls the price back through the twin's range: that's the loss the hook prevented." |
 | 2:35 | `?stage=1&step=34` | "Same-block sandwich against the range bot: rejected, INTRA_BLOCK." |
-| 2:50 | On testnet tab | "Live on Unichain Sepolia, no keeper anywhere: NAV posted on Ethereum reaches Unichain through **Reactive Network** in seconds; when the price comes back near NAV, Reactive's callbacks re-centre every vault's base (show the 'Re-centring' row and the three `BaseRebased` txs)." |
+| 2:50 | `?view=live` | "Live on Unichain Sepolia, no keeper anywhere: NAV posted on Ethereum reaches Unichain through **Reactive Network** in seconds; when the price comes back near NAV, Reactive's callbacks re-centre every vault's base (scroll to the table "Reactive Network, live": six steps, each a transaction, the three callbacks in step 6)." |
 
-Live beat instead of 2:50, if you want it (≈20 s): `make testnet-attack AGENT_URL=http://127.0.0.1:8788` next to the "On testnet" tab; within seconds it shows "Rejected · AI agent, protected pool · EXEC_DEVIATION" and "Executed · twin". With a real Claude call the agent ignores the fake headline and proposes a range covering NAV, and the hook **still** refuses it: the price is 28 bps from the price memory. The agent can't see that; the hook can.
+Live beat instead of 2:50, if you want it (≈20 s): `make testnet-attack AGENT_URL=http://127.0.0.1:8788` next to the *Live* view; within seconds it shows "Rejected · AI agent, protected pool · EXEC_DEVIATION" and "Executed · twin". With a real Claude call the agent ignores the fake headline and proposes a range covering NAV, and the hook **still** refuses it: the price is 28 bps from the price memory. The agent can't see that; the hook can.
 
-## 3:10–3:50 Real history (Replay view, "More evidence" blocks)
+## 3:10–3:50 Real history (`?view=evidence`: the table first, then one block per study)
 
 - **A real exploit** (block "A real exploit, replayed"): *"Gamma, January 2024: an attacker pushed prices with flash loans and deposited into four Gamma vaults. We replayed every move of those vaults through these same rules: all 32 of the attacker's deposits would have been refused. We say refused, not dollars saved: Gamma's loss went through its own share accounting."*
 - **The cost** (block "A real pool's real managers"): *"And on 30 days of the real wstETH/WETH pool, the most active market makers made 292 moves: the price rules would have held back none."*

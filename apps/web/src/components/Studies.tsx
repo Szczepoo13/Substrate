@@ -72,9 +72,9 @@ function Stat({ k, v }: { k: string; v: string }) {
   );
 }
 
-function Block({ title, lede, children, source }: { title: string; lede: ReactNode; children: ReactNode; source: string }) {
+function Block({ id, title, lede, children, source }: { id?: string; title: string; lede: ReactNode; children: ReactNode; source: string }) {
   return (
-    <div className="mt-10">
+    <div id={id} className="mt-10 scroll-mt-6">
       <h3 className="font-display text-xl font-semibold">{title}</h3>
       <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-muted">{lede}</p>
       <dl className="mt-4 grid grid-cols-2 gap-6 sm:grid-cols-4">{children}</dl>
@@ -125,6 +125,7 @@ export function Studies() {
     <section aria-label="More evidence" className="mt-4">
       {inc && (
         <Block
+          id="gamma"
           title="A real exploit, replayed"
           lede={
             <>
@@ -169,6 +170,7 @@ export function Studies() {
       )}
       {arr && (
         <Block
+          id="arrakis"
           title="An issuer's liquidity, run by Arrakis"
           lede={
             <>
@@ -187,6 +189,7 @@ export function Studies() {
       )}
       {L && (
         <Block
+          id="managers"
           title="A real pool's real managers, replayed"
           lede={
             <>
@@ -205,6 +208,7 @@ export function Studies() {
       )}
       {attacks.length > 0 && (
         <Block
+          id="seeds"
           title="Not one hand-picked story"
           lede={
             <>
@@ -223,6 +227,7 @@ export function Studies() {
       )}
       {rows.length > 0 && (
         <Block
+          id="injection"
           title="20 prompt injections, a real Claude agent"
           lede={
             <>

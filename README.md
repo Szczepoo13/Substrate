@@ -38,11 +38,13 @@ flowchart LR
 
 </details>
 
-**See it yourself:**
+**See it yourself** (the dashboard has six views: *Overview* says what it is, then *Demo*, *Playground*, *Evidence*, *Live*, *Docs*):
 - **Playground:** the real compiled contracts (v4 PoolManager, the hook, the vaults) run in your browser. Push the price, rebalance next block: rejected. Let the price hold 30 minutes: approved. It refuses moves onto a price that hasn't held, not rebalancing as such.
-- **Replay:** the full demo on a mainnet fork with real sUSDe/USDe, two attacks and three allocators, every number recomputed from the logs.
+- **Demo:** the recorded run on a mainnet fork with real sUSDe/USDe, two attacks and three allocators, every number recomputed from the logs.
 - **Preflight and MCP for agents and ALMs:** ask the pool before you sign; an MCP server (local or by URL) gives any AI agent `pool_state`, `suggest_range` and `can_rebalance`. In the live attack the agent's preflight said "would be refused: EXEC_DEVIATION" and the chain agreed. [Connect your agent](#connect-your-agent-mcp-or-your-bot-preflight).
-- **On testnet:** live reads from Unichain Sepolia: the NAV Reactive relayed, the latest verdicts, every contract verified on Sourcify.
+- **Evidence:** every study in one table (the Gamma replay, Arrakis on syrupUSDC, 30 days of real managers, 200 random scenes, the sweep, 20 prompt injections), each with its source.
+- **Live:** reads from Unichain Sepolia: the NAV Reactive relayed, the recorded Claude attack, the six-step Reactive loop with its transactions, the latest verdicts.
+- **Docs:** every address with copy and Sourcify links, the five calls to create a mandate pool, the mandate's fields, the reference-price options, agent setup.
 - Locally (Node ≥ 23, `corepack enable`): `pnpm install && pnpm --filter @substrate/web dev`, then <http://localhost:5173>. No RPC, keys or Foundry needed for the dashboard.
 
 **What it guarantees, and the test that checks each one.** `make claims` reruns them and prints this table (CI runs it on every push):
@@ -243,7 +245,7 @@ make fork                       # terminal 1: anvil mainnet fork, chain id 1
 make deploy                     # mined hook salts, factory, vaults; warps the 7-day impl timelock
 make demo                       # the scenario above, writes packages/scenarios/recordings/demo.json
 pnpm --filter @substrate/adherence cli    # leaderboard + $ blocked from the recording (or --live)
-pnpm --filter @substrate/web dev          # dashboard (replay by default, ?live=1 for the fork, ?stage=1 projector view, ?cert=<allocator> record)
+pnpm --filter @substrate/web dev          # dashboard (Overview first; ?view=demo|play|evidence|live|docs; ?live=1 for the fork, ?stage=1 projector view, ?cert=<allocator> record)
 ```
 
 Live AI agent: `ANTHROPIC_API_KEY=… pnpm --filter @substrate/agent-server start`, then `AGENT_URL=http://127.0.0.1:8787 make demo`. Without a key the agent replays deterministic fixtures. The key is only ever read by `apps/agent-server`.
@@ -258,13 +260,13 @@ packages/adherence   LogSource (live | json), KPIs, settled markout, $ blocked, 
 packages/scenarios   arb bot, rogue push, 3 allocators, money-shot timeline, reactive-sim, replay export
 packages/agent       prompt, zod Plan schema, replay fixtures, live Claude call
 apps/agent-server    Node HTTP endpoint (only place with the LLM key)
-apps/web             dashboard: replay timeline, price vs NAV band + price memory, verdict, $ saved; tabs for allocators, moves, AI agent, Reactive
+apps/web             dashboard: Overview, Demo (replay timeline, price vs NAV band + memory, verdict, $ saved), Playground (in-browser EVM), Evidence, Live (testnet reads), Docs (addresses, calls)
 docs/                SPEC, lp-interface, KNOWN_LIMITATIONS, MUTATION, spike, DEADLINES, JUDGING, VIDEO (5-min script)
 ```
 
 ## Testnet (live)
 
-Deployed 18.11.2026 on Unichain Sepolia (hooks, vaults, Reactive receivers), Ethereum Sepolia (NAV beacon) and Reactive Lasna (`SubstrateReactive`); every contract is source-verified on Sourcify. Both Reactive flows ran for real: NAV from Ethereum to the pool's oracle on Unichain in **3 s**, and a swap back to NAV triggering the vaults' rebase check in **2 s**. The demo's attack ran live with a real Claude agent (rejected on chain, twin executed), and the smoke test passed 5/5. All addresses and transaction links: [`docs/TESTNET.md`](docs/TESTNET.md); the dashboard's *On testnet* view reads the same contracts live.
+Deployed 18.11.2026 on Unichain Sepolia (hooks, vaults, Reactive receivers), Ethereum Sepolia (NAV beacon) and Reactive Lasna (`SubstrateReactive`); every contract is source-verified on Sourcify. Both Reactive flows ran for real: NAV from Ethereum to the pool's oracle on Unichain in **3 s**, and a swap back to NAV triggering the vaults' rebase check in **2 s**. The demo's attack ran live with a real Claude agent (rejected on chain, twin executed), and the smoke test passed 5/5. All addresses and transaction links: [`docs/TESTNET.md`](docs/TESTNET.md); the dashboard's *Live* view reads the same contracts live.
 
 The live attack, as it ran (`make testnet-attack`; tx links at the top of this page and in `docs/TESTNET.md`):
 

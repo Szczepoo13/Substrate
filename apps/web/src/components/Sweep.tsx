@@ -79,7 +79,7 @@ export function Sweep() {
   const maxAttacker = Math.max(...rows.map((r) => r.attackerProtected));
 
   return (
-    <section aria-label="The attack, swept" className="mt-14">
+    <section id="sweep" aria-label="The attack, swept" className="mt-14 scroll-mt-6">
       <h2 className="font-display text-3xl font-semibold">Does the attack pay?</h2>
       <p className="mt-3 max-w-3xl text-[16px] leading-relaxed text-muted">
         The same attack, tried with every push size from 5 to 60 <Term k="bps">bps</Term> on the compiled contracts: push the price, let the allocator

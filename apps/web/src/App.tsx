@@ -15,8 +15,9 @@ import { StoryChart } from "@/components/StoryChart";
 import { Verdict } from "@/components/Verdict";
 import { Saved } from "@/components/Saved";
 import { Details } from "@/components/Details";
-import { Sweep } from "@/components/Sweep";
-import { Studies } from "@/components/Studies";
+import { Evidence } from "@/components/Evidence";
+import { Docs } from "@/components/Docs";
+import { Overview } from "@/components/Overview";
 import { Certificate } from "@/components/Certificate";
 import { IconButton } from "@/components/IconButton";
 import { OnTestnet } from "@/components/OnTestnet";
@@ -26,16 +27,25 @@ import { Term } from "@/components/Term";
 // the playground carries an EVM: its own chunk, loaded only when opened
 const Playground = lazy(() => import("@/components/Playground"));
 
-type View = "replay" | "play" | "testnet";
+type View = "overview" | "demo" | "play" | "evidence" | "live" | "docs";
 const VIEWS: { v: View; label: string }[] = [
-  { v: "replay", label: "Replay" },
+  { v: "overview", label: "Overview" },
+  { v: "demo", label: "Demo" },
   { v: "play", label: "Playground" },
-  { v: "testnet", label: "On testnet" },
+  { v: "evidence", label: "Evidence" },
+  { v: "live", label: "Live" },
+  { v: "docs", label: "Docs" },
 ];
 const viewOf = (): View => {
-  const v = new URLSearchParams(window.location.search).get("view");
-  if (window.location.hash === "#testnet") return "testnet"; // links shared before the views existed
-  return v === "play" || v === "testnet" ? v : "replay";
+  const q = new URLSearchParams(window.location.search);
+  const v = q.get("view");
+  // links shared before these views existed keep working: the old replay (?step=, ?stage=, ?live=, ?cert=) is the demo,
+  // the old testnet tab is Live
+  if (window.location.hash === "#testnet" || v === "testnet") return "live";
+  if (v === "replay") return "demo";
+  if (v === "demo" || v === "play" || v === "evidence" || v === "live" || v === "docs") return v;
+  if (q.has("step") || q.has("stage") || q.has("live") || q.has("cert")) return "demo";
+  return "overview";
 };
 
 type Theme = "light" | "dark";
@@ -69,52 +79,6 @@ function param(name: string): string | null {
   return new URLSearchParams(window.location.search).get(name);
 }
 
-const HOW = [
-  { t: "An attacker pushes the price", d: <>away from sUSDe's fair value (<Term k="nav">NAV</Term>), for a single block.</> },
-  { t: "An allocator rebalances onto it", d: <>a bot or an AI agent moves the vault's liquidity to the pushed price.</> },
-  {
-    t: "The hook refuses it",
-    d: (
-      <>
-        the move breaks the curator's <Term k="mandate">mandate</Term>. An identical <Term k="twin">twin pool</Term> without the hook executes it, so you see
-        what it would have cost.
-      </>
-    ),
-  },
-];
-
-/** What this is, in three steps, and how to read the page below. */
-function Intro({ onPlay, onTestnet, what }: { onPlay: () => void; onTestnet: () => void; what: string }) {
-  const link = "inline-flex items-center gap-1 font-medium text-fg underline decoration-border underline-offset-4 transition-colors duration-150 hover:decoration-fg";
-  return (
-    <div className="mb-10 mt-4">
-      <h1 className="font-display max-w-3xl text-3xl font-semibold leading-tight sm:text-4xl">A Uniswap pool that refuses bad liquidity moves.</h1>
-      <p className="mt-3 max-w-2xl text-[16px] leading-relaxed text-muted">
-        Substrate is a Uniswap v4 hook. A token project (the curator) writes the rules; whoever manages the liquidity, a market maker, a bot or an AI agent,
-        can only move it within them.
-      </p>
-      <ol className="mt-6 grid gap-3 sm:grid-cols-3">
-        {HOW.map((s, i) => (
-          <li key={s.t} className="rounded-2xl bg-card-2 p-4">
-            <span className="grid h-6 w-6 place-items-center rounded-full bg-fg text-xs font-semibold text-bg">{i + 1}</span>
-            <p className="mt-3 font-medium">{s.t}</p>
-            <p className="mt-1 text-sm leading-relaxed text-muted">{s.d}</p>
-          </li>
-        ))}
-      </ol>
-      <p className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
-        <span>{what}</span>
-        <button onClick={onPlay} className={link}>
-          Try it yourself <ArrowRight size={14} />
-        </button>
-        <button onClick={onTestnet} className={link}>
-          See it live on testnet <ArrowRight size={14} />
-        </button>
-      </p>
-    </div>
-  );
-}
-
 /** One-time entrance on page load. Never replays on data updates. */
 function Reveal({ i, children, className }: { i: number; children: ReactNode; className?: string }) {
   return (
@@ -143,9 +107,9 @@ export default function App() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
   const go = (v: View) => {
-    window.history.pushState(null, "", hrefWith({ view: v === "replay" ? null : v, cert: null, stage: null }));
+    window.history.pushState(null, "", hrefWith({ view: v === "overview" ? null : v, cert: null, stage: null, step: null }));
     setView(v);
-    if (v !== "replay") setStage(false);
+    if (v !== "demo") setStage(false);
     window.scrollTo({ top: 0 });
   };
 
@@ -183,7 +147,7 @@ export default function App() {
   const status = rec ? `${live ? "Live" : "Replay"} · ${chainName(rec.meta.chainId)}${synthetic ? " · illustrative data" : ""}` : "";
 
   // splash progress: the recorded run, then the report recomputed from its logs (other views need neither)
-  const loaded = view !== "replay" || !!cert ? true : !!model || !!error;
+  const loaded = view !== "demo" && !cert ? true : !!model || !!error;
   const progress = live ? (rec ? 70 : 25) : replayQ.isSuccess ? (reportQ.isSuccess ? 100 : 70) : 30;
 
   return (
@@ -196,7 +160,7 @@ export default function App() {
             <span className="font-display text-lg font-semibold">Substrate</span>
           </a>
           {!cert && (
-            <nav className="ml-1 flex gap-0.5 sm:ml-6 sm:gap-1" aria-label="Views">
+            <nav className="-mx-1 ml-0 flex min-w-0 gap-0.5 overflow-x-auto px-1 sm:ml-6 sm:gap-1 [scrollbar-width:none]" aria-label="Views">
               {VIEWS.map((x) => (
                 <button
                   key={x.v}
@@ -216,10 +180,10 @@ export default function App() {
             </nav>
           )}
           <span className="ml-auto hidden text-xs text-muted lg:inline" title={synthetic ? "No recorded run at /recordings/demo.json; run `make demo` to record one." : undefined}>
-            {view === "replay" ? status : ""}
+            {view === "demo" ? status : ""}
           </span>
           <div className="ml-auto flex items-center lg:ml-2">
-            {!cert && view === "replay" && (
+            {!cert && view === "demo" && (
               <IconButton label={stage ? "Exit stage view" : "Stage view"} onClick={() => setStage((v) => !v)}>
                 {stage ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
               </IconButton>
@@ -230,19 +194,24 @@ export default function App() {
           </div>
         </header>
 
-        {!cert && view === "play" ? (
+        {!cert && view === "overview" ? (
+          <Overview go={go} />
+        ) : !cert && view === "play" ? (
           <Suspense fallback={<div className="grid h-[60vh] place-items-center text-sm text-muted">Loading the playground…</div>}>
             <Playground />
           </Suspense>
-        ) : !cert && view === "testnet" ? (
+        ) : !cert && view === "evidence" ? (
+          <Evidence />
+        ) : !cert && view === "docs" ? (
+          <Docs />
+        ) : !cert && view === "live" ? (
           <div className="mt-6">
-            <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted">On testnet</p>
-            <h1 className="font-display mt-3 max-w-3xl text-4xl font-semibold leading-[1.05] sm:text-5xl">Running on three chains, right now.</h1>
+            <h1 className="font-display max-w-3xl text-4xl font-semibold leading-[1.05] sm:text-5xl">Live on testnet</h1>
             <p className="mb-10 mt-4 max-w-2xl text-[16px] leading-relaxed text-muted">
-              The same contracts, deployed on public testnets: the pools on Unichain Sepolia, the NAV source on Ethereum Sepolia, Reactive Network in between.
-              The numbers below are read from the chain as you look, and every claim links to a transaction you can open.
+              The same contracts on public testnets: the pools on Unichain Sepolia, the fair value posted on Ethereum Sepolia, Reactive Network in between. The
+              numbers are read from the chain as you look; every claim links to a transaction you can open.
             </p>
-            <OnTestnet />
+            <OnTestnet onDocs={() => go("docs")} />
           </div>
         ) : error ? (
           <div className="mt-6 rounded-2xl bg-bad-bg p-4 text-sm text-bad">
@@ -258,15 +227,15 @@ export default function App() {
           <main>
             {!stage && (
               <Reveal i={0}>
-                <Intro
-                  onPlay={() => go("play")}
-                  onTestnet={() => go("testnet")}
-                  what={
-                    live
-                      ? "Below: the local chain, as it happens."
-                      : `Below: a recorded run, ${model.rec.frames.length} steps${model.rec.meta.chainId === 1 ? " on a copy of Ethereum mainnet" : ""}${synthetic ? " (illustrative data)" : ""}. Press play, or jump to a chapter.`
-                  }
-                />
+                <div className="mb-8 mt-6 max-w-3xl">
+                  <h1 className="font-display text-4xl font-semibold leading-[1.05] sm:text-5xl">The demo, step by step</h1>
+                  <p className="mt-4 text-[16px] leading-relaxed text-muted">
+                    {live
+                      ? "The local chain, as it happens."
+                      : `A recorded run${model.rec.meta.chainId === 1 ? " on a copy of Ethereum mainnet with real sUSDe and USDe" : ""}${synthetic ? " (illustrative data)" : ""}: three allocators, two attacks, ${model.rec.frames.length} steps.`}{" "}
+                    Every move goes to the protected pool and to its unprotected <Term k="twin">twin</Term>. Press play, or jump to a chapter.
+                  </p>
+                </div>
               </Reveal>
             )}
             <Reveal i={1}>
@@ -289,8 +258,6 @@ export default function App() {
                 <Details model={model} idx={at} />
               </Reveal>
             )}
-            {!stage && <Sweep />}
-            {!stage && <Studies />}
             {!stage && (
               <footer className="mt-12 text-xs text-muted">
                 Every number here is recomputed from on-chain logs and recorded holdings.

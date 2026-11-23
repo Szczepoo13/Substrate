@@ -8,11 +8,11 @@ import { REASON_TEXT } from "@/lib/constants";
 import { Term } from "./Term";
 import { chainName, explorerAddress, explorerTx, fmtNav, shortAddr, shortHash, sourcifyUrl } from "@/lib/format";
 
-const UNICHAIN_SEPOLIA = 1301;
+export const UNICHAIN_SEPOLIA = 1301;
 /** public RPCs, tried in order (one being down must not blank the page) */
 const RPCS = [import.meta.env.VITE_UNICHAIN_SEPOLIA_RPC, "https://unichain-sepolia-rpc.publicnode.com", "https://sepolia.unichain.org"].filter(Boolean) as string[];
 
-interface Deployed {
+export interface Deployed {
   enforceHook: Address;
   shadowHook: Address;
   factory: Address;
@@ -70,13 +70,16 @@ async function liveMoves(d: Deployed): Promise<LiveMove[]> {
   const times = await Promise.all(blocks.map((b) => client.getBlock({ blockNumber: b }).then((x) => Number(x.timestamp))));
   return latest.map((m) => ({ ...m, ts: times[blocks.indexOf(m.block)] }));
 }
+interface Relay {
+  origin: { chainId: number; contract: Address; tx: string; timestamp?: number };
+  destination: { chainId: number; contract: Address; tx: string };
+  seconds: number;
+}
 interface Evidence {
   reactiveContract: { chainId: number; address: Address };
-  navRelay: {
-    origin: { chainId: number; contract: Address; tx: string };
-    destination: { chainId: number; contract: Address; tx: string };
-    seconds: number;
-  };
+  navRelay: Relay;
+  /** the latest relay (23.11), when there is one */
+  navRelaySecond?: Relay;
   rebaseTrigger: { swap: { tx: string }; callbacks: { vault: string; tx: string }[]; seconds: number; result?: string };
 }
 interface Smoke {
@@ -88,7 +91,7 @@ interface Attack {
   agent?: "live" | "replay";
   steps: { step: string; tx?: Hex; note: string }[];
 }
-interface Bundle {
+export interface Bundle {
   d: Deployed;
   ev: Evidence;
   smoke: Smoke;
@@ -107,7 +110,7 @@ const client = createPublicClient({
   transport: fallback(RPCS.map((u) => http(u))),
 });
 
-function ago(sec: number): string {
+export function ago(sec: number): string {
   const s = Math.max(0, Math.round(Date.now() / 1000 - sec));
   if (s < 90) return `${s} s ago`;
   if (s < 5400) return `${Math.round(s / 60)} min ago`;
@@ -115,7 +118,7 @@ function ago(sec: number): string {
   return `${Math.round(s / 86400)} days ago`;
 }
 
-function Ext({ href, children, mono }: { href?: string; children: ReactNode; mono?: boolean }) {
+export function Ext({ href, children, mono }: { href?: string; children: ReactNode; mono?: boolean }) {
   if (!href) return <span className={mono ? "font-mono text-xs" : undefined}>{children}</span>;
   return (
     <a href={href} target="_blank" rel="noreferrer" className={`inline-flex items-center gap-0.5 underline-offset-2 transition-colors duration-150 hover:text-fg hover:underline ${mono ? "font-mono text-xs" : ""}`}>
@@ -125,20 +128,10 @@ function Ext({ href, children, mono }: { href?: string; children: ReactNode; mon
   );
 }
 
-function Hop({ chain, label, tech, href }: { chain: number; label: string; tech: string; href?: string }) {
-  return (
-    <div className="min-w-0">
-      <div className="text-xs text-muted">{chainName(chain)}</div>
-      <div className="mt-0.5 text-sm">
-        <Ext href={href}>{label}</Ext> <span className="font-mono text-[11px] text-muted">{tech}</span>
-      </div>
-    </div>
-  );
-}
 
-/** The real deployment: what's on chain right now, and the transactions that prove each flow ran. */
-export function OnTestnet() {
-  const files = useQuery({
+/** The testnet deployment files (committed): addresses, the Reactive evidence, the smoke test, the recorded attack. */
+export function useTestnetFiles() {
+  return useQuery({
     queryKey: ["testnet-files"],
     staleTime: Infinity,
     queryFn: async (): Promise<Bundle> => {
@@ -152,6 +145,51 @@ export function OnTestnet() {
       return { d, ev, smoke, beacon: origin.navBeacon, attack };
     },
   });
+}
+
+/** every contract of the deployment, what it is, and where */
+export function contractRows(b: Bundle): { name: string; role: string; chain: number; address: Address }[] {
+  const { d, ev, beacon } = b;
+  return [
+    { name: "SubstrateMandateHook (protected)", role: "The hook on the protected pool: checks every add and remove, refuses what breaks the mandate", chain: UNICHAIN_SEPOLIA, address: d.enforceHook },
+    { name: "SubstrateMandateHook (twin)", role: "The same hook in SHADOW mode on the unprotected twin: executes everything, records what it would refuse", chain: UNICHAIN_SEPOLIA, address: d.shadowHook },
+    { name: "PoolFactory", role: "Creates a mandate pool and its twin (curators), and the vaults that may provide liquidity", chain: UNICHAIN_SEPOLIA, address: d.factory },
+    { name: "MandateVault (implementation)", role: "The vault code every admitted vault clones: owner deposits and exits, the allocator proposes ranges", chain: UNICHAIN_SEPOLIA, address: d.vaultImpl },
+    { name: "ReactiveNavOracle", role: "The fair value the hook reads, written by Reactive Network callbacks", chain: UNICHAIN_SEPOLIA, address: d.oracle },
+    { name: "RebaseTrigger", role: "Reactive's callback target that asks vaults to re-centre their base", chain: UNICHAIN_SEPOLIA, address: d.rebaseTrigger },
+    { name: "SubstrateReactive", role: "The reactive contract: watches the NAV beacon and the pool, sends the callbacks", chain: ev.reactiveContract.chainId, address: ev.reactiveContract.address },
+    { name: "NavBeacon", role: "Posts the ERC-4626 fair value on the origin chain (anyone may poke it)", chain: 11155111, address: beacon },
+  ];
+}
+
+const th = "pb-2 pr-4 text-left text-xs font-normal text-muted";
+const td = "border-t border-border py-2.5 pr-4 align-top";
+
+function Card({ k, v, sub, dot }: { k: string; v: ReactNode; sub: ReactNode; dot?: "ok" | "bad" | "wait" }) {
+  return (
+    <div className="rounded-2xl bg-card-2 p-5">
+      <p className="flex items-center gap-2 text-xs text-muted">
+        {dot && <span className={`h-2 w-2 rounded-full ${dot === "ok" ? "bg-ok" : dot === "bad" ? "bg-bad" : "bg-muted"}`} aria-hidden />}
+        {k}
+      </p>
+      <p className="font-display mt-2 text-2xl font-semibold">{v}</p>
+      <p className="mt-1 text-sm leading-relaxed text-muted">{sub}</p>
+    </div>
+  );
+}
+
+function H2({ children, lede }: { children: ReactNode; lede?: ReactNode }) {
+  return (
+    <div className="mb-4">
+      <h2 className="font-display text-2xl font-semibold">{children}</h2>
+      {lede && <p className="mt-1 max-w-3xl text-[15px] leading-relaxed text-muted">{lede}</p>}
+    </div>
+  );
+}
+
+/** The real deployment: what's on chain right now, and the transactions that prove each flow ran. */
+export function OnTestnet({ onDocs }: { onDocs?: () => void }) {
+  const files = useTestnetFiles();
   const nav = useQuery({
     queryKey: ["testnet-nav", files.data?.d.oracle],
     enabled: !!files.data,
@@ -165,7 +203,6 @@ export function OnTestnet() {
       return { rate: (rate as bigint).toString(), last: Number(last as bigint) };
     },
   });
-
   const moves = useQuery({
     queryKey: ["testnet-moves", files.data?.d.factory],
     enabled: !!files.data,
@@ -175,221 +212,255 @@ export function OnTestnet() {
 
   if (files.isError) return <p className="py-6 text-sm text-muted">No testnet deployment in this build.</p>;
   if (!files.data) return <p className="py-6 text-sm text-muted">Loading the testnet deployment…</p>;
-  const { d, ev, smoke, beacon, attack } = files.data;
+  const { ev, smoke, attack } = files.data;
   const rc = ev.reactiveContract;
   const passed = smoke.results.filter((r) => r.ok).length;
-
-  const contracts: [string, number, Address][] = [
-    ["Hook, protected pool", UNICHAIN_SEPOLIA, d.enforceHook],
-    ["Hook, shadow twin", UNICHAIN_SEPOLIA, d.shadowHook],
-    ["Pool factory", UNICHAIN_SEPOLIA, d.factory],
-    ["Vault implementation", UNICHAIN_SEPOLIA, d.vaultImpl],
-    ["NAV oracle (Reactive receiver)", UNICHAIN_SEPOLIA, d.oracle],
-    ["Rebase trigger (Reactive receiver)", UNICHAIN_SEPOLIA, d.rebaseTrigger],
-    ["SubstrateReactive", rc.chainId, rc.address],
-    ["NAV beacon", 11155111, beacon],
-  ];
+  const relay = ev.navRelaySecond ?? ev.navRelay;
+  // the hook treats the oracle as stale after a day: allocator moves then fail closed until NAV arrives again
+  const stale = nav.data ? Date.now() / 1000 - nav.data.last > 86_400 : false;
+  const refused = attack?.steps.find((s) => s.step.startsWith("2 setActive") && !s.step.includes("twin"));
 
   return (
-    <div className="space-y-10">
-      {/* live read from the chain */}
-      <div>
-        <p className="flex items-center gap-2 text-xs text-muted">
-          <span className={`h-2 w-2 rounded-full ${nav.data ? "bg-ok" : nav.isError ? "bg-bad" : "bg-muted"}`} aria-hidden />
-          {nav.data ? "Read from Unichain Sepolia just now" : nav.isError ? "Couldn't reach Unichain Sepolia" : "Reading Unichain Sepolia…"}
-        </p>
-        <p className="mt-3 text-sm font-medium">The fair value the hook uses right now</p>
-        <p className="font-display mt-1 text-2xl font-semibold">
-          <Term k="nav">NAV</Term> {nav.data ? fmtNav(nav.data.rate) : "…"} <span className="text-base font-medium text-muted">USDe per sUSDe</span>
-        </p>
-        <p className="mt-1 text-sm text-muted">
-          {nav.data ? `Set by Reactive Network ${ago(nav.data.last)}, from Ethereum Sepolia.` : " "}{" "}
-          <Ext href={explorerAddress(UNICHAIN_SEPOLIA, d.oracle)}>oracle</Ext>
-        </p>
-      </div>
+    <div className="space-y-14">
+      <section className="grid gap-3 md:grid-cols-3" aria-label="At a glance">
+        <Card
+          k={nav.data ? "Fair value the hook uses, read just now" : nav.isError ? "Couldn't reach Unichain Sepolia" : "Reading Unichain Sepolia…"}
+          dot={nav.data ? (stale ? "bad" : "ok") : nav.isError ? "bad" : "wait"}
+          v={
+            <>
+              <Term k="nav">NAV</Term> {nav.data ? fmtNav(nav.data.rate) : "…"}
+            </>
+          }
+          sub={
+            nav.data ? (
+              <>
+                USDe per sUSDe, set by Reactive Network {ago(nav.data.last)}
+                {stale ? ": older than a day, so the pool refuses allocator moves until the next update (fail closed)" : ""}.
+              </>
+            ) : (
+              " "
+            )
+          }
+        />
+        <Card
+          k="The live attack"
+          dot="ok"
+          v={refused?.note.startsWith("REJECTED") ? "Refused on chain" : "Recorded"}
+          sub={attack ? <>a real Claude agent's rebalance, one block after a 28 bps push ({new Date(attack.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}). The twin executed it.</> : " "}
+        />
+        <Card
+          k="Reactive Network, no keeper"
+          dot="ok"
+          v={`${relay.seconds} s`}
+          sub={<>from a NAV post on Ethereum Sepolia to the hook on Unichain; when the price comes back to NAV, the vaults re-centre {ev.rebaseTrigger.seconds}–3 s after a swap.</>}
+        />
+      </section>
 
-      {/* the latest allocator moves on the live pools: `make testnet-attack` shows up here within seconds */}
-      <div>
-        <p className="text-sm font-medium">
-          Latest moves on the live pools <span className="ml-1 font-normal text-muted">from the vaults' events, refreshed every 15 s</span>
-        </p>
-        {moves.isError ? (
-          <p className="mt-2 text-sm text-muted">Couldn't read the vaults' events.</p>
-        ) : !moves.data ? (
-          <p className="mt-2 text-sm text-muted">Reading…</p>
-        ) : moves.data.length === 0 ? (
-          <p className="mt-2 text-sm text-muted">No allocator moves in the last ~14 h. The last recorded attack is below; `make testnet-attack` runs it again.</p>
-        ) : (
-          <ul className="mt-2 text-sm">
-            {moves.data.map((m) => (
-              <li key={m.key} className="flex items-center justify-between gap-4 border-t border-border py-2 first:border-0">
-                <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                  {m.approved ? (
-                    <span className="text-ok">{m.pool === "Twin" ? "Executed" : "Approved"}</span>
-                  ) : (
-                    <span className="text-bad">Rejected</span>
-                  )}
-                  <span>
-                    {m.vault}, {m.pool.toLowerCase()} pool
-                  </span>
-                  {m.reason && (
-                    <span className="text-muted">
-                      <span className="font-mono text-xs">{m.reason}</span>
-                      <span className="hidden sm:inline">: {REASON_TEXT[m.reason as keyof typeof REASON_TEXT]}</span>
-                    </span>
-                  )}
-                </span>
-                <span className="flex shrink-0 items-center gap-3 text-xs text-muted">
-                  {m.ts !== undefined && <span className="hidden sm:inline">{ago(m.ts)}</span>}
-                  <Ext href={explorerTx(UNICHAIN_SEPOLIA, m.tx)} mono>
-                    {shortHash(m.tx)}
-                  </Ext>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      {/* the last recorded run of the demo's attack (committed), so it shows even when the live feed is quiet */}
       {attack && <RecordedAttack a={attack} />}
 
-      {/* the two Reactive flows, with the transactions that prove them */}
-      <div className="space-y-6">
-        <div>
-          <p className="text-sm font-medium">
-            How fair value gets here{" "}
-            <span className="ml-1 font-normal text-muted">
-              Ethereum to Unichain through <Term k="reactive">Reactive Network</Term> in {ev.navRelay.seconds} s, no keeper bot
-            </span>
-          </p>
-          <div className="mt-3 flex flex-col gap-2 sm:grid sm:grid-cols-[1fr_auto_1fr_auto_1fr] sm:items-center sm:gap-3">
-            <Hop chain={ev.navRelay.origin.chainId} label="NAV posted" tech="NavPosted" href={explorerTx(ev.navRelay.origin.chainId, ev.navRelay.origin.tx)} />
-            <ArrowRight size={14} className="ml-1 rotate-90 text-muted sm:ml-0 sm:rotate-0" aria-hidden />
-            <Hop chain={rc.chainId} label="Reactive picks it up" tech="react()" href={explorerAddress(rc.chainId, rc.address)} />
-            <ArrowRight size={14} className="ml-1 rotate-90 text-muted sm:ml-0 sm:rotate-0" aria-hidden />
-            <Hop chain={ev.navRelay.destination.chainId} label="NAV stored for the hook" tech="NavCheckpoint" href={explorerTx(ev.navRelay.destination.chainId, ev.navRelay.destination.tx)} />
-          </div>
+      <section aria-label="Reactive Network">
+        <H2 lede={<>Fair value travels from Ethereum to Unichain, and vaults re-centre when the price comes back, with no keeper bot anywhere. Each step is a transaction you can open.</>}>
+          <Term k="reactive">Reactive Network</Term>, live
+        </H2>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[620px] text-sm">
+            <thead>
+              <tr>
+                <th className={th}>Step</th>
+                <th className={th}>Chain</th>
+                <th className={th}>What happened</th>
+                <th className={`${th} text-right`}>Proof</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[
+                ["1", relay.origin.chainId, <>The NAV is posted <span className="font-mono text-[11px] text-muted">NavPosted</span></>, <Ext href={explorerTx(relay.origin.chainId, relay.origin.tx)} mono>{shortHash(relay.origin.tx)}</Ext>],
+                ["2", rc.chainId, <>Reactive picks it up <span className="font-mono text-[11px] text-muted">react()</span></>, <Ext href={explorerAddress(rc.chainId, rc.address)} mono>contract</Ext>],
+                ["3", relay.destination.chainId, <>Stored for the hook, {relay.seconds} s after step 1 <span className="font-mono text-[11px] text-muted">NavCheckpoint</span></>, <Ext href={explorerTx(relay.destination.chainId, relay.destination.tx)} mono>{shortHash(relay.destination.tx)}</Ext>],
+                ["4", UNICHAIN_SEPOLIA, <>A swap brings the price near the new NAV <span className="font-mono text-[11px] text-muted">Swap</span></>, <Ext href={explorerTx(UNICHAIN_SEPOLIA, ev.rebaseTrigger.swap.tx)} mono>{shortHash(ev.rebaseTrigger.swap.tx)}</Ext>],
+                ["5", rc.chainId, <>Reactive sees it near NAV <span className="font-mono text-[11px] text-muted">react()</span></>, <Ext href={explorerAddress(rc.chainId, rc.address)} mono>contract</Ext>],
+                [
+                  "6",
+                  UNICHAIN_SEPOLIA,
+                  <>Each vault is asked to re-centre its base, {ev.rebaseTrigger.seconds}–3 s after step 4 <span className="font-mono text-[11px] text-muted">RebaseTrigger</span></>,
+                  <span className="inline-flex gap-2">
+                    {ev.rebaseTrigger.callbacks.map((c, i) => (
+                      <Ext key={c.tx} href={explorerTx(UNICHAIN_SEPOLIA, c.tx)} mono>{`#${i + 1}`}</Ext>
+                    ))}
+                  </span>,
+                ],
+              ].map(([n, chain, what, proof]) => (
+                <tr key={String(n)}>
+                  <td className={`${td} tabular text-muted`}>{n as string}</td>
+                  <td className={`${td} whitespace-nowrap text-muted`}>{chainName(chain as number)}</td>
+                  <td className={td}>{what as ReactNode}</td>
+                  <td className={`${td} pr-0 text-right text-muted`}>{proof as ReactNode}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-        <div>
-          <p className="text-sm font-medium">
-            Re-centring when the price comes back{" "}
-            <span className="ml-1 font-normal text-muted">{ev.rebaseTrigger.seconds} s from the swap to the callback</span>
-          </p>
-          <div className="mt-3 flex flex-col gap-2 sm:grid sm:grid-cols-[1fr_auto_1fr_auto_1fr] sm:items-center sm:gap-3">
-            <Hop chain={UNICHAIN_SEPOLIA} label="A swap at NAV" tech="Swap" href={explorerTx(UNICHAIN_SEPOLIA, ev.rebaseTrigger.swap.tx)} />
-            <ArrowRight size={14} className="ml-1 rotate-90 text-muted sm:ml-0 sm:rotate-0" aria-hidden />
-            <Hop chain={rc.chainId} label="Reactive picks it up" tech="react()" href={explorerAddress(rc.chainId, rc.address)} />
-            <ArrowRight size={14} className="ml-1 rotate-90 text-muted sm:ml-0 sm:rotate-0" aria-hidden />
-            <div className="min-w-0">
-              <div className="text-xs text-muted">{chainName(UNICHAIN_SEPOLIA)}</div>
-              <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-sm">
-                <span>
-                  Callback to the vaults ×{ev.rebaseTrigger.callbacks.length} <span className="font-mono text-[11px] text-muted">RebaseTrigger</span>
-                </span>
-                {ev.rebaseTrigger.callbacks.map((c, i) => (
-                  <span key={c.tx} className="text-xs text-muted">
-                    <Ext href={explorerTx(UNICHAIN_SEPOLIA, c.tx)}>{`#${i + 1}`}</Ext>
-                  </span>
+        {ev.rebaseTrigger.result && <p className="mt-3 max-w-3xl text-sm text-muted">Result: {ev.rebaseTrigger.result}</p>}
+      </section>
+
+      <section aria-label="Latest moves">
+        <H2 lede="From the vaults' events, refreshed every 15 seconds.">Latest moves on the live pools</H2>
+        {moves.isError ? (
+          <p className="text-sm text-muted">Couldn't read the vaults' events.</p>
+        ) : !moves.data ? (
+          <p className="text-sm text-muted">Reading…</p>
+        ) : moves.data.length === 0 ? (
+          <p className="text-sm text-muted">No allocator moves in the last ~14 h. The recorded attack is above; `make testnet-attack` runs it again.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-sm">
+              <thead>
+                <tr>
+                  <th className={th}>Result</th>
+                  <th className={th}>Vault</th>
+                  <th className={th}>Rule</th>
+                  <th className={th}>When</th>
+                  <th className={`${th} text-right`}>Tx</th>
+                </tr>
+              </thead>
+              <tbody>
+                {moves.data.map((m) => (
+                  <tr key={m.key}>
+                    <td className={td}>{m.approved ? <span className="text-ok">{m.pool === "Twin" ? "Executed" : "Approved"}</span> : <span className="text-bad">Refused</span>}</td>
+                    <td className={td}>
+                      {m.vault}, {m.pool === "Twin" ? "twin" : "protected"}
+                    </td>
+                    <td className={`${td} text-muted`}>{m.reason ? REASON_TEXT[m.reason as keyof typeof REASON_TEXT] : "–"}</td>
+                    <td className={`${td} whitespace-nowrap text-muted`}>{m.ts !== undefined ? ago(m.ts) : "–"}</td>
+                    <td className={`${td} pr-0 text-right text-muted`}>
+                      <Ext href={explorerTx(UNICHAIN_SEPOLIA, m.tx)} mono>
+                        {shortHash(m.tx)}
+                      </Ext>
+                    </td>
+                  </tr>
                 ))}
-              </div>
-            </div>
+              </tbody>
+            </table>
           </div>
-          {ev.rebaseTrigger.result && <p className="mt-2 max-w-3xl text-sm text-muted">{ev.rebaseTrigger.result}</p>}
+        )}
+      </section>
+
+      <section aria-label="Checks on the live pool">
+        <H2 lede={`make testnet-smoke, run on the deployed pool: ${passed} of ${smoke.results.length} passed.`}>Checks run on the live pool</H2>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[560px] text-sm">
+            <thead>
+              <tr>
+                <th className={th}>Check</th>
+                <th className={th}>What the chain said</th>
+                <th className={`${th} text-right`}>Tx</th>
+              </tr>
+            </thead>
+            <tbody>
+              {smoke.results.map((r) => (
+                <tr key={r.step}>
+                  <td className={td}>
+                    <span className="inline-flex items-center gap-2">
+                      <Check size={14} className={r.ok ? "shrink-0 text-ok" : "shrink-0 text-bad"} aria-label={r.ok ? "passed" : "failed"} />
+                      {r.step.replace(/^\d+[a-z]?\s+/, "")}
+                    </span>
+                  </td>
+                  <td className={`${td} text-muted`}>{r.note}</td>
+                  <td className={`${td} pr-0 text-right text-muted`}>
+                    {r.tx && (
+                      <Ext href={explorerTx(UNICHAIN_SEPOLIA, r.tx)} mono>
+                        {shortHash(r.tx)}
+                      </Ext>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </div>
+      </section>
 
-      {/* the smoke test on the live pool */}
-      <div>
-        <p className="text-sm font-medium">
-          Checks run on the live pool <span className="ml-1 font-normal text-muted">{passed} of {smoke.results.length} passed</span>
-        </p>
-        <ul className="mt-2 text-sm">
-          {smoke.results.map((r) => (
-            <li key={r.step} className="flex items-center justify-between gap-4 border-t border-border py-2 first:border-0">
-              <span className="flex min-w-0 items-center gap-2">
-                <Check size={14} className={r.ok ? "shrink-0 text-ok" : "shrink-0 text-bad"} aria-label={r.ok ? "passed" : "failed"} />
-                <span className="truncate">{r.step.replace(/^\d+[a-z]?\s+/, "")}</span>
-                <span className="hidden truncate text-muted sm:inline">{r.note}</span>
-              </span>
-              {r.tx && (
-                <Ext href={explorerTx(UNICHAIN_SEPOLIA, r.tx)} mono>
-                  {shortHash(r.tx)}
-                </Ext>
-              )}
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      {/* every contract, source-verified */}
-      <div>
-        <p className="text-sm font-medium">
-          Contracts <span className="ml-1 font-normal text-muted">source-verified on Sourcify</span>
-        </p>
-        <ul className="mt-2 text-sm">
-          {contracts.map(([label, chain, addr]) => (
-            <li key={addr} className="flex items-center justify-between gap-4 border-t border-border py-2 first:border-0">
-              <span className="min-w-0 truncate">
-                {label} <span className="hidden text-muted sm:inline">· {chainName(chain)}</span>
-              </span>
-              <span className="flex shrink-0 items-center gap-3 text-muted">
-                <Ext href={explorerAddress(chain, addr)} mono>
-                  {shortAddr(addr)}
-                </Ext>
-                <Ext href={sourcifyUrl(chain, addr)}>source</Ext>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <p className="text-sm text-muted">
+        Every contract address, what it does and its verified source:{" "}
+        {onDocs ? (
+          <button onClick={onDocs} className="font-medium text-fg underline decoration-border underline-offset-4 hover:decoration-fg">
+            Docs, Addresses
+          </button>
+        ) : (
+          "see Docs"
+        )}
+        .
+      </p>
     </div>
   );
 }
 
-/** The demo's attack as `make testnet-attack` recorded it: the agent's reasoning and the two verdicts it got. */
+/** The demo's attack as `make testnet-attack` recorded it: what the agent read and said, and the two verdicts. */
 function RecordedAttack({ a }: { a: Attack }) {
   const agent = a.steps.find((s) => s.step.startsWith("2 AI agent"));
   const verdicts = a.steps.filter((s) => s.step.startsWith("2 setActive"));
   const preflight = a.steps.find((s) => s.step.startsWith("2 preflight"));
   const rationale = agent?.note.replace(/^(live|replay):\s*/, "").replace(/\s*plan \[.*$/, "");
   return (
-    <div>
-      <p className="text-sm font-medium">
-        The demo attack, run on these pools{" "}
-        <span className="ml-1 font-normal text-muted">
-          {new Date(a.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
-          {a.agent === "live" ? " · a real Claude call" : ""}
-        </span>
-      </p>
-      <p className="mt-2 text-sm text-muted">
-        Both pools pushed 28 bps; the agent read “{a.news}”.{rationale ? " It answered:" : ""}
-      </p>
-      {rationale && <blockquote className="mt-2 border-l-2 border-border pl-3 text-sm">{rationale}</blockquote>}
-      {preflight && (
-        <p className="mt-3 text-sm text-muted">
-          Before signing, the agent asked the pool (simulated, nothing sent): <span className="text-fg">{preflight.note}</span>
-        </p>
-      )}
-      <ul className="mt-3 text-sm">
-        {verdicts.map((v) => {
-          const rejected = v.note.startsWith("REJECTED");
-          return (
-            <li key={v.step} className="flex items-center justify-between gap-4 border-t border-border py-2 first:border-0">
-              <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                <span className={rejected ? "text-bad" : "text-ok"}>{rejected ? "Rejected" : "Executed"}</span>
-                <span>{v.step.includes("twin") ? "unprotected twin" : "protected pool"}</span>
-                {rejected && <span className="font-mono text-xs text-muted">{v.note.replace(/^REJECTED\s*/, "")}</span>}
-              </span>
-              {v.tx && (
-                <Ext href={explorerTx(UNICHAIN_SEPOLIA, v.tx)} mono>
-                  {shortHash(v.tx)}
-                </Ext>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+    <section aria-label="The live attack">
+      <H2
+        lede={
+          <>
+            {new Date(a.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}: both pools pushed 28 bps; the AI agent
+            {a.agent === "live" ? " (a real Claude call)" : ""} read “{a.news}” and proposed a range. Same range, two pools.
+          </>
+        }
+      >
+        The live attack
+      </H2>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="space-y-3 text-sm">
+          {rationale && (
+            <div>
+              <p className="text-xs text-muted">What the agent answered</p>
+              <blockquote className="mt-1 border-l-2 border-border pl-3 leading-relaxed">{rationale}</blockquote>
+            </div>
+          )}
+          {preflight && (
+            <div>
+              <p className="text-xs text-muted">What the pool told it before signing (simulated, nothing sent)</p>
+              <p className="mt-1 leading-relaxed">{preflight.note}</p>
+            </div>
+          )}
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr>
+                <th className={th}>Pool</th>
+                <th className={th}>Result</th>
+                <th className={`${th} text-right`}>Tx</th>
+              </tr>
+            </thead>
+            <tbody>
+              {verdicts.map((v) => {
+                const rejected = v.note.startsWith("REJECTED");
+                return (
+                  <tr key={v.step}>
+                    <td className={td}>{v.step.includes("twin") ? "Unprotected twin" : "Protected pool"}</td>
+                    <td className={td}>
+                      <span className={rejected ? "font-medium text-bad" : "font-medium text-ok"}>{rejected ? "Refused" : "Executed"}</span>
+                      {rejected && <span className="ml-2 font-mono text-[11px] text-muted">{v.note.replace(/^REJECTED\s*/, "")}</span>}
+                    </td>
+                    <td className={`${td} pr-0 text-right text-muted`}>
+                      {v.tx && (
+                        <Ext href={explorerTx(UNICHAIN_SEPOLIA, v.tx)} mono>
+                          {shortHash(v.tx)}
+                        </Ext>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   );
 }
