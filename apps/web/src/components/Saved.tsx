@@ -36,6 +36,13 @@ export function Saved({ model, idx }: { model: Model; idx: number }) {
   const total = model.report.blocked.incidents.filter((i) => i.kind === "manipulation").length;
   const policy = model.report.blocked.policyCostUsd;
   const shown = useCountUp(so.usd);
+  // the scale behind the amount: what a protected vault holds at this step (USD at NAV, 18 decimals)
+  const vaults = model.rec.frames[idx]?.vaults ?? [];
+  const held = model.rec.meta.allocators
+    .map((a) => vaults.find((v) => v.vault.toLowerCase() === a.enforceVault.toLowerCase()))
+    .map((v) => (v ? Number(v.valueAtNav) / 1e18 : 0))
+    .filter((usd) => usd > 0);
+  const perVault = held.length ? held.reduce((x, y) => x + y, 0) / held.length : 0;
 
   // the amount that just settled floats off the total, only when the replay moves forward past an incident
   const prev = useRef({ done: so.done, usd: so.usd });
@@ -72,6 +79,12 @@ export function Saved({ model, idx }: { model: Model; idx: number }) {
         {so.done} of {total} {total === 1 ? "attack" : "attacks"} counted so far
       </p>
       <p className="mt-1 text-xs leading-relaxed text-muted">An attack is counted once the price has settled back and both pools can be compared.</p>
+      {perVault >= 1000 && (
+        <p className="mt-1 text-xs leading-relaxed text-muted">
+          Small on purpose: demo vaults of about ${(perVault / 1e6).toFixed(1)}M each and small pushes. The loss grows with the vault and the push;
+          Gamma's pushes were 11–12%.
+        </p>
+      )}
       {Math.abs(policy) >= 0.005 && ( // below a cent it would print "$0.00"
         <p className="tabular mt-3 text-xs leading-relaxed text-muted">
           {policy < 0

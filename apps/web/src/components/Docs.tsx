@@ -57,16 +57,16 @@ const TOC: [string, string][] = [
 ];
 
 const MANDATE_ROWS: [string, string, string][] = [
-  ["maxDiscountBps / premiumTolBps", `${DEMO_MANDATE.maxDiscountBps} / ${DEMO_MANDATE.premiumTolBps} bps`, "The band: how far under / over fair value the pool may trade while liquidity moves."],
-  ["maxExecDeviationBps", `${DEMO_MANDATE.maxExecDeviationBps} bps`, "How far the last block's close may be from the price memory: a price pushed a moment ago fails this."],
-  ["maxIntraBlockBps", `${DEMO_MANDATE.maxIntraBlockBps} bps`, "How far the price may move inside the block of the move: a sandwich fails this."],
-  ["emaTauSec", `${DEMO_MANDATE.emaTauSec} s`, "How fast the price memory follows the price (a 10-minute average of block closes)."],
-  ["minActiveWidth / maxActiveWidth", `${DEMO_MANDATE.minActiveWidth}–${DEMO_MANDATE.maxActiveWidth} ticks`, "How narrow and how wide the allocator's range may be."],
-  ["activeMarginTicks", `${DEMO_MANDATE.activeMarginTicks} ticks`, "The range must cover price, memory and fair value with this margin."],
-  ["maxActiveRatio", `1/${DEMO_MANDATE.maxActiveRatio} of the base`, "How large the allocator's range may be next to the vault's wide safety position (the base)."],
-  ["activeCooldown", `${DEMO_MANDATE.activeCooldownSec / 3600} h`, "Time between two range changes."],
-  ["baseDriftTicks", `${DEMO_MANDATE.baseDriftTicks} ticks`, "How far the band may drift before the base must be re-centred (Reactive does it)."],
-  ["maxOracleAge", `${DEMO_MANDATE.maxOracleAgeSec / 3600} h`, "After this without a fair-value update, allocator moves are refused (exits never are)."],
+  ["maxDiscountBps / premiumTolBps", `${DEMO_MANDATE.maxDiscountBps} / ${DEMO_MANDATE.premiumTolBps} bps`, "How far under / over fair value the price may be."],
+  ["maxExecDeviationBps", `${DEMO_MANDATE.maxExecDeviationBps} bps`, "Last close vs price memory: stops a just-pushed price."],
+  ["maxIntraBlockBps", `${DEMO_MANDATE.maxIntraBlockBps} bps`, "Price move inside the block: stops a sandwich."],
+  ["emaTauSec", `${DEMO_MANDATE.emaTauSec} s`, "How fast the price memory follows the price."],
+  ["minActiveWidth / maxActiveWidth", `${DEMO_MANDATE.minActiveWidth}–${DEMO_MANDATE.maxActiveWidth} ticks`, "Allowed range width."],
+  ["activeMarginTicks", `${DEMO_MANDATE.activeMarginTicks} ticks`, "The range must cover price, memory and fair value."],
+  ["maxActiveRatio", `1/${DEMO_MANDATE.maxActiveRatio} of the base`, "Range size vs the vault's base."],
+  ["activeCooldown", `${DEMO_MANDATE.activeCooldownSec / 3600} h`, "Time between range changes."],
+  ["baseDriftTicks", `${DEMO_MANDATE.baseDriftTicks} ticks`, "Drift before the base is re-centred."],
+  ["maxOracleAge", `${DEMO_MANDATE.maxOracleAgeSec / 3600} h`, "Older fair value: moves refused, exits still work."],
 ];
 
 /** How to use the hook: where it is, how to create a mandate pool, what the mandate says, how agents ask first. */
@@ -80,9 +80,7 @@ export function Docs() {
       <div className="mt-6 max-w-3xl">
         <h1 className="font-display text-4xl font-semibold leading-[1.05] sm:text-5xl">Use the hook</h1>
         <p className="mt-4 text-[16px] leading-relaxed text-muted">
-          Substrate is a Uniswap v4 hook plus the vaults it admits. A curator (the token issuer) creates a pool with a <Term k="mandate">mandate</Term>; vaults
-          hold the liquidity; an <Term k="allocator">allocator</Term> moves it within the mandate; the owner can always exit. Live on Unichain Sepolia; source and
-          tests in{" "}
+          The issuer creates a pool with a <Term k="mandate">mandate</Term>, vaults hold the liquidity, an <Term k="allocator">allocator</Term> moves it. Source in{" "}
           <a href={REPO} target="_blank" rel="noreferrer" className="font-medium text-fg underline decoration-border underline-offset-4 hover:decoration-fg">
             the repository
           </a>
@@ -104,7 +102,7 @@ export function Docs() {
           lede={
             hook ? (
               <>
-                The hook on the protected pool is <CopyAddress address={hook.address} /> on {chainName(hook.chain)}. Every contract is source-verified on Sourcify.
+                The hook: <CopyAddress address={hook.address} /> on {chainName(hook.chain)}. All verified on Sourcify.
               </>
             ) : (
               "Loading the deployment…"
@@ -146,32 +144,32 @@ export function Docs() {
           )}
         </Section>
 
-        <Section id="create" title="Create a mandate pool" lede="Five calls. Each step's function is in the contracts named; the demo scripts in contracts/script do exactly this.">
+        <Section id="create" title="Create a mandate pool" lede="Five calls. contracts/script does exactly this.">
           <ol className="space-y-5">
             {[
               [
                 "Pick the reference price (fair value)",
-                "An ERC-4626 token's own rate, a relay of it from another chain, or a RedStone / Chainlink push feed (see Reference prices).",
+                "The token's NAV, a relay of it, or a RedStone / Chainlink feed.",
                 "NavOracle oracle = new NavOracle(IERC4626(yieldToken), 1e15); // + at most 0.1% a day",
               ],
               [
-                "Create the pool and its twin (as an allowlisted curator)",
-                "One protected pool and one unprotected twin for the pair, both registered with the mandate.",
+                "Create the pool and its twin",
+                "As an allowlisted curator.",
                 "(PoolKey protectedKey, PoolKey twinKey) = factory.createMandatePool(assetToken, yieldToken, mandate, oracle);",
               ],
               [
                 "Create a vault and admit it",
-                "Each liquidity owner gets a vault; only factory vaults whose code passed a 7-day timelock and that the curator approves can provide liquidity.",
+                "Only approved vaults can add liquidity.",
                 "address vault = factory.createVault(protectedKey, allocator);\nhook.setVaultApproval(protectedKey.toId(), vault, true); // the curator",
               ],
               [
                 "Deposit and place the base",
-                "The owner deposits; the base is a wide safety position over the band.",
+                "The base is a wide safety position.",
                 "MandateVault(vault).deposit(amount0, amount1);\nMandateVault(vault).rebaseBase();",
               ],
               [
                 "Let the allocator work",
-                "The allocator proposes ranges. A move that breaks the mandate is refused with an on-chain receipt (PolicyViolationRejected) and changes nothing; the owner can always exit.",
+                "A bad move is refused with a receipt (PolicyViolationRejected). The owner can always exit.",
                 "MandateVault(vault).setActive(Plan({tickLower, tickUpper, liquidity, expectedTick, maxTickSlippage, deadline}));\nMandateVault(vault).withdraw(10_000); // the owner, any time",
               ],
             ].map(([t, d, code], i) => (
@@ -189,7 +187,7 @@ export function Docs() {
           </ol>
         </Section>
 
-        <Section id="mandate" title="The mandate" lede="What the curator sets, per pool. The values shown are the demo's (sUSDe/USDe).">
+        <Section id="mandate" title="The mandate" lede="Set per pool. Values from the demo (sUSDe/USDe).">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm">
               <thead>
@@ -210,10 +208,10 @@ export function Docs() {
               </tbody>
             </table>
           </div>
-          <p className="mt-3 text-sm text-muted">Swaps are never blocked, and the owner's exit never reads the oracle: the mandate binds only the people who move liquidity.</p>
+          <p className="mt-3 text-sm text-muted">Swaps and the owner's exit are never blocked.</p>
         </Section>
 
-        <Section id="reference" title="Reference prices" lede="The hook takes any INavOracle, so the source of fair value is a choice per pool, with no change to the hook.">
+        <Section id="reference" title="Reference prices" lede="Any INavOracle works; pick one per pool.">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm">
               <thead>
@@ -225,10 +223,10 @@ export function Docs() {
               </thead>
               <tbody>
                 {[
-                  ["NavOracle", "the token's own ERC-4626 rate (convertToAssets), growth capped per day", "a yield token on the pool's chain (sUSDe, sDAI)"],
-                  ["ReactiveNavOracle", "the same rate read on another chain, relayed by Reactive Network", "the pool on an L2, the token's vault on Ethereum"],
-                  ["FeedNavOracle", "a RedStone or Chainlink push feed, optionally × a base (staking rate × market price)", "LSTs, tokenized funds, any pair with a feed"],
-                  ["RedStoneAdapterFeed", "RedStone's on-chain adapter read by data feed id", "RedStone ids without a feed contract, e.g. tokenized funds' NAV (syrupUSDC, ACRED, BUIDL)"],
+                  ["NavOracle", "the token's ERC-4626 rate", "yield tokens (sUSDe, sDAI)"],
+                  ["ReactiveNavOracle", "that rate from another chain, via Reactive", "a pool on an L2, the token on Ethereum"],
+                  ["FeedNavOracle", "a RedStone or Chainlink feed", "LSTs, tokenized funds"],
+                  ["RedStoneAdapterFeed", "a RedStone feed id", "fund NAVs (syrupUSDC, ACRED, BUIDL)"],
                 ].map(([c, f, w]) => (
                   <tr key={c}>
                     <td className={`${td} font-mono text-xs`}>{c}</td>
@@ -244,7 +242,7 @@ export function Docs() {
         <Section
           id="agents"
           title="For allocators and agents"
-          lede="Ask the pool before you sign: read-only, no key, nothing sent. It reads the chain and simulates the move with the hook's own rules."
+          lede="Ask the pool before you sign. Read-only, no key."
         >
           <div className="grid gap-4 lg:grid-cols-2">
             <div>
@@ -257,13 +255,12 @@ export function Docs() {
             </div>
           </div>
           <p className="mt-3 text-sm text-muted">
-            From code: <span className="font-mono text-xs">canRebalance</span>, <span className="font-mono text-xs">suggestRange</span>,{" "}
-            <span className="font-mono text-xs">checkRange</span> in <span className="font-mono text-xs">packages/preflight</span>. In the live attack the agent's
-            preflight said “would be refused: EXEC_DEVIATION”, and the chain agreed.
+            From code: <span className="font-mono text-xs">canRebalance</span>, <span className="font-mono text-xs">suggestRange</span> in{" "}
+            <span className="font-mono text-xs">packages/preflight</span>.
           </p>
         </Section>
 
-        <Section id="verify" title="Check it yourself" lede="Every number on this site is reproducible from the repository.">
+        <Section id="verify" title="Check it yourself" lede="Every number here, from the repository.">
           <Code>
             {`make claims        # every guarantee, the test that checks it, PASS / FAIL now
 cd contracts && forge test           # 131 tests: unit, invariants, mainnet forks

@@ -151,14 +151,14 @@ export function useTestnetFiles() {
 export function contractRows(b: Bundle): { name: string; role: string; chain: number; address: Address }[] {
   const { d, ev, beacon } = b;
   return [
-    { name: "SubstrateMandateHook (protected)", role: "The hook on the protected pool: checks every add and remove, refuses what breaks the mandate", chain: UNICHAIN_SEPOLIA, address: d.enforceHook },
-    { name: "SubstrateMandateHook (twin)", role: "The same hook in SHADOW mode on the unprotected twin: executes everything, records what it would refuse", chain: UNICHAIN_SEPOLIA, address: d.shadowHook },
-    { name: "PoolFactory", role: "Creates a mandate pool and its twin (curators), and the vaults that may provide liquidity", chain: UNICHAIN_SEPOLIA, address: d.factory },
-    { name: "MandateVault (implementation)", role: "The vault code every admitted vault clones: owner deposits and exits, the allocator proposes ranges", chain: UNICHAIN_SEPOLIA, address: d.vaultImpl },
-    { name: "ReactiveNavOracle", role: "The fair value the hook reads, written by Reactive Network callbacks", chain: UNICHAIN_SEPOLIA, address: d.oracle },
-    { name: "RebaseTrigger", role: "Reactive's callback target that asks vaults to re-centre their base", chain: UNICHAIN_SEPOLIA, address: d.rebaseTrigger },
-    { name: "SubstrateReactive", role: "The reactive contract: watches the NAV beacon and the pool, sends the callbacks", chain: ev.reactiveContract.chainId, address: ev.reactiveContract.address },
-    { name: "NavBeacon", role: "Posts the ERC-4626 fair value on the origin chain (anyone may poke it)", chain: 11155111, address: beacon },
+    { name: "SubstrateMandateHook (protected)", role: "Checks every add and remove; refuses what breaks the mandate", chain: UNICHAIN_SEPOLIA, address: d.enforceHook },
+    { name: "SubstrateMandateHook (twin)", role: "The same hook on the twin: executes all, records what it would refuse", chain: UNICHAIN_SEPOLIA, address: d.shadowHook },
+    { name: "PoolFactory", role: "Creates mandate pools, their twins and vaults", chain: UNICHAIN_SEPOLIA, address: d.factory },
+    { name: "MandateVault (implementation)", role: "Vault code: the owner deposits and exits, the allocator moves ranges", chain: UNICHAIN_SEPOLIA, address: d.vaultImpl },
+    { name: "ReactiveNavOracle", role: "The fair value the hook reads, written by Reactive", chain: UNICHAIN_SEPOLIA, address: d.oracle },
+    { name: "RebaseTrigger", role: "Re-centres the vaults' base, called by Reactive", chain: UNICHAIN_SEPOLIA, address: d.rebaseTrigger },
+    { name: "SubstrateReactive", role: "Watches the NAV beacon and the pool, sends the callbacks", chain: ev.reactiveContract.chainId, address: ev.reactiveContract.address },
+    { name: "NavBeacon", role: "Posts the token's NAV on Ethereum (anyone may poke it)", chain: 11155111, address: beacon },
   ];
 }
 
