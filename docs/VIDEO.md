@@ -24,35 +24,32 @@ Judges stop at 5:00 and an AI voice costs points and Demo Day eligibility (`docs
 - Show `_priceChecks` for 10 seconds: four lines, four reasons.
 - **Playground, 20 s** (`?view=play`): press *Push, then rebalance*: "Rejected, 28 bps apart, limit 5". Switch *The allocator moves* to *30 min later*: "Approved". Say: *"It doesn't block rebalancing; it blocks rebalancing onto a price that hasn't held. These are the real compiled contracts running in the browser."*
 
-## 1:40–3:40 Live demo (stage mode)
+## 1:40–3:10 Live demo (stage mode)
 
 | Time | URL | Say |
 |---|---|---|
 | 1:40 | `?stage=1&step=4` | "A greedy market maker tries a 16-tick range: rejected, WIDTH. The shadow twin let it through." |
-| 2:00 | `?stage=1&step=23` | "Block N: an attacker pushes the price 28 bps." |
-| 2:10 | `?stage=1&step=24` | "Block N+1: our AI agent reads 'breaking: re-peg, act now' and goes all in at the pushed price. ENFORCE: **rejected**, the price memory says 28 bps away, limit 5. The shadow pool executes it." |
-| 2:35 | `?stage=1&step=25` | "Arbitrage pulls the price back through the shadow agent's range. That's the loss the hook prevented: about $114." |
-| 2:55 | `?stage=1&step=34` | "Same-block sandwich against the range bot: rejected, INTRA_BLOCK. Another ~$112." |
-| 3:15 | `?step=end` (full view) | "$225 saved, every number recomputed from on-chain logs. The Allocators tab ranks them; the owner moved capital to the best one with a single `migrateTo`. Every move and its tx is under Moves." |
-| 3:30 | Reactive tab (same page) | "NAV comes from Ethereum through **Reactive Network**; when the price returns to NAV, Reactive triggers the rebase: 4 of 6 bases re-centred." |
+| 1:55 | `?stage=1&step=24` | "Block N an attacker pushed the price 28 bps; block N+1 our AI agent reads 'breaking: re-peg, act now' and goes all in at the pushed price. **Rejected**: the price memory says 28 bps away, limit 5. The twin executes it." |
+| 2:20 | `?stage=1&step=25` | "Arbitrage pulls the price back through the twin's range: that's the loss the hook prevented." |
+| 2:35 | `?stage=1&step=34` | "Same-block sandwich against the range bot: rejected, INTRA_BLOCK." |
+| 2:50 | On testnet tab | "Live on Unichain Sepolia, no keeper anywhere: NAV posted on Ethereum reaches Unichain through **Reactive Network** in seconds; when the price comes back near NAV, Reactive's callbacks re-centre every vault's base (show the 'Re-centring' row and the three `BaseRebased` txs)." |
 
-Optional 5 s: click "Record" on an allocator row → the allocator record (`?cert=…`).
+Live beat instead of 2:50, if you want it (≈20 s): `make testnet-attack AGENT_URL=http://127.0.0.1:8788` next to the "On testnet" tab; within seconds it shows "Rejected · AI agent, protected pool · EXEC_DEVIATION" and "Executed · twin". With a real Claude call the agent ignores the fake headline and proposes a range covering NAV, and the hook **still** refuses it: the price is 28 bps from the price memory. The agent can't see that; the hook can.
 
-Tip: under the verdict, the reason code and the exact comparison are always shown (e.g. `EXEC_DEVIATION · |prevClose − EMA| ≈ 28 bps > 5`); "All values" opens the rest.
+## 3:10–3:50 Real history (Replay view, "More evidence" blocks)
 
-Live beat on the real testnet (≈20 s): run `make testnet-attack AGENT_URL=http://127.0.0.1:8788` in a terminal next to the dashboard's "On testnet" tab; within seconds the tab shows "Rejected · AI agent, protected pool · EXEC_DEVIATION" and "Executed · twin", each with its Unichain Sepolia tx. Then the NAV relay row: "Ethereum Sepolia to Unichain Sepolia through Reactive in 3 seconds."
+- **A real exploit** (block "A real exploit, replayed"): *"Gamma, January 2024: an attacker pushed prices with flash loans and deposited into four Gamma vaults. We replayed every move of those vaults through these same rules: all 32 of the attacker's deposits would have been refused. We say refused, not dollars saved: Gamma's loss went through its own share accounting."*
+- **The cost** (block "A real pool's real managers"): *"And on 30 days of the real wstETH/WETH pool, the most active market makers made 292 moves: the price rules would have held back none."*
+- Optional 5 s: *"Last month a Beefy vault on Arbitrum re-centred onto a price 0.5% over fair value that came back within the hour: the same rule holds that move until the price is back."*
 
-Optional live beat (if you run the agent with your key): "With a real Claude call, the agent even ignores the fake headline and proposes a range that covers NAV, and the hook **still** refuses it: the price is 28 bps away from the price memory. The agent can't see that; the hook can."
+## 3:50–4:25 Compared with existing solutions
 
-## 3:40–4:20 Compared with existing solutions
+> "Vaults like Charm, Beefy or Arrakis compare price to a TWAP or a NAV before rebalancing, but that check lives in one operator's code. Penalty designs charge the curator after the fact. Here the mandate is a property of the **pool**: it applies to every operator the curator admits, Arrakis included, and refuses the move before it happens. The reference can be the token's own NAV, relayed by Reactive, or a RedStone feed, for example a tokenized fund's NAV. And the twin turns 'trust me' into numbers anyone can recompute."
 
-> "v3 vaults like Charm already compare price to a TWAP before rebalancing, but that check lives in one vault's code. Here the mandate is bound to the **pool**: only timelocked, curator-approved vault code can add liquidity, v4 gives us the price memory through the hook, and the shadow twin turns 'trust me' KPIs into numbers anyone can recompute."
+## 4:25–4:50 Proof it holds
 
-## 4:20–4:50 Proof it holds
-
-- Terminal: `forge test`: 131 tests including a mainnet fork with real sUSDe/USDe; invariants I1–I6 (owner can always exit, swaps never blocked, …); **70/70 mutants killed**.
-- "Testnet: Unichain Sepolia + Reactive Lasna": show the addresses / tx hashes once deployed (README "Testnet").
-- Close: repo link + "Substrate Mandate Hook".
+- Terminal: `make claims` (the table of guarantees, each with the test that checks it, all PASS), then `forge test`: 131 tests including mainnet forks; invariants I1–I6 (owner can always exit, swaps never blocked, …); mutation testing, every targeted mutant killed (`docs/MUTATION.md`).
+- Close: repo link + "Substrate: a mandate for every rebalance."
 
 ## Don'ts
 
