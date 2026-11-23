@@ -7,6 +7,7 @@ Substrate is a Uniswap v4 hook that checks every liquidity move against the proj
 The hook remembers where the price has been trading, so *push in block N, rebalance in block N+1* is refused: the two-block pattern that same-block TWAP checks miss.
 An unprotected **twin** pool runs exactly the same moves, so what the hook saves is measured in real balances, not modelled.
 **Live on Unichain Sepolia:** an attacker pushed the price, a real Claude agent proposed a careful range anyway, and the hook **rejected it on chain** ([tx](https://sepolia.uniscan.xyz/tx/0x50535f7763329527c3c16d73d457bb11b2e43c012e38c244ac91693f12601f1e)) while the twin executed it ([tx](https://sepolia.uniscan.xyz/tx/0x231ff7de9df0f0c8b3a0b75d8d42edc238301b46b619975e470fa7a3b2392d61)). Reactive Network brought the fair value (NAV) over from Ethereum in **3 seconds**.
+**On a real exploit:** replayed through the same rules, the 32 deposits the Gamma attacker made into four Gamma vaults on Arbitrum (4 January 2024), each at a price flash-pushed 11–12% off fair value, would **all have been refused** ([how, and what it costs honest moves](#results-mainnet-fork-real-susdeusde-canonical-poolmanager); `make incidents`).
 
 > The algorithm decides **what** to do. The hook decides whether it's **allowed**.
 
