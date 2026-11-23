@@ -1,0 +1,29 @@
+{
+  "name": "arrakis-syrupusdc-usdc-v4",
+  "pool": "0x000000000004444c5dc75cb358380d2e3de08a90",
+  "vault": "0x3f89d5678c616a9bb4a3362102bfcca2dbc5aa5f",
+  "fromBlock": 26258000,
+  "toBlock": 26474000,
+  "nav": "erc4626:0x80ac24aA929eaF5013f6436cdA2a7ba190f5Cc0b",
+  "yieldIsCurrency1": false,
+  "swaps": 647,
+  "vaultMoves": 8,
+  "incident": {
+    "moves": 0,
+    "refused": 0,
+    "transactions": []
+  },
+  "ordinary": {
+    "moves": 8,
+    "heldBack": 0,
+    "reasons": {},
+    "held": [],
+    "maxGaps": {
+      "closeVsMemory": 1,
+      "priceVsReference": 10,
+      "insideBlock": 0
+    },
+    "notContained": 3
+  },
+  "note": "price rules only (band 30/10 bps around the reference, 5 bps price memory, 10 bps inside a block); real block timestamps; the memory's first hour not scored"
+}

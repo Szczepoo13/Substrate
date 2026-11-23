@@ -23,9 +23,23 @@ FACTORY = "src/PoolFactory.sol"
 RC = "src/reactive/SubstrateReactive.sol"
 RNO = "src/reactive/ReactiveNavOracle.sol"
 RT = "src/reactive/RebaseTrigger.sol"
+FEED = "src/FeedNavOracle.sol"
+RSF = "src/RedStoneAdapterFeed.sol"
 
 # (label, file, original, mutant)
 MUTANTS = [
+    # ---- push-feed reference (RedStone / Chainlink) and the RedStone adapter shim
+    ("feed: answer <= 0 accepted", FEED, "if (r.answer <= 0) return (2, r);", "if (false) return (2, r);"),
+    ("feed: future round accepted", FEED, "if (r.updatedAt == 0 || r.updatedAt > block.timestamp) return (3, r);", "if (r.updatedAt == 0) return (3, r);"),
+    ("feed: older round accepted", FEED, "if (why == 0 && r.feedTs < feedTs) why = 4;", "if (false) why = 4;"),
+    ("feed: overflow unchecked", FEED, "if (a > type(uint256).max / 1e18) return (5, r);", "if (false) return (5, r);"),
+    ("feed: range unchecked", FEED, "if (price < MIN_RATE || price > MAX_RATE) return (5, r);", "if (false) return (5, r);"),
+    ("feed: base move dropped", FEED, "if (r.feedTs == feedTs && r.baseTs == baseTs) return;", "if (r.feedTs == feedTs) return;"),
+    ("feed: fresh as the newer factor", FEED, "lastUpdate = r.feedTs < r.baseTs ? r.feedTs : r.baseTs;", "lastUpdate = r.feedTs > r.baseTs ? r.feedTs : r.baseTs;"),
+    ("feed: no growth cap", FEED, "if (r.rate > maxRate) (r.rate, capped) = (maxRate, true);", "if (false) (r.rate, capped) = (maxRate, true);"),
+    ("feed: base ignored", FEED, "price = b * price / 1e18;", "price = price;"),
+    ("redstone shim: no value guard", RSF, '        require(value <= uint256(type(int256).max), "value");\n', "\n"),
+    ("redstone shim: data time (ms) as round time", RSF, "(, uint256 blockTs, uint256 value) = adapter.getLastUpdateDetails(dataFeedId);", "(uint256 blockTs,, uint256 value) = adapter.getLastUpdateDetails(dataFeedId);"),
     # ---- hook: price checks
     ("hook: drop OUT_OF_BAND", HOOK, "if (s.tick < s.bandLo || s.tick >= s.bandHi) return (false, Reason.OUT_OF_BAND);", "if (false) return (false, Reason.OUT_OF_BAND);"),
     ("hook: drop ORACLE_STALE", HOOK, "if (!s.oracleFresh) return (false, Reason.ORACLE_STALE);", "if (false) return (false, Reason.ORACLE_STALE);"),

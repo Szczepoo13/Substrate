@@ -107,8 +107,15 @@ contract FeedNavOracleTest is LocalInfra {
         o.update();
         assertEq(o.rate(), 1e18, "a zero answer is ignored");
         f.set(-5, block.timestamp);
+        vm.expectEmit(address(o));
+        emit FeedNavOracle.FeedIgnored(2, -5, block.timestamp); // said why: an answer <= 0
         o.update();
         assertEq(o.rate(), 1e18, "a negative answer is ignored");
+        f.set(1e20, block.timestamp); // 1e12 per unit: no overflow, but past the 1e27 the hook accepts
+        vm.expectEmit(address(o));
+        emit FeedNavOracle.FeedIgnored(5, 1e20, block.timestamp);
+        o.update();
+        assertEq(o.rate(), 1e18, "a product out of range is ignored");
         f.breakIt();
         o.update(); // a reverting feed doesn't revert the caller (the vault calls update before every move)
         assertEq(o.rate(), 1e18);

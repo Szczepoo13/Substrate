@@ -112,6 +112,9 @@ export function Studies() {
   const pushed = rows.filter((r) => r.market !== "on NAV");
 
   const inc = useIncidents().data;
+  const arr = useJson<{ swaps: number; ordinary: { moves: number; heldBack: number; maxGaps: { closeVsMemory: number; priceVsReference: number }; notContained: number } }>(
+    "incidents/arrakis-syrupusdc-usdc-v4.json",
+  ).data;
   const L = lp.data;
   const T = lpTight.data;
   const maxGap = L ? Math.max(...L.managers.map((x) => x.maxGaps.closeVsMemory)) : 0;
@@ -163,6 +166,24 @@ export function Studies() {
           chain through FeedNavOracle, no hook change). With the staking rate alone 20 of 70 were held: the pool sat 26–40 bps under it, at the band's edge.
           On gDAI/DAI the held moves are one 3-hour stretch with the pool 68 bps under NAV.
         </p>
+      )}
+      {arr && (
+        <Block
+          title="An issuer's liquidity, run by Arrakis"
+          lede={
+            <>
+              Maple's syrupUSDC/USDC pool on Uniswap v4, whose liquidity an Arrakis vault manages: every move of the operator over 30 days ({arr.swaps} swaps),
+              against the vault's own NAV. Some of its ranges are one-sided ({arr.ordinary.notContained} of {arr.ordinary.moves} don't cover price, memory and NAV),
+              so a mandate for this pool would allow that shape or the operator would adapt: the curator decides.
+            </>
+          }
+          source="packages/adherence/src/incident-replay.ts --v4"
+        >
+          <Stat k="the operator's rebalances" v={String(arr.ordinary.moves)} />
+          <Stat k="held back by the price rules" v={`${arr.ordinary.heldBack} of ${arr.ordinary.moves}`} />
+          <Stat k="largest gap, last close vs memory (limit 5)" v={`${arr.ordinary.maxGaps.closeVsMemory} bps`} />
+          <Stat k="furthest the price was from NAV" v={`${arr.ordinary.maxGaps.priceVsReference} bps`} />
+        </Block>
       )}
       {L && (
         <Block

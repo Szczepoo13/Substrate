@@ -133,5 +133,25 @@
     ]
    }
   ]
+ },
+ "delegated": {
+  "what": "Maple's syrupUSDC/USDC pool on Uniswap v4 (Ethereum), managed by an Arrakis Modular vault: module 0x3f89d5678c616a9bb4a3362102bfcca2dbc5aa5f (metaVault 0x5128e2820cd54cf1ae55f6167566421cb3f3c1b5, guardian, manager); 30 days, the operator's every move. The owner's identity is not verified.",
+  "split": 0,
+  "runs": [
+   {
+    "name": "arrakis-syrupusdc-usdc-v4",
+    "v4": "0xcdb422a853a4fa2deb364317db92ad76d1cb7a8e1b82a32219bcb41720a90228",
+    "owner": "0x3f89d5678c616a9bb4a3362102bfcca2dbc5aa5f",
+    "from": 26258000,
+    "to": 26474000,
+    "nav": "erc4626:0x80ac24aA929eaF5013f6436cdA2a7ba190f5Cc0b",
+    "navStep": 300,
+    "yield1": "false",
+    "logsRpc": "https://eth.drpc.org",
+    "callRpc": "env:MAINNET_ARCHIVE_RPC_URL",
+    "chunk": 99,
+    "marks": []
+   }
+  ]
  }
 }

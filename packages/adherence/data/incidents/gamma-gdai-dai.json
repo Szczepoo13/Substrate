@@ -192,7 +192,13 @@
         "ema": 1065,
         "navTick": 1076
       }
-    ]
+    ],
+    "maxGaps": {
+      "closeVsMemory": 43,
+      "priceVsReference": 70,
+      "insideBlock": 0
+    },
+    "notContained": 98
   },
   "note": "price rules only (band 30/10 bps around the reference, 5 bps price memory, 10 bps inside a block); real block timestamps; the memory's first hour not scored"
 }
