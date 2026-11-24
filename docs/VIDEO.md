@@ -40,6 +40,8 @@ Live beat instead of 2:50, if you want it (≈20 s): `make testnet-attack AGENT_
 
 - **A real exploit** (block "A real exploit, replayed"): *"Gamma, January 2024: an attacker pushed prices with flash loans and deposited into four Gamma vaults. We replayed every move of those vaults through these same rules: all 32 of the attacker's deposits would have been refused. We say refused, not dollars saved: Gamma's loss went through its own share accounting."*
 - **The cost** (block "A real pool's real managers"): *"And on 30 days of the real wstETH/WETH pool, the most active market makers made 292 moves: the price rules would have held back none."*
+- **The size of it** (Evidence, "How much an attacker takes", $100M and 11% selected): *"A push of Gamma's size takes $310,343 from a $100 million vault in one attack, measured on the contracts. With the hook it's refused, and the attacker loses money."*
+- **The curator's view, 15 s** (`?view=play`, scroll to "Now write the rules"): drag "How far under fair value" to 20% and the two memory rules all the way: *"Loosen the rules enough and Gamma's attack gets through, 0 of 32. Back to the demo's rules: 32 of 32 refused, and still 0 of 292 honest moves held back. A curator sees the trade-off before writing the mandate."*
 - Optional 5 s: *"Last month a Beefy vault on Arbitrum re-centred onto a price 0.5% over fair value that came back within the hour: the same rule holds that move until the price is back."*
 
 ## 3:50–4:25 Compared with existing solutions
@@ -48,7 +50,7 @@ Live beat instead of 2:50, if you want it (≈20 s): `make testnet-attack AGENT_
 
 ## 4:25–4:50 Proof it holds
 
-- Terminal: `make claims` (the table of guarantees, each with the test that checks it, all PASS), then `forge test`: 131 tests including mainnet forks; invariants I1–I6 (owner can always exit, swaps never blocked, …); mutation testing, every targeted mutant killed (`docs/MUTATION.md`).
+- Terminal: `make claims` (the table of guarantees, each with the test that checks it, all PASS), then `forge test`: all tests including mainnet forks; invariants I1–I7 on a closed and an open pool (owner can always exit, swaps never blocked, …); mutation testing, every targeted mutant killed (`docs/MUTATION.md`).
 - Close: repo link + "Substrate: a mandate for every rebalance."
 
 ## Don'ts
