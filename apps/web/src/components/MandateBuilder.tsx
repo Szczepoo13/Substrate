@@ -75,6 +75,7 @@ export function MandateBuilder({ engine }: { engine?: Engine }) {
     if (!engine) return;
     const id = ++runId.current;
     const [{ withMandate }, { play: playScene }] = await Promise.all([import("@/lib/playground/custom"), import("@/lib/playground/scenario")]);
+    if (runId.current !== id) return; // the rules changed while the modules loaded
     const out: (Result | "running" | string)[] = SCENES.map(() => "running");
     setRuns([...out]);
     for (let i = 0; i < SCENES.length; i++) {

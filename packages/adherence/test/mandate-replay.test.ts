@@ -134,7 +134,11 @@ test("bandAt: NAV exactly on a tick has no ceiling step (MandateLib.navTicks)", 
   assert.equal(b.navTick - b.bandLo, 10);
 });
 
-test("a stacked range is refused and never recorded, in both modes (R9)", () => {
+for (const [name, lo, hi] of [
+  ["a stacked range", -21, 19],
+  ["a stacked range that also leaves the price out (NOT_CONTAINED first)", 80, 120],
+] as const)
+test(`${name} is refused and never recorded, in both modes (R9)`, () => {
   const init = { tick: 0, rate: 10n ** 18n, lastUpdate: 0, lastTs: 0, lastBlock: 0 };
   const mv = (block: number, lo: number, hi: number, d: bigint): ReplayEvent => ({
     kind: "modify",
@@ -152,14 +156,14 @@ test("a stacked range is refused and never recorded, in both modes (R9)", () => 
   const v = replayMandate(
     [
       mv(1, -20, 20, 10n ** 18n), // the vault's range
-      mv(2, -21, 19, 10n ** 18n), // a second one while the first is live: stacked
+      mv(2, lo, hi, 10n ** 18n), // a second one while the first is live: stacked
       mv(3, -20, 20, -(10n ** 18n)), // the first range removed
       mv(1300, -22, 18, 10n ** 18n), // 4 h later: a new range, nothing live left behind
     ],
     DEMO,
     { yieldIsCurrency1: true, init, checkValue: false },
   );
-  assert.equal(v[1].reason, "RANGE_STACKED");
+  assert.equal(v[1].approved, false);
   // had the stacked range been recorded (and added), it would still be live here and this would be stacked too
   assert.equal(v[3].approved, true, `refused: ${v[3].reason}`);
 });

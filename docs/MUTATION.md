@@ -3,7 +3,7 @@
 Targeted mutants: each breaks one safety rule in the contracts. Run: `python3 tools/mutation/mutate.py`.
 Test command: `forge test` without fork suites (invariants at 48 runs x 40 depth, fuzz 64 runs).
 
-**Score: 90/90 killed.** On 24.11 (open pools, fixes R2, R3, R4, R9, R10) the new and changed mutants were run on the new code, all killed, and a full rerun covered 53 of the 90 before it was stopped, all killed. The rows marked 22.11 last ran on the code before those changes.
+**Score: 91/91 killed.** On 24.11 (open pools, fixes R2, R3, R4, R9, R10) the new and changed mutants were run on the new code, all killed, and a full rerun covered 53 of the 90 then in the list before it was stopped, all killed. The R9 mutants ran again after the review's fix (a stacked range that also breaks an earlier rule). The rows marked 22.11 last ran on the code before those changes.
 
 | Mutant | File | Result | Detail |
 |---|---|---|---|
@@ -46,7 +46,8 @@ Test command: `forge test` without fork suites (invariants at 48 runs x 40 depth
 | R2: band read uncapped | `src/SubstrateMandateHook.sol` | KILLED | 24.11, current code: 2 failing, 40s; e.g. [FAIL: EvmError: Revert] test_R2_GasBurningOracleCantBlockASwap() (gas: 660565) |
 | R3: re-queue restarts the timelock | `src/SubstrateMandateHook.sol` | KILLED | 24.11, current code: 2 failing, 38s; e.g. [FAIL: next call did not revert as expected] test_R3_QueueRefusesAListedHash() (gas: 17362) |
 | R4: hash ignores the oracle | `src/libraries/MandateLib.sol` | KILLED | 24.11, current code: 2 failing, 52s; e.g. [FAIL: another oracle] test_HashCoversOracleOrientationAndOpenness() (gas: 22077) |
-| R9: twin records stacked ranges | `src/SubstrateMandateHook.sol` | KILLED | 24.11, current code: 2 failing, 46s; e.g. [FAIL: a stacked range must be refused on the twin too] test_R9_ShadowRefusesAStackedRange() (gas: 722939) |
+| R9: twin records a stacked range that broke another rule first | `src/SubstrateMandateHook.sol` | KILLED | 24.11, current code: 2 failing, 29s; e.g. [FAIL: a stacked range must be refused whatever else it breaks] test_R9_StackedRangeFailingAnotherRuleIsRefusedToo |
+| R9: twin records stacked ranges | `src/SubstrateMandateHook.sol` | KILLED | 24.11, current code: 4 failing, 30s; e.g. [FAIL: a stacked range must be refused on the twin too] test_R9_ShadowRefusesAStackedRange() |
 | R10: migrate to another pool | `src/MandateVault.sol` | KILLED | 24.11, current code: 2 failing, 42s; e.g. [FAIL: next call did not revert as expected] test_R10_MigrateOnlyWithinTheSamePool() (gas: 566413) |
 | hook: no implementation timelock | `src/SubstrateMandateHook.sol` | KILLED | 24.11, current code: 2 failing, 43s; e.g. [FAIL: still timelocked] test_TimelockedImplementation() (gas: 38748) |
 | hook: no curator approval | `src/SubstrateMandateHook.sol` | KILLED | 24.11, current code: 8 failing, 43s; e.g. [FAIL: next call did not revert as expected] test_RevokedVaultIsNotAnOutsider() (gas: 427709) |

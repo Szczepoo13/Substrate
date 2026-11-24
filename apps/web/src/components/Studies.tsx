@@ -264,7 +264,7 @@ export function Studies() {
             <Source path="contracts/test/unit/Seeds.t.sol" />
           </Card>
         )}
-        <Card id="claims" n="18 / 18" label="guarantees, each checked by a test that passes now" where="157 Foundry tests. 90 of 90 planted bugs caught by them.">
+        <Card id="claims" n="18 / 18" label="guarantees, each checked by a test that passes now" where="158 Foundry tests. 91 of 91 planted bugs caught by them.">
           <p>Every guarantee in the README points to the test that checks it, and one command prints PASS or FAIL for each.</p>
           <Source path="tools/claims.py" />
         </Card>

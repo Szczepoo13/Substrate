@@ -72,6 +72,7 @@ MUTANTS = [
     ("R2: band read uncapped", HOOK, "try this.bandOf{gas: BAND_READ_GAS}(id)", "try this.bandOf(id)"),
     ("R3: re-queue restarts the timelock", HOOK, "if (implActiveAt[codehash] != 0) revert AlreadyQueued();", "if (false) revert AlreadyQueued();"),
     ("R4: hash ignores the oracle", MLIB, "return keccak256(abi.encode(m, oracle, yieldIsCurrency1, open));", "return keccak256(abi.encode(m, yieldIsCurrency1, open));"),
+    ("R9: twin records a stacked range that broke another rule first", HOOK, "if (!ok && mode == Mode.SHADOW && _stacked(c, p)) reason = Reason.RANGE_STACKED;", "if (false) reason = Reason.RANGE_STACKED;"),
     ("R9: twin records stacked ranges", HOOK, "if (!ok && (mode == Mode.ENFORCE || reason == Reason.RANGE_STACKED)) {", "if (!ok && mode == Mode.ENFORCE) {"),
     ("R10: migrate to another pool", VAULT, "PoolId.unwrap(k.toId()) != PoolId.unwrap(poolId) || nv.owner() != owner", "nv.owner() != owner"),
     ("hook: no implementation timelock", HOOK, "if (at == 0 || block.timestamp < at) return false;", "if (at == 0) return false;"),

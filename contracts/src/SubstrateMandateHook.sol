@@ -294,6 +294,9 @@ contract SubstrateMandateHook is BaseHook, IMandateHook {
             (ok, reason) = p.salt == Salts.BASE ? _checkBaseAdd(c, p) : _checkActiveAdd(c, p);
         }
         if (ok) (ok, reason) = _checkValue(c, p);
+        // R9: a second range while the recorded one still holds liquidity is refused in both modes, whichever rule
+        // failed first; otherwise the twin would record the new range and lose track of the live one
+        if (!ok && mode == Mode.SHADOW && _stacked(c, p)) reason = Reason.RANGE_STACKED;
         _verdict(c, ok, reason);
         _record(c, p);
         return this.beforeAddLiquidity.selector;
@@ -463,6 +466,13 @@ contract SubstrateMandateHook is BaseHook, IMandateHook {
         uint64 at = implActiveAt[v.codehash];
         if (at == 0 || block.timestamp < at) return false;
         return IPoolFactory(factory).isVault(v);
+    }
+
+    /// @dev The add's range differs from the one recorded for that salt, and the recorded one still holds liquidity.
+    function _stacked(Ctx memory c, ModifyLiquidityParams calldata p) internal view returns (bool) {
+        VaultState storage vs = vaultState[c.id][c.vault];
+        (int24 l, int24 u) = p.salt == Salts.BASE ? (vs.baseL, vs.baseU) : (vs.activeL, vs.activeU);
+        return (p.tickLower != l || p.tickUpper != u) && _liq(c.id, c.vault, l, u, p.salt) != 0;
     }
 
     /// @dev Only in an open pool, and never a factory vault: a revoked or unapproved vault stays refused (the curator's

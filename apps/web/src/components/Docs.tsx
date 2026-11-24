@@ -265,7 +265,7 @@ export function Docs() {
         <Section id="verify" title="Check it yourself" lede="Every number here, from the repository.">
           <Code>
             {`make claims        # every guarantee, the test that checks it, PASS / FAIL now
-cd contracts && forge test           # 157 tests: unit, invariants, mainnet forks
+cd contracts && forge test           # 158 tests: unit, invariants, mainnet forks
 python3 tools/mutation/mutate.py     # 81 targeted mutants, all killed
 make incidents     # the Gamma exploit, Beefy and Arrakis replays (archive RPC in .env)
 make fork && make deploy && make demo   # the recorded demo, on a mainnet fork`}

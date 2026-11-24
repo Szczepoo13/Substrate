@@ -144,6 +144,32 @@ contract RedTeamTest is LocalInfra {
         assertEq(stacked, 0, "no second range");
     }
 
+    /// R9, the review's case: a stacked range that also breaks a rule checked earlier (here it doesn't cover the price,
+    ///     NOT_CONTAINED) is refused on the twin too, not recorded as a soft verdict over the live range.
+    function test_R9_StackedRangeFailingAnotherRuleIsRefusedToo() public {
+        _admit(shadowHook, sKey);
+        _nextBlock();
+        Snapshot memory s = shadowHook.snapshot(sId);
+        rogue.modify(sKey, ModifyLiquidityParams(s.bandLo - 10, s.bandHi + 10, 1e24, Salts.BASE), _hd(Action.REBASE));
+        Plan memory p = _containingPlan(sVault, 40);
+        rogue.modify(sKey, ModifyLiquidityParams(p.tickLower, p.tickUpper, 1e20, Salts.ACTIVE), _hd(Action.REBALANCE));
+        vm.warp(block.timestamp + 5 hours);
+        oracle.update();
+        _nextBlock();
+        try rogue.modify(
+            sKey, ModifyLiquidityParams(p.tickLower + 100, p.tickUpper + 100, 1e20, Salts.ACTIVE), _hd(Action.REBALANCE)
+        ) {
+            fail("a stacked range must be refused whatever else it breaks");
+        } catch (bytes memory r) {
+            (bool ok, uint8 reason,,,,,,) = vaultImpl.decodeRejection(r, address(shadowHook));
+            assertTrue(ok, "a HookRejected");
+            assertEq(reason, uint8(Reason.RANGE_STACKED));
+        }
+        (,, int24 aL, int24 aU,,) = shadowHook.vaultState(sId, address(rogue));
+        assertEq(aL, p.tickLower, "the recorded range is kept");
+        assertEq(aU, p.tickUpper);
+    }
+
     /// R10 (B9), fixed: migrateTo moves capital only to a vault on the same pool, so a protected vault's capital can't
     ///     be moved onto the unprotected twin. The owner can still withdraw and deposit anywhere.
     function test_R10_MigrateOnlyWithinTheSamePool() public {

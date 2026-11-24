@@ -320,8 +320,12 @@ export function replayRun(events: ReplayEvent[], m: ReplayMandate, o: ReplayOpti
       bandHi: b.bandHi,
     });
 
-    // a stacked range is refused in both modes (R9): the move never happens, so nothing is recorded or added
-    if (reason === "RANGE_STACKED") continue;
+    // a stacked range is refused in both modes (R9), whichever rule failed first: the move never happens, so nothing
+    // is recorded or added (the reason above stays the first failing rule, as the protected pool reports it)
+    if (reason && add && checkStructure) {
+      const [l, u] = e.salt === "base" ? [v.baseL, v.baseU] : [v.activeL, v.activeU];
+      if ((e.tickLower !== l || e.tickUpper !== u) && liqOf(e.owner, l, u, e.salt) !== 0n) continue;
+    }
     // _record (adds only; SHADOW records even a refused move, as the twin executes it)
     if (add) {
       if (e.salt === "base") [v.baseL, v.baseU] = [e.tickLower, e.tickUpper];

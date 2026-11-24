@@ -24,15 +24,16 @@ export interface BuilderInput {
   split: number;
   owners: string[];
   txs: string[];
-  /** the incident's transactions (indexes into txs), if any */
-  marks: number[];
+  /** the incident's transactions, all of them, as the published replay counts them (one with no scored move is
+   *  counted, not refused) */
+  markTxs: string[];
   rows: Row[];
 }
 
 type Ev = ReplayEvent & { logIndex?: number };
 
 export function encodeBuilderInput(
-  meta: Omit<BuilderInput, "owners" | "txs" | "marks" | "rows" | "init"> & { init: { tick: number; rate: bigint; lastUpdate: number; lastTs: number; lastBlock: number } },
+  meta: Omit<BuilderInput, "owners" | "txs" | "markTxs" | "rows" | "init"> & { init: { tick: number; rate: bigint; lastUpdate: number; lastTs: number; lastBlock: number } },
   events: Ev[],
   marks: string[] = [],
 ): BuilderInput {
@@ -50,7 +51,7 @@ export function encodeBuilderInput(
       return [e.block, e.ts, idx(txs, e.tx), e.logIndex, idx(owners, e.owner), e.tickLower, e.tickUpper, e.liquidityDelta.toString(), ACTIONS.indexOf(e.action)];
     throw new Error(`a ${e.kind} event has no place in builder input`);
   });
-  return { ...meta, init: { ...meta.init, rate: meta.init.rate.toString() }, owners, txs, marks: marks.map((t) => txs.indexOf(t)).filter((i) => i >= 0), rows };
+  return { ...meta, init: { ...meta.init, rate: meta.init.rate.toString() }, owners, txs, markTxs: marks.map((t) => t.toLowerCase()), rows };
 }
 
 /** The events of one LP (every swap and NAV read, and only that LP's moves), in the order they were saved. */
@@ -81,8 +82,9 @@ export interface BuilderScore {
 /** Every LP's moves through the price rules of `m`, scored as the published replays score them. */
 export function scoreMandate(input: BuilderInput, m: ReplayMandate): BuilderScore {
   const init = { ...input.init, rate: BigInt(input.init.rate) };
-  const marked = new Set(input.marks.map((i) => input.txs[i]));
-  const s: BuilderScore = { moves: 0, held: 0, byReason: {}, marks: 0, refused: 0 };
+  const marked = new Set(input.markTxs);
+  const refused = new Set<string>();
+  const s: BuilderScore = { moves: 0, held: 0, byReason: {}, marks: marked.size, refused: 0 };
   for (let o = 0; o < input.owners.length; o++) {
     const run = replayRun(eventsFor(input, o), m, { yieldIsCurrency1: input.yieldIsCurrency1, init, checkValue: false, checkStructure: false });
     const byTx = new Map<string, { ts: number; reason?: string }>();
@@ -94,8 +96,7 @@ export function scoreMandate(input: BuilderInput, m: ReplayMandate): BuilderScor
     }
     for (const [tx, x] of byTx) {
       if (marked.has(tx)) {
-        s.marks++;
-        if (x.reason) s.refused++;
+        if (x.reason) refused.add(tx);
       } else if (!input.split || x.ts < input.split) {
         s.moves++;
         if (x.reason) {
@@ -105,5 +106,6 @@ export function scoreMandate(input: BuilderInput, m: ReplayMandate): BuilderScor
       }
     }
   }
+  s.refused = refused.size;
   return s;
 }
