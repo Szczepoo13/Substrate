@@ -5,7 +5,7 @@ import {Vm} from "forge-std/Test.sol";
 import {LocalInfra} from "../utils/MandateFixture.sol";
 import {MandateVault} from "../../src/MandateVault.sol";
 import {IMandateVault} from "../../src/interfaces/IMandateVault.sol";
-import {Plan, Snapshot} from "../../src/libraries/MandateTypes.sol";
+import {Plan, Snapshot, Reason} from "../../src/libraries/MandateTypes.sol";
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 
 /// @notice Study A: the push-then-rebalance attack swept over push size and range width, on the real bytecode.
@@ -111,8 +111,9 @@ contract SweepTest is LocalInfra {
         }
     }
 
-    function _pushes() internal pure returns (int24[8] memory) {
-        return [int24(5), 10, 15, 20, 28, 35, 45, 60];
+    /// inside the band (up to 30 bps), just past it, and out to Gamma's size (its attacker pushed 11-12%)
+    function _pushes() internal pure returns (int24[14] memory) {
+        return [int24(5), 10, 15, 20, 28, 35, 45, 60, 100, 200, 400, 700, 1100, 1500];
     }
 
     function _widths() internal pure returns (int24[3] memory) {
@@ -121,16 +122,22 @@ contract SweepTest is LocalInfra {
 
     /// What the sweep backs: on the protected pool the attack never pays, whatever the push or the range; every
     /// attack that pays on the unprotected twin is refused on the protected pool, which comes out ahead of its twin;
-    /// and the protected vault never ends behind its twin. Values at the exact NAV with every fee counted, owed or
+    /// and the protected vault never ends behind its twin. A push of 1% or more is refused by the band itself and pays
+    /// on the twin at every width: the loss the band exists for. Values at the exact NAV with every fee counted, owed or
     /// collected (`_vaultTokensWithFees`): each vault is its pool's only LP, so it loses exactly what the attacker
     /// makes. (Before 22.11 owed fees were left out, which made a twin that had poked its positions look a few
     /// dollars better; docs/KNOWN_LIMITATIONS.md M6.) The cost to honest allocators is measured in Seeds.t.sol.
     function test_SweepAttackNeverPaysOnTheProtectedPool() public {
-        int24[8] memory pushes = _pushes();
+        int24[14] memory pushes = _pushes();
         int24[3] memory widths = _widths();
         for (uint256 i; i < pushes.length; ++i) {
             for (uint256 j; j < widths.length; ++j) {
                 Scene memory sc = _scene(pushes[i], widths[j]);
+                if (pushes[i] >= 100) {
+                    assertFalse(sc.approved, "a push of 1% or more is refused");
+                    assertEq(sc.reason, uint8(Reason.OUT_OF_BAND), "by the band");
+                    assertGt(sc.attackerTwinUsd, 0, "and it pays on the twin");
+                }
                 assertLe(sc.attackerProtectedUsd, 0, "attacker never profits on the protected pool");
                 if (sc.attackerTwinUsd > 0) {
                     assertFalse(sc.approved, "a profitable attack is refused");
@@ -143,7 +150,7 @@ contract SweepTest is LocalInfra {
 
     function test_SweepWrite() public {
         if (!vm.envOr("SWEEP", false)) return;
-        int24[8] memory pushes = _pushes();
+        int24[14] memory pushes = _pushes();
         int24[3] memory widths = _widths();
         string memory rows = "[";
         for (uint256 i; i < pushes.length; ++i) {
