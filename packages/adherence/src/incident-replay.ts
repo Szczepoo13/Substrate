@@ -22,6 +22,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { actionsByTx, replayRun, type ReplayEvent, type ReplayMandate } from "./mandate-replay.ts";
+import { encodeBuilderInput } from "./builder-input.ts";
 
 const a = process.argv.slice(2);
 const opt = (n: string, d?: string) => (a.includes(n) ? a[a.indexOf(n) + 1] : d);
@@ -214,6 +215,13 @@ async function main() {
   const lastUpdate = NAV === "const" ? Number.MAX_SAFE_INTEGER : navs[0][0] || first.ts;
   const init = { tick: int24(word(first.d, 4)), rate: navs[0][1], lastUpdate, lastTs: first.ts, lastBlock: first.b - 1 };
   const run = replayRun(all as ReplayEvent[], PRICE_RULES_MANDATE, { yieldIsCurrency1, init, checkValue: false, checkStructure: false });
+  // the mandate builder reruns exactly this stream with the visitor's mandate (src/builder-input.ts)
+  const builderDir = new URL("../data/builder/", import.meta.url).pathname;
+  mkdirSync(builderDir, { recursive: true });
+  writeFileSync(
+    `${builderDir}${NAME}.json`,
+    JSON.stringify(encodeBuilderInput({ name: NAME, label: NAME, yieldIsCurrency1, init, scoreFrom: first.ts + 3600, split: SPLIT }, all, MARK)),
+  );
 
   // one move = one transaction (held back if any checked change in it is); the memory's first hour isn't scored
   const byTx = new Map<string, { block: number; ts: number; reason: string | undefined; range: string | undefined; tick: number; prevClose: number; ema: number; navTick: number }>();

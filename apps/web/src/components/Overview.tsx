@@ -221,8 +221,8 @@ export function Overview({ go }: { go: (p: Page) => void }) {
             who="For token issuers"
             steps={[
               ["Pick fair value", "The token's NAV, a Reactive relay or a RedStone feed."],
-              ["Create the pool", "The factory makes it and its twin."],
-              ["Admit your operator's vault", "Only approved vaults can add liquidity."],
+              ["Create the pool", "Closed to everyone but your vaults, or open to any LP. The factory makes it and its twin."],
+              ["Admit your operator's vault", "Its every move is checked against your mandate."],
             ]}
             foot={
               hook && (

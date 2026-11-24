@@ -5,6 +5,8 @@ import { codeUrl, DEMO_MANDATE, REASON_PLAIN } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import type { Chain, World, WorldState } from "@/lib/playground/engine";
 import type { Range, Result, Sample, Setup, Snap, When } from "@/lib/playground/scenario";
+import type { BuilderWorld } from "@/lib/playground/custom";
+import { MandateBuilder } from "./MandateBuilder";
 
 const EASE = [0.23, 1, 0.32, 1] as const;
 
@@ -190,6 +192,8 @@ export default function Playground() {
           See the test <ArrowUpRight size={13} />
         </a>
       </p>
+
+      <MandateBuilder engine={engine && { world: engine.world as BuilderWorld, state: engine.state, Chain: engine.Chain }} />
     </div>
   );
 }

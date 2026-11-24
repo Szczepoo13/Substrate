@@ -54,6 +54,8 @@ const MAX_IN = 10_000_000n * 10n ** 18n;
 interface MandateView {
   activeMarginTicks: number;
   maxActiveRatio: number;
+  minActiveWidth: number;
+  maxActiveWidth: number;
 }
 export interface PlanT {
   tickLower: number;
@@ -107,7 +109,9 @@ async function planFor(c: Chain, w: World, range: Range): Promise<PlanT> {
     const lo = Math.min(s.tick, s.ema, s.navTick) - Number(m.activeMarginTicks);
     const hi = Math.max(s.tick, s.ema + 1, s.navTick) + Number(m.activeMarginTicks);
     const need = hi - lo + 1;
-    const width = Math.max(40, need);
+    // 40 wide, or as wide as it must be to cover all three; within the mandate's widths when it can be (the demo's
+    // 30 to 60 leave this at max(40, need), as the Foundry test's _containingPlan)
+    const width = Math.max(need, Math.min(40, Number(m.maxActiveWidth)), Number(m.minActiveWidth));
     tickLower = lo - Math.trunc((width - need) / 2);
     tickUpper = tickLower + width;
   }

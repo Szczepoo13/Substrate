@@ -23,7 +23,9 @@ interface SweepFile {
 }
 
 const usd = (wei: string) => Number(BigInt(wei)) / 1e18;
-const SIZES = [1, 5, 25, 50]; // multiples of the measured vault (exact: every amount scales with liquidity)
+/** the sweep on four vault sizes, each measured on the compiled contracts (Sweep.t.sol: SweepTest, SweepX5Test, ...) */
+const SIZES = [1, 5, 25, 50];
+const FILE: Record<number, string> = { 1: "sweep.json", 5: "sweep-x5.json", 25: "sweep-x25.json", 50: "sweep-x50.json" };
 const BAND_EDGE = 30; // bps: the demo mandate's band on the discount side
 const SHOWN = [28, 100, 400, 1100, 1500]; // pushes with a button; any point on the chart can be picked too
 const pct = (bps: number) => `${+(bps / 100).toFixed(2)}%`;
@@ -60,48 +62,49 @@ function Toggle({ label, options, value, set, show }: { label: string; options: 
 
 /**
  * Study A: the push-then-rebalance attack measured on the compiled contracts (contracts/test/unit/Sweep.t.sol), from
- * pushes inside the band out to Gamma's size. The y-axis is fixed at the largest vault, so a bigger vault visibly
- * draws a taller line, and the two cards above the chart give the exact amounts for one push.
+ * pushes inside the band out to Gamma's size, on four vault sizes, each measured. The y-axis is fixed at the largest
+ * vault, so a bigger vault visibly draws a taller line, and the two cards above the chart give the amounts for one push.
  */
 export function Sweep() {
-  const q = useJson<SweepFile>("sweep.json");
+  const files = [useJson<SweepFile>(FILE[1]), useJson<SweepFile>(FILE[5]), useJson<SweepFile>(FILE[25]), useJson<SweepFile>(FILE[50])];
   const [width, setWidth] = useState(12);
-  const [k, setK] = useState(SIZES[SIZES.length - 1]); // the largest vault first, the measured one is a click away
+  const [k, setK] = useState(SIZES[SIZES.length - 1]); // the largest vault first, the smallest is a click away
   const [at, setAt] = useState(1100);
+  const data = files[SIZES.indexOf(k)].data;
+  const biggest = files[files.length - 1].data;
 
-  const all = useMemo(() => q.data?.scenes ?? [], [q.data]);
   const rows = useMemo(
     () =>
-      all
+      (data?.scenes ?? [])
         .filter((s) => s.width === width)
         .map((s) => ({
           push: s.push,
           x: pct(s.push),
-          without: usd(s.attackerTwinUsd) * k,
-          with: usd(s.attackerProtectedUsd) * k,
+          without: usd(s.attackerTwinUsd),
+          with: usd(s.attackerProtectedUsd),
           approved: s.approved,
           reason: s.reason,
-          active: usd(s.activeUsd) * k,
+          active: usd(s.activeUsd),
         })),
-    [all, width, k],
+    [data, width],
   );
   // the demo links here (?view=evidence#sweep): the section only exists once the data is in, so scroll then
+  const ready = !!data && !!biggest;
   useEffect(() => {
-    if (q.data && window.location.hash === "#sweep") document.getElementById("sweep")?.scrollIntoView();
-  }, [q.data]);
-  if (!q.data || !rows.length) return null;
+    if (ready && window.location.hash === "#sweep") document.getElementById("sweep")?.scrollIntoView();
+  }, [ready]);
+  if (!data || !biggest || !rows.length) return null;
 
   // one scale for every vault size and range: the largest vault's extremes
-  const big = SIZES[SIZES.length - 1];
-  const top = Math.max(0, ...all.map((s) => usd(s.attackerTwinUsd))) * big;
-  const bottom = Math.min(0, ...all.map((s) => usd(s.attackerProtectedUsd))) * big;
+  const top = Math.max(0, ...biggest.scenes.map((s) => usd(s.attackerTwinUsd)));
+  const bottom = Math.min(0, ...biggest.scenes.map((s) => usd(s.attackerProtectedUsd)));
   // round gridlines (0, $200k, $400k) instead of the data's own extremes
   const raw = top / 4;
   const p10 = 10 ** Math.floor(Math.log10(Math.max(raw, 1)));
   const step = (raw / p10 <= 1 ? 1 : raw / p10 <= 2 ? 2 : raw / p10 <= 5 ? 5 : 10) * p10;
   const yTicks = Array.from({ length: Math.floor(top / step) + 1 }, (_, i) => i * step);
-  const measured = usd(q.data.vaultUsd);
-  const vault = measured * k;
+  const vault = usd(data.vaultUsd);
+  const sizeOf = (s: number) => usd(files[SIZES.indexOf(s)].data?.vaultUsd ?? "0");
   const sel = rows.find((r) => r.push === at) ?? rows[rows.length - 1];
   const share = (sel.active / vault) * 100;
   const inBand = rows.filter((r) => r.push <= BAND_EDGE);
@@ -110,12 +113,12 @@ export function Sweep() {
     <section id="sweep" aria-label="How much an attacker takes" className="mt-16 scroll-mt-6">
       <h2 className="font-display text-2xl font-semibold">How much an attacker takes</h2>
       <p className="mt-2 max-w-3xl text-[16px] leading-relaxed text-muted">
-        The bigger the push and the bigger the vault, the more the attack takes. Measured on the real contracts, from small pushes up to 15%. Gamma's attacker
-        pushed 11 to 12%.
+        The bigger the push and the bigger the vault, the more the attack takes. Measured on the real contracts for every vault size here, from small pushes up
+        to 15%. Gamma's attacker pushed 11 to 12%.
       </p>
 
       <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
-        <Toggle label="Vault size" options={SIZES} value={k} set={setK} show={(s) => (s === 1 ? `${millions(measured)}, measured` : millions(measured * s))} />
+        <Toggle label="Vault size" options={SIZES} value={k} set={setK} show={(s) => (sizeOf(s) ? millions(sizeOf(s)) : "…")} />
         <Toggle label="Push" options={SHOWN} value={sel.push} set={setAt} show={pct} />
         <Toggle label="Allocator's range" options={[12, 30, 60]} value={width} set={setWidth} show={(w) => `${w} bps`} />
       </div>
@@ -193,10 +196,7 @@ export function Sweep() {
 
       <p className="mt-5 max-w-3xl text-sm leading-relaxed text-muted">
         The vault keeps about {Math.round(share)}% of its money in the allocator's range, the most its mandate allows. It is the pool's only LP, so what the
-        attacker makes is what the vault loses.{" "}
-        {k === 1
-          ? "These amounts are measured."
-          : `The ${millions(measured)} vault is measured. Bigger ones are scaled from it, which is exact because every amount grows with the money in the pool.`}{" "}
+        attacker makes is what the vault loses. Every vault size is its own measured run.{" "}
         <a
           href={codeUrl("contracts/test/unit/Sweep.t.sol")}
           target="_blank"

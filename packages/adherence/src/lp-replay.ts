@@ -17,6 +17,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import type { Hex } from "viem";
 import { loadPoolData, poolTokens, SUSDE, TOPIC, WSTETH } from "./lp-data.ts";
 import { actionsByTx, replayRun, type ReplayEvent, type ReplayMandate } from "./mandate-replay.ts";
+import { encodeBuilderInput } from "./builder-input.ts";
 
 const args = process.argv.slice(2);
 const opt = (n: string, d?: string) => (args.includes(n) ? args[args.indexOf(n) + 1] : d);
@@ -98,6 +99,28 @@ async function main() {
     ev.sort((a, b) => a.block - b.block || order(a as never) - order(b as never));
   const firstSwap = swaps[0] as { tick: number };
   const init = { tick: firstSwap.tick, rate: BigInt(d.navs[0].rate), lastUpdate: tsOf(d.navs[0].block), lastTs: t0, lastBlock: (swaps[0] as { block: number }).block - 1 };
+
+  // the mandate builder's input: every swap and NAV read once, with all these managers' moves, in the same order each
+  // manager's run below sees them (a stable sort of the same list, so filtering one manager out gives its own run)
+  const allMoves: ReplayEvent[] = [];
+  for (const owner of owners) {
+    const mine = moves.filter((x) => x.owner === owner);
+    const actions = actionsByTx(mine.map((x) => ({ tx: x.tx, owner, salt: "active" as const, liquidityDelta: x.delta })));
+    for (const x of mine) allMoves.push({ kind: "modify", block: x.block, ts: x.ts, tx: x.tx, logIndex: x.logIndex, owner, tickLower: x.tickLower, tickUpper: x.tickUpper, liquidityDelta: x.delta, salt: "active", action: actions.get(`${x.tx}|${owner}`) ?? "REBALANCE" });
+  }
+  const swapAll = d.logs.filter((l) => l.t[0] === TOPIC.swap).map((l): ReplayEvent & { logIndex: number } => ({ kind: "swap", block: l.b, ts: tsOf(l.b), tick: int24(word(l.d, 4)), logIndex: l.i }));
+  const builderDir = new URL("../data/builder/", import.meta.url).pathname;
+  mkdirSync(builderDir, { recursive: true });
+  if (!EXEC && !INTRA)
+    writeFileSync(
+      `${builderDir}lp-replay-${NAV}.json`,
+      JSON.stringify(
+        encodeBuilderInput(
+          { name: `lp-replay-${NAV}`, label: `Uniswap v3 ${NAV === "wsteth" ? "wstETH/WETH" : NAV}, the ${owners.length} most active managers, ${DAYS} days`, yieldIsCurrency1, init, scoreFrom: t0 + WARMUP_SEC, split: 0 },
+          sortEvents([...navs, ...swapAll, ...allMoves]),
+        ),
+      ),
+    );
 
   const results = [];
   for (const owner of owners) {

@@ -38,7 +38,6 @@ interface SweepFile {
 }
 const usd = (wei: string) => Number(BigInt(wei)) / 1e18;
 const GAMMA_PUSH = 1100; // bps, the size of Gamma's pushes
-const SCALE = 50; // the sweep's largest vault, as on the evidence page
 
 /**
  * The attacks in the replay, counted once the price has settled back: how many the hook stopped, and what the twin
@@ -58,7 +57,7 @@ export function Saved({ model, idx }: { model: Model; idx: number }) {
     .filter((x) => x > 0);
   const perVault = held.length ? held.reduce((x, y) => x + y, 0) / held.length : 0;
   const push = Math.max(0, ...model.rec.frames.map((f) => Math.abs(f.enforce.tick - f.enforce.navTick)));
-  const sweep = useJson<SweepFile>("sweep.json").data;
+  const sweep = useJson<SweepFile>("sweep-x50.json").data; // the sweep's largest vault, measured
   const gamma = sweep?.scenes.find((s) => s.push === GAMMA_PUSH && s.width === 12);
   const all = total > 0 && so.done === total;
 
@@ -84,8 +83,8 @@ export function Saved({ model, idx }: { model: Model; idx: number }) {
           {gamma && sweep && (
             <>
               {" "}
-              A push of 11%, the size of Gamma's, takes <span className="tabular font-semibold text-fg">{fmtUsd(usd(gamma.attackerTwinUsd) * SCALE, 0)}</span> from a $
-              {((usd(sweep.vaultUsd) * SCALE) / 1e6).toFixed(0)}M vault in one attack. The hook refuses that too.{" "}
+              A push of 11%, the size of Gamma's, takes <span className="tabular font-semibold text-fg">{fmtUsd(usd(gamma.attackerTwinUsd), 0)}</span> from a $
+              {(usd(sweep.vaultUsd) / 1e6).toFixed(0)}M vault in one attack. The hook refuses that too.{" "}
               <a href="?view=evidence#sweep" className="group inline-flex items-center gap-1 font-medium text-fg">
                 See it measured <ArrowRight size={13} className="transition-transform duration-150 group-hover:translate-x-0.5" />
               </a>
