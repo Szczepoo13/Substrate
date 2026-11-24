@@ -1,8 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { fmtUsd } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useJson } from "./Studies";
 import { Term } from "./Term";
 
 interface Scene {
@@ -21,41 +21,16 @@ interface SweepFile {
   scenes: Scene[];
 }
 
-interface Backtest {
-  days: number;
-  source: string;
-  result: { blockedPct: number; episodes: number; medianEpisodeSec: number; maxEpisodeSec: number; meanAbsDiscountBps: number; samples: number };
-}
-
-const mins = (s: number) => (s < 60 ? `${s} s` : `${Math.round(s / 60)} min`);
-
 const usd = (wei: string) => Number(BigInt(wei)) / 1e18;
 const SIZES = [1, 5, 25, 50]; // multiples of the measured vault (exact under v3 math: everything scales with liquidity)
 
 /**
  * Study A on the dashboard: the push-then-rebalance attack swept over push size and range width on the real contracts
- * (contracts/test/unit/Sweep.t.sol). What the attack takes from the allocator's vault, and what the attacker makes,
- * with and without the hook.
+ * (contracts/test/unit/Sweep.t.sol): what the attacker makes, with and without the hook. One chart: each vault is its
+ * pool's only LP, so the vault's loss is the attacker's gain and a second chart would mirror this one.
  */
 export function Sweep() {
-  const q = useQuery({
-    queryKey: ["sweep"],
-    staleTime: Infinity,
-    queryFn: async () => {
-      const r = await fetch(`${import.meta.env.BASE_URL}data/sweep.json`);
-      if (!r.ok) throw new Error(String(r.status));
-      return (await r.json()) as SweepFile;
-    },
-  });
-  const real = useQuery({
-    queryKey: ["backtest-wsteth"],
-    staleTime: Infinity,
-    queryFn: async () => {
-      const r = await fetch(`${import.meta.env.BASE_URL}data/backtest-wsteth.json`);
-      if (!r.ok) throw new Error(String(r.status));
-      return (await r.json()) as Backtest;
-    },
-  });
+  const q = useJson<SweepFile>("sweep.json");
   const [width, setWidth] = useState(12);
   const [k, setK] = useState(1);
 
@@ -77,26 +52,16 @@ export function Sweep() {
   const vault = usd(q.data.vaultUsd) * k;
   const worst = rows.reduce((m, r) => (r.twinLoss > m.twinLoss ? r : m), rows[0]);
   const maxAttacker = Math.max(...rows.map((r) => r.attackerProtected));
+  const firstPay = rows.filter((r) => r.attackerTwin > 0).map((r) => r.push).sort((a, b) => a - b)[0];
 
   return (
-    <section id="sweep" aria-label="The attack, swept" className="mt-14 scroll-mt-6">
-      <h2 className="font-display text-3xl font-semibold">Does the attack pay?</h2>
-      <p className="mt-3 max-w-3xl text-[16px] leading-relaxed text-muted">
-        The same attack, tried with every push size from 5 to 60 <Term k="bps">bps</Term> on the compiled contracts: push the price, let the allocator
-        re-centre on it next block, swap back to NAV through the new range.
+    <section id="sweep" aria-label="The attack, swept" className="mt-16 scroll-mt-6">
+      <h2 className="font-display text-2xl font-semibold">The attack, as a chart</h2>
+      <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-muted">
+        What the attacker makes for each push size (in <Term k="bps">bps</Term>), on the compiled contracts.{" "}
+        {firstPay ? `Without the hook, with a ${width} bps range, it pays from a ${firstPay} bps push; with it, never.` : `With a ${width} bps range it doesn't pay on either pool.`}
       </p>
-      <ul className="mt-4 grid max-w-3xl gap-2 text-[15px] sm:grid-cols-2">
-        <li className="rounded-2xl bg-card-2 p-4">
-          <span className="text-muted">With the hook,</span> the attacker <span className="font-medium">loses money every time</span>
-          <span className="text-muted"> (at best {fmtUsd(maxAttacker)}).</span>
-        </li>
-        <li className="rounded-2xl bg-card-2 p-4">
-          <span className="text-muted">Without it,</span> a {width} bps range re-centred after a {worst?.push} bps push costs the vault{" "}
-          <span className="font-medium text-bad">{fmtUsd(worst?.twinLoss ?? 0)}</span>.
-        </li>
-      </ul>
-
-      <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
+      <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
         <div className="flex items-center gap-2">
           <span className="text-muted">Allocator's range</span>
           {[12, 30, 60].map((w) => (
@@ -123,16 +88,7 @@ export function Sweep() {
           <span className="font-mono text-[11px] text-muted">{k === 1 ? "measured" : `scaled ×${k}`}</span>
         </div>
       </div>
-
-      <div className="mt-6 grid gap-8 lg:grid-cols-2">
-        <Chart
-          title="What the attack takes from the allocator's vault"
-          rows={rows}
-          lines={[
-            { key: "twinLoss", name: "without the hook", color: "var(--bad)" },
-            { key: "protectedLoss", name: "with the hook", color: "var(--fg)" },
-          ]}
-        />
+      <div className="mt-5 max-w-3xl">
         <Chart
           title="What the attacker makes"
           rows={rows}
@@ -142,33 +98,10 @@ export function Sweep() {
           ]}
         />
       </div>
-      {real.data && (
-        <div className="mt-10">
-          <h3 className="font-display text-xl font-semibold">Does it get in the way of honest managers?</h3>
-          <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-muted">
-            {real.data.result.blockedPct < 1 ? "Almost never. " : ""}The hook's price rules, replayed over {real.data.days} days of a real Uniswap pool (wstETH/WETH on Ethereum, measured):
-          </p>
-          <dl className="mt-4 grid grid-cols-2 gap-6 sm:grid-cols-4">
-            {[
-              ["an honest move held back", `${real.data.result.blockedPct}% of the time`],
-              ["episodes", String(real.data.result.episodes)],
-              ["typical / longest wait", `${mins(real.data.result.medianEpisodeSec)} / ${mins(real.data.result.maxEpisodeSec)}`],
-              ["price from NAV, on average", `${real.data.result.meanAbsDiscountBps} bps`],
-            ].map(([k, v]) => (
-              <div key={k}>
-                <dt className="text-xs text-muted">{k}</dt>
-                <dd className="font-display tabular mt-1 text-2xl font-semibold">{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      )}
-
-      <p className="mt-6 max-w-3xl text-xs leading-relaxed text-muted">
-        Vault ≈ {fmtUsd(vault, 0)}, the allocator's range sized at the mandate's cap (1/12 of the base), 1 bp pool fee; values at NAV with every fee counted.
-        Each vault is its pool's only LP, so what the twin loses is exactly what the attacker makes. Source:{" "}
-        <span className="font-mono">contracts/test/unit/Sweep.t.sol</span>, which also asserts that the attacker never profits on the protected pool and that
-        the protected vault never ends behind its twin.
+      <p className="mt-4 max-w-3xl text-xs leading-relaxed text-muted">
+        Vault ≈ {fmtUsd(vault, 0)}, the allocator's range at the mandate's cap (1/12 of the base), 1 bp pool fee, every fee counted. Each vault is its pool's only
+        LP, so what the attacker makes is exactly what the vault loses: without the hook, up to {fmtUsd(worst?.twinLoss ?? 0)} here; with it, the attacker's best is{" "}
+        {fmtUsd(maxAttacker)}. Source: <span className="font-mono">contracts/test/unit/Sweep.t.sol</span>, which asserts both.
       </p>
     </section>
   );

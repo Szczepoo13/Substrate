@@ -22,7 +22,7 @@ Judges stop at 5:00 and an AI voice costs points and Demo Day eligibility (`docs
   2. **NAV band**: sUSDe is ERC-4626, so fair value is on chain; the pool must trade inside −10/+30 bps of NAV.
   3. **Soft reject + SHADOW twin**: a refused move leaves an on-chain receipt; a twin pool runs the same moves unblocked, so what the hook saved is *measured*.
 - Show `_priceChecks` for 10 seconds: four lines, four reasons.
-- **Playground, 20 s** (`?view=play`): press *Push, then rebalance*: "Rejected, 28 bps apart, limit 5". Switch *The allocator moves* to *30 min later*: "Approved". Say: *"It doesn't block rebalancing; it blocks rebalancing onto a price that hasn't held. These are the real compiled contracts running in the browser."*
+- **Playground, 20 s** (`?view=play`): leave the answers at *Hard* / *Next block* / *Careful* and press *Rebalance*: "Refused", and the checklist shows "Has the price held? 28 bps from its recent memory, allowed 5". Change question 2 to *30 min later*, press again: "Executed". Say: *"It doesn't block rebalancing; it blocks rebalancing onto a price that hasn't held. These are the real compiled contracts running in the browser."*
 
 ## 1:40–3:10 Live demo (stage mode)
 
