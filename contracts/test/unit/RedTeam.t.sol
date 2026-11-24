@@ -5,7 +5,7 @@ import {LocalInfra} from "../utils/MandateFixture.sol";
 import {RogueLP} from "../utils/RogueLP.sol";
 import {IPoolFactory} from "../../src/interfaces/IPoolFactory.sol";
 import {SubstrateMandateHook} from "../../src/SubstrateMandateHook.sol";
-import {Plan, Snapshot, Action, Salts} from "../../src/libraries/MandateTypes.sol";
+import {Plan, Snapshot, Action, Salts, Reason} from "../../src/libraries/MandateTypes.sol";
 import {MandateVault} from "../../src/MandateVault.sol";
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
@@ -14,9 +14,8 @@ import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
 import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
 
 /// @notice Paths a pre-submission red team (22.11.2026, items B1-B9 against the spec's pseudocode) asked about that
-///         had no test of their own. All pass on the current code. The red team's items kept as known limitations
-///         (docs/KNOWN_LIMITATIONS.md R8-R10) are pinned below as they behave today: a fix at the next redeploy has to
-///         change these tests on purpose.
+///         had no test of their own. All pass on the current code. R8 stays a known limitation (docs/KNOWN_LIMITATIONS.md)
+///         and is pinned as it behaves today; R2, R3, R9 and R10 were fixed on 24.11 and are tested as fixed.
 contract RedTeamTest is LocalInfra {
     using PoolIdLibrary for PoolKey;
     using StateLibrary for IPoolManager;
@@ -100,7 +99,7 @@ contract RedTeamTest is LocalInfra {
         assertEq(eVault.allocator(), next);
     }
 
-    // ------------------------------------------------------------ known limitations, pinned (R8-R10)
+    // ------------------------------------------------------------ known limitations: R8 pinned, R2/R3/R9/R10 fixed
 
     /// R8 (B3): a falling NAV is stored as-is (SPEC §5); the way back up is capped per day.
     function test_R8_FallingNavStoredAsIsRecoversAtTheCap() public {
@@ -117,9 +116,9 @@ contract RedTeamTest is LocalInfra {
         assertEq(oracle.rate(), low * (1e18 + oracle.capPerDay() * 1 hours / 1 days) / 1e18);
     }
 
-    /// R9 (B5): SHADOW records a stacked active range as a verdict and overwrites the stored range; the older range
-    ///     stays live but untracked. MandateVault always removes its recorded range first, so only rogue code hits it.
-    function test_R9_ShadowStackOverwritesTheRecordedRange() public {
+    /// R9 (B5), fixed: a stacked range is refused in both modes. The twin used to record it as a verdict and overwrite
+    ///     the stored range, leaving the older range live but untracked.
+    function test_R9_ShadowRefusesAStackedRange() public {
         _admit(shadowHook, sKey);
         _nextBlock();
         Snapshot memory s = shadowHook.snapshot(sId);
@@ -129,24 +128,55 @@ contract RedTeamTest is LocalInfra {
         vm.warp(block.timestamp + 5 hours);
         oracle.update();
         _nextBlock();
-        rogue.modify(
+        try rogue.modify(
             sKey, ModifyLiquidityParams(p.tickLower - 1, p.tickUpper - 1, 1e20, Salts.ACTIVE), _hd(Action.REBALANCE)
-        );
+        ) {
+            fail("a stacked range must be refused on the twin too");
+        } catch (bytes memory r) {
+            (bool ok, uint8 reason,,,,,,) = vaultImpl.decodeRejection(r, address(shadowHook));
+            assertTrue(ok, "a HookRejected");
+            assertEq(reason, uint8(Reason.RANGE_STACKED));
+        }
         (,, int24 aL, int24 aU,,) = shadowHook.vaultState(sId, address(rogue));
-        assertEq(aL, p.tickLower - 1, "the stored range is overwritten");
-        assertEq(aU, p.tickUpper - 1);
-        (uint128 old,,) = pm.getPositionInfo(sId, address(rogue), p.tickLower, p.tickUpper, Salts.ACTIVE);
-        assertEq(old, 1e20, "the older range is still live, untracked");
+        assertEq(aL, p.tickLower, "the recorded range is kept");
+        assertEq(aU, p.tickUpper);
+        (uint128 stacked,,) = pm.getPositionInfo(sId, address(rogue), p.tickLower - 1, p.tickUpper - 1, Salts.ACTIVE);
+        assertEq(stacked, 0, "no second range");
     }
 
-    /// R10 (B9): migrateTo checks the pair, owner and allocator, not the pool: the owner can move a protected vault's
-    ///     capital into a vault on the SHADOW twin. Owner-only and same owner, so it equals withdraw + deposit.
-    function test_R10_OwnerCanMigrateIntoTheTwinsVault() public {
+    /// R10 (B9), fixed: migrateTo moves capital only to a vault on the same pool, so a protected vault's capital can't
+    ///     be moved onto the unprotected twin. The owner can still withdraw and deposit anywhere.
+    function test_R10_MigrateOnlyWithinTheSamePool() public {
         MandateVault target = _newVault(sKey, lpOwner, allocator);
         vm.prank(lpOwner);
+        vm.expectRevert(MandateVault.BadMigrationTarget.selector);
         eVault.migrateTo(address(target), allocator);
-        assertEq(address(target.hook()), address(shadowHook), "the target sits on the unprotected twin");
-        assertGt(usde.balanceOf(address(target)) + susde.balanceOf(address(target)), 0, "and received the capital");
+        MandateVault same = _newVault(eKey, lpOwner, allocator);
+        vm.prank(lpOwner);
+        eVault.migrateTo(address(same), allocator);
+        assertGt(usde.balanceOf(address(same)) + susde.balanceOf(address(same)), 0, "same pool: migrated");
+    }
+
+    /// R3, fixed: queueing a code hash that is already listed or queued is refused, so it can't restart the 7 days.
+    function test_R3_QueueRefusesAListedHash() public {
+        bytes32 ch = cloneCodehash(address(vaultImpl));
+        vm.expectRevert(SubstrateMandateHook.AlreadyQueued.selector);
+        enforceHook.queueImplementation(ch);
+        assertLe(enforceHook.implActiveAt(ch), block.timestamp, "still active");
+        // the owner can still remove it and queue it again on purpose: a new 7-day wait
+        enforceHook.removeImplementation(ch);
+        enforceHook.queueImplementation(ch);
+        assertEq(enforceHook.implActiveAt(ch), block.timestamp + 7 days);
+    }
+
+    /// R2, fixed: the band read in beforeSwap gets a fixed gas budget, so an oracle that burns gas can't take the swap
+    ///     down with it. The price memory still takes its step, unanchored, as with a stale oracle.
+    function test_R2_GasBurningOracleCantBlockASwap() public {
+        vm.etch(address(oracle), address(new GasBurner()).code);
+        _nextBlock();
+        vm.prank(trader);
+        swapper.swap{gas: 600_000}(eKey, true, 1_000e18, 0);
+        assertEq(enforceHook.priceMemory(eId).lastBlock, block.number, "the memory stepped");
     }
 
     function _admit(SubstrateMandateHook h, PoolKey memory key) internal {
@@ -160,5 +190,18 @@ contract RedTeamTest is LocalInfra {
 
     function _hd(Action a) internal pure returns (bytes memory) {
         return abi.encode(uint256(a));
+    }
+}
+
+/// @notice An oracle whose reads burn every bit of gas they are given.
+contract GasBurner {
+    function rate() external view returns (uint256 r) {
+        while (gasleft() > 0) {
+            r = uint256(keccak256(abi.encode(r, gasleft())));
+        }
+    }
+
+    function lastUpdate() external view returns (uint64) {
+        return uint64(block.timestamp);
     }
 }

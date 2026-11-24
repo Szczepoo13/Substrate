@@ -1,6 +1,6 @@
 # Testnet (live): every address and transaction
 
-Deployed 18.11.2026 with one throwaway key; every contract is source-verified on [Sourcify](https://sourcify.dev). Both Reactive flows ran for real, cross-chain (hashes in `contracts/deployments/reactive-live.json`).
+Deployed 18.11.2026 with one throwaway key; every contract is source-verified on [Sourcify](https://sourcify.dev). The contracts live here are the 18.11 build: open pools and the fixes of 24.11 (R2, R3, R4, R9, R10 in `docs/KNOWN_LIMITATIONS.md`) are in the repository and its tests, not in these deployed instances. Both Reactive flows ran for real, cross-chain (hashes in `contracts/deployments/reactive-live.json`).
 
 | Chain | Contract | Address |
 |---|---|---|

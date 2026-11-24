@@ -15,6 +15,8 @@
 
 `admitted(vault) = factory.isVault(vault) && implActiveAt[vault.codehash] != 0 && now >= implActiveAt[...] && approved[poolId][vault]`
 
+**Open pools** (`createOpenMandatePool`, KNOWN_LIMITATIONS C21). A sender that is not a factory vault (`!factory.isVault(sender)`) adds and removes liquidity with no checks and no record, as on any v4 pool. A factory vault is never treated that way: one that isn't admitted (revoked, never approved, code removed) is refused with `NotAdmitted` in open and closed pools alike. In a closed pool (`createMandatePool`) every sender must be admitted.
+
 `sender` in the liquidity hooks is whoever called `modifyLiquidity`, i.e. the vault itself.
 
 ## Positions

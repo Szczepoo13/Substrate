@@ -33,7 +33,7 @@ interface IMandateHook {
         int24 navTick
     );
     event PoolRegistered(
-        PoolId indexed id, address curator, address oracle, bytes32 mandateHash, bool yieldIsCurrency1
+        PoolId indexed id, address curator, address oracle, bytes32 mandateHash, bool yieldIsCurrency1, bool open
     );
     event VaultApproval(PoolId indexed id, address indexed vault, bool approved);
     event ImplementationQueued(bytes32 codehash, uint64 activeAt);
@@ -48,7 +48,8 @@ interface IMandateHook {
         Mandate calldata m,
         address curator,
         INavOracle oracle,
-        bool yieldIsCurrency1
+        bool yieldIsCurrency1,
+        bool open
     ) external;
     function setVaultApproval(PoolId id, address vault, bool approved) external;
     function queueImplementation(bytes32 codehash) external;
@@ -59,6 +60,9 @@ interface IMandateHook {
     function getOracle(PoolId id) external view returns (INavOracle);
     function getCurator(PoolId id) external view returns (address);
     function admitted(PoolId id, address vault) external view returns (bool);
+
+    /// @notice An open pool lets LPs that aren't factory vaults provide liquidity, outside the mandate.
+    function isOpen(PoolId id) external view returns (bool);
     function priceMemory(PoolId id) external view returns (PriceMemory memory);
 
     /// @notice Band and NAV tick from the current oracle rate.

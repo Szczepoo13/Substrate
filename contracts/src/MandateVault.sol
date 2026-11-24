@@ -177,9 +177,9 @@ contract MandateVault is IMandateVault, IUnlockCallback, Initializable, Reentran
         if (newVault == address(this) || !IPoolFactory(factory).isVault(newVault)) revert BadMigrationTarget();
         IMandateVault nv = IMandateVault(newVault);
         PoolKey memory k = nv.poolKey();
+        // the same pool (R10): capital under a mandate can't be migrated onto the unprotected twin or another pool
         if (
-            Currency.unwrap(k.currency0) != Currency.unwrap(_key.currency0)
-                || Currency.unwrap(k.currency1) != Currency.unwrap(_key.currency1) || nv.owner() != owner
+            PoolId.unwrap(k.toId()) != PoolId.unwrap(poolId) || nv.owner() != owner
                 || nv.allocator() != expectedAllocator
         ) revert BadMigrationTarget();
         _tryOracleUpdate();

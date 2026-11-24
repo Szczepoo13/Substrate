@@ -16,5 +16,9 @@ interface IPoolFactory {
         external
         returns (PoolKey memory enforceKey, PoolKey memory shadowKey);
 
+    function createOpenMandatePool(address assetToken, address yieldToken, Mandate calldata m, INavOracle oracle)
+        external
+        returns (PoolKey memory enforceKey, PoolKey memory shadowKey);
+
     function createVault(PoolKey calldata key, address allocator) external returns (address vault);
 }

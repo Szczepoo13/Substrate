@@ -30,6 +30,8 @@ contract Handler is Test {
     NavOracle oracle;
     SwapHelper swapper;
     RogueLP rogue;
+    RogueLP outsider; // ordinary LP code: not a factory vault, never approved
+    bool open; // the pool lets outside LPs in
     PoolKey key;
     PoolId id;
     IERC20 t0;
@@ -49,6 +51,10 @@ contract Handler is Test {
     bool public i4Violated; // an accepted allocator add broke containment or price checks
     bool public i5Violated; // ratio broken after an allocator move
     bool public i6Violated; // OWNER_EXIT authorised an add
+    bool public i7Violated; // an outside LP got into a closed pool, was kept out of an open one, or changed a vault's record
+    int24 outL;
+    int24 outU;
+    uint128 outLiq;
     uint256 public ownerExpected0;
     uint256 public ownerExpected1;
     bool oracleDown;
@@ -64,6 +70,8 @@ contract Handler is Test {
         NavOracle _oracle,
         SwapHelper _swapper,
         RogueLP _rogue,
+        RogueLP _outsider,
+        bool _open,
         address[6] memory actors,
         address _usdeMint
     ) {
@@ -73,6 +81,8 @@ contract Handler is Test {
         oracle = _oracle;
         swapper = _swapper;
         rogue = _rogue;
+        outsider = _outsider;
+        open = _open;
         key = _vault.poolKey();
         id = _vault.poolId();
         t0 = IERC20(_c(key.currency0));
@@ -303,12 +313,40 @@ contract Handler is Test {
         } catch {}
     }
 
+    /// An LP that isn't a factory vault: refused by a closed pool; in an open one it adds and removes its own
+    /// liquidity freely (its exit is never refused) and never changes what the hook records for the vault.
+    function outsiderLp(int24 offset, int24 width, uint256 liq, bool remove) external track("outsiderLp") {
+        bytes32 before = _vaultRecord();
+        if (remove && outLiq > 0) {
+            try outsider.modify(key, ModifyLiquidityParams(outL, outU, -int256(uint256(outLiq)), Salts.BASE), "") {
+                outLiq = 0;
+            } catch {
+                i7Violated = true;
+            }
+        } else if (outLiq == 0) {
+            (, int24 t,,) = pm.getSlot0(id);
+            int24 l = t + int24(bound(offset, -200, 200));
+            int24 u = l + int24(bound(width, 1, 400));
+            uint128 a = uint128(bound(liq, 1e18, 1e23));
+            try outsider.modify(key, ModifyLiquidityParams(l, u, int256(uint256(a)), Salts.BASE), "") {
+                if (!open) i7Violated = true;
+                (outL, outU, outLiq) = (l, u, a);
+            } catch {}
+        }
+        if (_vaultRecord() != before) i7Violated = true;
+    }
+
     function revoke(bool approved) external track("revoke") {
         vm.prank(curator);
         hook.setVaultApproval(id, address(vault), approved);
     }
 
     // ------------------------------------------------------------ checks
+
+    function _vaultRecord() internal view returns (bytes32) {
+        (int24 a, int24 b, int24 c, int24 d, uint64 e, uint64 f) = hook.vaultState(id, address(vault));
+        return keccak256(abi.encode(a, b, c, d, e, f));
+    }
 
     function _checkI4(Plan memory p) internal {
         // the hook sees the same state right after the move: no swap happened in between
@@ -374,6 +412,7 @@ import {Currency as Currency_} from "@uniswap/v4-core/src/types/Currency.sol";
 contract InvariantsTest is LocalInfra {
     Handler handler;
     RogueLP rogue;
+    RogueLP outsider;
 
     function setUp() public override {
         super.setUp();
@@ -386,6 +425,8 @@ contract InvariantsTest is LocalInfra {
         vm.roll(block.number + 1);
         oracle.update();
         vm.mockCall(address(factory), abi.encodeCall(IPoolFactory.isVault, (address(rogue))), abi.encode(true));
+        outsider = new RogueLP(pm);
+        _fund(address(outsider), 1_000_000e18, 1_000_000e18);
 
         handler = new Handler(
             pm,
@@ -394,6 +435,8 @@ contract InvariantsTest is LocalInfra {
             oracle,
             swapper,
             rogue,
+            outsider,
+            _openPool(),
             [lpOwner, allocator, curator, trader, stranger, address(factory)],
             USDE
         );
@@ -424,9 +467,20 @@ contract InvariantsTest is LocalInfra {
         assertFalse(handler.i6Violated());
     }
 
+    function invariant_I7_OutsideLpsNeverTouchTheMandate() public view {
+        assertFalse(handler.i7Violated());
+    }
+
     function afterInvariant() public {
         emit log_named_uint("active accepted", handler.activeAccepted());
         emit log_named_uint("active rejected", handler.activeRejected());
         emit log_named_uint("withdrawals", handler.withdrawals());
+    }
+}
+
+/// @notice The same invariants on an open pool, where outside LPs add and remove their own liquidity next to the vault.
+contract InvariantsOpenTest is InvariantsTest {
+    function _openPool() internal pure override returns (bool) {
+        return true;
     }
 }

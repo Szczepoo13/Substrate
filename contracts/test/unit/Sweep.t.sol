@@ -12,7 +12,8 @@ import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 ///         Each scene: the attacker pushes both pools (block N); the allocator re-centres a range of width `w` on
 ///         the pushed price, sized at the mandate's own cap (block N+1); the attacker swaps back to NAV through it
 ///         (block N+2). Measured per pool: the vault's value change at NAV (fees included) and the attacker's PnL.
-///         `SWEEP=1 forge test --mt test_SweepWrite` writes deployments/sweep.json for the dashboard.
+///         `SWEEP=1 forge test --mt test_SweepWrite` writes deployments/sweep.json (the ~$2M vault) and
+///         sweep-x5/x25/x50.json (the same study with 5, 25 and 50 times the money, measured, not scaled).
 contract SweepTest is LocalInfra {
     struct Scene {
         int24 push;
@@ -183,6 +184,28 @@ contract SweepTest is LocalInfra {
         rows = string.concat(rows, "]");
         string memory out =
             string.concat('{"vaultUsd":"', vm.toString(_vaultUsd(eVault)), '","feePips":100,"scenes":', rows, "}");
-        vm.writeFile("./deployments/sweep.json", out);
+        uint256 k = _scale();
+        vm.writeFile(
+            k == 1 ? "./deployments/sweep.json" : string.concat("./deployments/sweep-x", vm.toString(k), ".json"), out
+        );
+    }
+}
+
+/// @notice The same sweep on vaults 5, 25 and 50 times bigger (about $10M, $50M and $100M), measured directly.
+contract SweepX5Test is SweepTest {
+    function _scale() internal pure override returns (uint256) {
+        return 5;
+    }
+}
+
+contract SweepX25Test is SweepTest {
+    function _scale() internal pure override returns (uint256) {
+        return 25;
+    }
+}
+
+contract SweepX50Test is SweepTest {
+    function _scale() internal pure override returns (uint256) {
+        return 50;
     }
 }

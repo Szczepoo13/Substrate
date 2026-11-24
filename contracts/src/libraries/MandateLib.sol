@@ -4,6 +4,8 @@ pragma solidity ^0.8.26;
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
+import {Mandate} from "./MandateTypes.sol";
+import {INavOracle} from "../interfaces/INavOracle.sol";
 
 /// @notice All token-orientation work lives here.
 /// @dev `rate` = asset per 1e18 yield token (NAV). Pool price is always token1/token0.
@@ -18,6 +20,16 @@ library MandateLib {
     // Keep NAV inside a range where 2^192-scaled math can't overflow and TickMath can't revert.
     uint256 internal constant MIN_RATE = 1e9;
     uint256 internal constant MAX_RATE = 1e27;
+
+    /// @notice What a pool's rules are, in one hash: the mandate, the reference price it is measured against, which
+    ///         side is the yield token (it decides where the band sits) and whether outside LPs are let in (R4).
+    function hash(Mandate memory m, INavOracle oracle, bool yieldIsCurrency1, bool open)
+        internal
+        pure
+        returns (bytes32)
+    {
+        return keccak256(abi.encode(m, oracle, yieldIsCurrency1, open));
+    }
 
     function sqrtPriceAtNav(uint256 rate, bool yieldIsCurrency1) internal pure returns (uint160) {
         if (rate < MIN_RATE || rate > MAX_RATE) revert BadRate();

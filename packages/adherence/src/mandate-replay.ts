@@ -320,6 +320,8 @@ export function replayRun(events: ReplayEvent[], m: ReplayMandate, o: ReplayOpti
       bandHi: b.bandHi,
     });
 
+    // a stacked range is refused in both modes (R9): the move never happens, so nothing is recorded or added
+    if (reason === "RANGE_STACKED") continue;
     // _record (adds only; SHADOW records even a refused move, as the twin executes it)
     if (add) {
       if (e.salt === "base") [v.baseL, v.baseU] = [e.tickLower, e.tickUpper];

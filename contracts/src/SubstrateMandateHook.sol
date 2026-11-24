@@ -23,13 +23,16 @@ import {PolicyLib} from "./libraries/PolicyLib.sol";
 /// @notice Enforces a curator's mandate on every LP move by admitted vaults. Keeps a pool-local price memory
 ///         (EMA + previous-block close) and checks moves against an ERC-4626 NAV band.
 /// @dev ENFORCE reverts with HookRejected on a mandate failure; SHADOW emits HookVerdict(false) and lets the move
-///      through. Admission, salt and OWNER_EXIT-on-add are enforced in BOTH modes. Swaps are never blocked.
+///      through. Admission, salt, OWNER_EXIT-on-add and stacked ranges are enforced in BOTH modes. Swaps are never
+///      blocked. A pool is closed (only admitted vaults provide liquidity) or open (LPs that aren't factory vaults add
+///      and remove their own liquidity as on any pool; every factory vault is still checked), fixed at registration.
 contract SubstrateMandateHook is BaseHook, IMandateHook {
     using StateLibrary for IPoolManager;
     using PoolIdLibrary for PoolKey;
 
     error BadMandate();
     error CooldownResetTooSoon();
+    error AlreadyQueued();
 
     struct PoolConfig {
         Mandate m;
@@ -38,6 +41,7 @@ contract SubstrateMandateHook is BaseHook, IMandateHook {
         INavOracle oracle;
         bool yieldIsCurrency1;
         bool registered;
+        bool open;
     }
 
     struct VaultState {
@@ -59,6 +63,9 @@ contract SubstrateMandateHook is BaseHook, IMandateHook {
     }
 
     uint64 public constant IMPL_TIMELOCK = 7 days;
+    /// @dev Gas the band read gets in beforeSwap. The oracles in this repo need about a third of it; an oracle that
+    ///      needs more (or burns it) leaves the price memory unanchored for that step, as a stale one does.
+    uint256 internal constant BAND_READ_GAS = 50_000;
 
     address public immutable factory;
     Mode public immutable mode;
@@ -105,17 +112,22 @@ contract SubstrateMandateHook is BaseHook, IMandateHook {
 
     // ---------------------------------------------------------------- admin
 
-    function registerPool(PoolKey calldata key, Mandate calldata m, address curator, INavOracle oracle, bool yieldIsC1)
-        external
-    {
+    function registerPool(
+        PoolKey calldata key,
+        Mandate calldata m,
+        address curator,
+        INavOracle oracle,
+        bool yieldIsC1,
+        bool open
+    ) external {
         if (msg.sender != factory) revert OnlyFactory();
         if (address(key.hooks) != address(this)) revert UnknownPool();
         PoolId id = key.toId();
         if (pools[id].registered) revert AlreadyRegistered();
         _validateMandate(m);
-        bytes32 h = keccak256(abi.encode(m));
-        pools[id] = PoolConfig(m, h, curator, oracle, yieldIsC1, true);
-        emit PoolRegistered(id, curator, address(oracle), h, yieldIsC1);
+        bytes32 h = MandateLib.hash(m, oracle, yieldIsC1, open);
+        pools[id] = PoolConfig(m, h, curator, oracle, yieldIsC1, true, open);
+        emit PoolRegistered(id, curator, address(oracle), h, yieldIsC1, open);
     }
 
     function setVaultApproval(PoolId id, address vault, bool ok) external {
@@ -124,8 +136,10 @@ contract SubstrateMandateHook is BaseHook, IMandateHook {
         emit VaultApproval(id, vault, ok);
     }
 
+    /// @dev A hash already listed or queued is refused (R3): re-queueing would restart its 7 days for new vaults.
     function queueImplementation(bytes32 codehash) external {
         if (msg.sender != owner) revert OnlyOwner();
+        if (implActiveAt[codehash] != 0) revert AlreadyQueued();
         uint64 at = uint64(block.timestamp) + IMPL_TIMELOCK;
         implActiveAt[codehash] = at;
         emit ImplementationQueued(codehash, at);
@@ -174,6 +188,10 @@ contract SubstrateMandateHook is BaseHook, IMandateHook {
 
     function admitted(PoolId id, address vault) external view returns (bool) {
         return _admitted(id, vault);
+    }
+
+    function isOpen(PoolId id) external view returns (bool) {
+        return pools[id].open;
     }
 
     function priceMemory(PoolId id) external view returns (PriceMemory memory) {
@@ -234,7 +252,7 @@ contract SubstrateMandateHook is BaseHook, IMandateHook {
             (, int24 tick,,) = poolManager.getSlot0(id);
             Mandate storage m = pools[id].m;
             LocalEma.Params memory p = LocalEma.Params(m.emaTauSec, m.maxMovePerSecQ, false, 0, 0);
-            try this.bandOf(id) returns (int24 lo, int24 hi, int24, bool fresh) {
+            try this.bandOf{gas: BAND_READ_GAS}(id) returns (int24 lo, int24 hi, int24, bool fresh) {
                 if (fresh) (p.anchored, p.bandLo, p.bandHi) = (true, lo, hi);
             } catch {}
             mem[id] = PriceMemory({
@@ -254,8 +272,12 @@ contract SubstrateMandateHook is BaseHook, IMandateHook {
         bytes calldata hookData
     ) internal override returns (bytes4) {
         PoolId id = key.toId();
+        if (!_admitted(id, sender)) {
+            // an open pool: an LP that isn't a factory vault adds its own money, outside the mandate
+            if (_outsider(id, sender)) return this.beforeAddLiquidity.selector;
+            revert NotAdmitted();
+        }
         (bool validAction, Action action) = _decodeAction(hookData);
-        if (!_admitted(id, sender)) revert NotAdmitted();
         if (p.salt != Salts.BASE && p.salt != Salts.ACTIVE) revert BadSalt();
         if (!validAction || action == Action.OWNER_EXIT) {
             revert HookRejected(uint8(Reason.BAD_ACTION), 0, 0, 0, 0, 0, 0);
@@ -290,7 +312,10 @@ contract SubstrateMandateHook is BaseHook, IMandateHook {
         if (p.liquidityDelta == 0) return this.beforeRemoveLiquidity.selector;
 
         PoolId id = key.toId();
-        if (!_admitted(id, sender)) revert NotAdmitted();
+        if (!_admitted(id, sender)) {
+            if (_outsider(id, sender)) return this.beforeRemoveLiquidity.selector;
+            revert NotAdmitted();
+        }
         if (p.salt != Salts.BASE && p.salt != Salts.ACTIVE) revert BadSalt();
         if (!validAction) revert HookRejected(uint8(Reason.BAD_ACTION), 0, 0, 0, 0, 0, 0);
 
@@ -393,8 +418,10 @@ contract SubstrateMandateHook is BaseHook, IMandateHook {
 
     // ---------------------------------------------------------------- internals
 
+    /// @dev A stacked range is refused in both modes (R9): the twin would otherwise overwrite its record of the older
+    ///      range and lose track of it.
     function _verdict(Ctx memory c, bool ok, Reason reason) internal {
-        if (!ok && mode == Mode.ENFORCE) {
+        if (!ok && (mode == Mode.ENFORCE || reason == Reason.RANGE_STACKED)) {
             revert HookRejected(uint8(reason), c.s.tick, c.s.prevClose, c.s.ema, c.s.navTick, c.s.bandLo, c.s.bandHi);
         }
         emit HookVerdict(c.id, c.vault, ok, ok ? 0 : uint8(reason), c.s.tick, c.s.prevClose, c.s.ema, c.s.navTick);
@@ -436,6 +463,12 @@ contract SubstrateMandateHook is BaseHook, IMandateHook {
         uint64 at = implActiveAt[v.codehash];
         if (at == 0 || block.timestamp < at) return false;
         return IPoolFactory(factory).isVault(v);
+    }
+
+    /// @dev Only in an open pool, and never a factory vault: a revoked or unapproved vault stays refused (the curator's
+    ///      kill switch), it is not waved through as an outside LP.
+    function _outsider(PoolId id, address v) internal view returns (bool) {
+        return pools[id].open && !IPoolFactory(factory).isVault(v);
     }
 
     function _liq(PoolId id, address vault, int24 l, int24 u, bytes32 salt) internal view returns (uint128 liq) {

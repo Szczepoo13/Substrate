@@ -75,8 +75,25 @@ contract PoolFactory is IPoolFactory {
         emit TokenSet(t, ok);
     }
 
+    /// @notice A closed pool: only vaults the curator approved provide liquidity, so all of it is under the mandate.
     function createMandatePool(address assetToken, address yieldToken, Mandate calldata m, INavOracle oracle)
         external
+        returns (PoolKey memory enforceKey, PoolKey memory shadowKey)
+    {
+        return _create(assetToken, yieldToken, m, oracle, false);
+    }
+
+    /// @notice An open pool: anyone may provide liquidity as on any v4 pool, and every vault this factory made is still
+    ///         held to the mandate on every move. The mandate is for capital handed to an operator.
+    function createOpenMandatePool(address assetToken, address yieldToken, Mandate calldata m, INavOracle oracle)
+        external
+        returns (PoolKey memory enforceKey, PoolKey memory shadowKey)
+    {
+        return _create(assetToken, yieldToken, m, oracle, true);
+    }
+
+    function _create(address assetToken, address yieldToken, Mandate calldata m, INavOracle oracle, bool open)
+        internal
         returns (PoolKey memory enforceKey, PoolKey memory shadowKey)
     {
         if (!curators[msg.sender]) revert OnlyCurator();
@@ -88,14 +105,16 @@ contract PoolFactory is IPoolFactory {
         enforceKey = PoolKey(Currency.wrap(c0), Currency.wrap(c1), FEE, TICK_SPACING, IHooks(address(enforceHook)));
         shadowKey = PoolKey(Currency.wrap(c0), Currency.wrap(c1), FEE, TICK_SPACING, IHooks(address(shadowHook)));
 
-        enforceHook.registerPool(enforceKey, m, msg.sender, oracle, yieldIsCurrency1);
-        shadowHook.registerPool(shadowKey, m, msg.sender, oracle, yieldIsCurrency1);
+        enforceHook.registerPool(enforceKey, m, msg.sender, oracle, yieldIsCurrency1, open);
+        shadowHook.registerPool(shadowKey, m, msg.sender, oracle, yieldIsCurrency1, open);
 
         uint160 sqrtP = MandateLib.sqrtPriceAtNav(oracle.rate(), yieldIsCurrency1);
         poolManager.initialize(enforceKey, sqrtP);
         poolManager.initialize(shadowKey, sqrtP);
 
-        emit MandatePoolCreated(enforceKey.toId(), shadowKey.toId(), msg.sender, keccak256(abi.encode(m)));
+        emit MandatePoolCreated(
+            enforceKey.toId(), shadowKey.toId(), msg.sender, MandateLib.hash(m, oracle, yieldIsCurrency1, open)
+        );
     }
 
     function createVault(PoolKey calldata key, address allocator) external returns (address vault) {

@@ -186,6 +186,10 @@ contract PlaygroundTest is LocalInfra {
         vm.serializeAddress(j, "swapper", address(swapper));
         vm.serializeAddress(j, "trader", trader);
         vm.serializeAddress(j, "allocator", allocator);
+        // for the mandate builder: the page registers a pool with the visitor's mandate, as the factory would
+        vm.serializeAddress(j, "factory", address(factory));
+        vm.serializeAddress(j, "curator", curator);
+        vm.serializeAddress(j, "oracle", address(oracle));
         vm.serializeAddress(j, "currency0", Currency.unwrap(eKey.currency0));
         vm.serializeAddress(j, "currency1", Currency.unwrap(eKey.currency1));
         vm.serializeUint(j, "fee", eKey.fee);

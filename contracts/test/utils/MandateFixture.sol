@@ -99,6 +99,18 @@ abstract contract MandateFixture is Test {
         });
     }
 
+    /// @dev An open pool lets LPs that are not factory vaults add and remove their own liquidity; vaults stay under
+    ///      the mandate. Suites that test open pools override this.
+    function _openPool() internal view virtual returns (bool) {
+        return false;
+    }
+
+    /// @dev Multiplies the vaults' deposits and the trader's funds. Studies override it to measure a bigger vault
+    ///      directly instead of scaling a small one.
+    function _scale() internal view virtual returns (uint256) {
+        return 1;
+    }
+
     function setUp() public virtual {
         _deployInfra();
         _deploySystem(demoMandate());
@@ -123,7 +135,9 @@ abstract contract MandateFixture is Test {
         factory.setToken(address(susde), true);
 
         vm.prank(curator);
-        (eKey, sKey) = factory.createMandatePool(address(usde), address(susde), m, INavOracle(address(oracle)));
+        (eKey, sKey) = _openPool()
+            ? factory.createOpenMandatePool(address(usde), address(susde), m, INavOracle(address(oracle)))
+            : factory.createMandatePool(address(usde), address(susde), m, INavOracle(address(oracle)));
         eId = eKey.toId();
         sId = sKey.toId();
 
@@ -147,14 +161,15 @@ abstract contract MandateFixture is Test {
     function _bootstrap() internal {
         eVault = _newVault(eKey, lpOwner, allocator);
         sVault = _newVault(sKey, lpOwner, allocator);
-        _fund(lpOwner, 2 * DEPOSIT0, 2 * DEPOSIT1);
-        _deposit(eVault, lpOwner, DEPOSIT0, DEPOSIT1);
-        _deposit(sVault, lpOwner, DEPOSIT0, DEPOSIT1);
+        uint256 k = _scale();
+        _fund(lpOwner, 2 * DEPOSIT0 * k, 2 * DEPOSIT1 * k);
+        _deposit(eVault, lpOwner, DEPOSIT0 * k, DEPOSIT1 * k);
+        _deposit(sVault, lpOwner, DEPOSIT0 * k, DEPOSIT1 * k);
         vm.prank(lpOwner);
         eVault.rebaseBase();
         vm.prank(lpOwner);
         sVault.rebaseBase();
-        _fund(trader, 10_000_000e18, 10_000_000e18);
+        _fund(trader, 10_000_000e18 * k, 10_000_000e18 * k);
         vm.startPrank(trader);
         usde.approve(address(swapper), type(uint256).max);
         susde.approve(address(swapper), type(uint256).max);
@@ -201,7 +216,7 @@ abstract contract MandateFixture is Test {
 
     function _pushTo(PoolKey memory key, int24 target) internal {
         vm.prank(trader);
-        swapper.swapToTick(key, target, 10_000_000e18);
+        swapper.swapToTick(key, target, 10_000_000e18 * _scale());
     }
 
     function _swapExactIn(PoolKey memory key, bool zeroForOne, uint256 amt) internal {
