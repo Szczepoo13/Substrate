@@ -78,7 +78,7 @@ export function Term({ k, children, className }: { k: TermKey; children: ReactNo
           role="tooltip"
           style={{ width: W, left: pos?.left ?? -9999, top: pos?.top ?? 0 }}
           className={cn(
-            "pointer-events-none fixed z-50 rounded-xl bg-fg px-3 py-2 text-left text-xs font-normal normal-case leading-relaxed tracking-normal text-bg shadow-[var(--shadow-pop)] transition-opacity duration-150",
+            "pointer-events-none fixed z-50 rounded-xl bg-fg px-3 py-2 text-left text-sm font-normal normal-case leading-relaxed tracking-normal text-bg shadow-[var(--shadow-pop)] transition-opacity duration-150",
             open && pos ? "opacity-100" : "opacity-0",
           )}
         >

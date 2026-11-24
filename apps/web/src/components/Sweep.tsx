@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
-import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useEffect, useMemo, useState } from "react";
+import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { ArrowUpRight } from "lucide-react";
+import { codeUrl } from "@/lib/constants";
 import { fmtUsd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useJson } from "./Studies";
-import { Term } from "./Term";
 
 interface Scene {
   push: number;
@@ -22,123 +23,189 @@ interface SweepFile {
 }
 
 const usd = (wei: string) => Number(BigInt(wei)) / 1e18;
-const SIZES = [1, 5, 25, 50]; // multiples of the measured vault (exact under v3 math: everything scales with liquidity)
+const SIZES = [1, 5, 25, 50]; // multiples of the measured vault (exact: every amount scales with liquidity)
+const BAND_EDGE = 30; // bps: the demo mandate's band on the discount side
+const SHOWN = [28, 100, 400, 1100, 1500]; // pushes with a button; any point on the chart can be picked too
+const pct = (bps: number) => `${+(bps / 100).toFixed(2)}%`;
+const millions = (n: number) => `$${+(n / 1e6).toFixed(0)}M`;
+/** "a 4% push", "an 11% push" */
+const aPush = (bps: number, cap = false) => {
+  const an = /^(8|11|18)(\.|%)/.test(pct(bps));
+  return `${an ? (cap ? "An" : "an") : cap ? "A" : "a"} ${pct(bps)} push`;
+};
+const WHY: Record<number, string> = {
+  1: "the price is outside the band around fair value",
+  2: "the price hasn't held long enough",
+  3: "the price moved too much inside the block",
+  4: "the range leaves out fair value",
+};
+
+function Toggle({ label, options, value, set, show }: { label: string; options: number[]; value: number; set: (v: number) => void; show: (v: number) => string }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-muted">{label}</span>
+      {options.map((o) => (
+        <button
+          key={o}
+          onClick={() => set(o)}
+          aria-pressed={value === o}
+          className={cn("rounded-lg border px-2.5 py-1 transition-colors duration-150", value === o ? "border-fg bg-fg text-bg" : "border-border hover:border-fg")}
+        >
+          {show(o)}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /**
- * Study A on the dashboard: the push-then-rebalance attack swept over push size and range width on the real contracts
- * (contracts/test/unit/Sweep.t.sol): what the attacker makes, with and without the hook. One chart: each vault is its
- * pool's only LP, so the vault's loss is the attacker's gain and a second chart would mirror this one.
+ * Study A: the push-then-rebalance attack measured on the compiled contracts (contracts/test/unit/Sweep.t.sol), from
+ * pushes inside the band out to Gamma's size. The y-axis is fixed at the largest vault, so a bigger vault visibly
+ * draws a taller line, and the two cards above the chart give the exact amounts for one push.
  */
 export function Sweep() {
   const q = useJson<SweepFile>("sweep.json");
   const [width, setWidth] = useState(12);
-  const [k, setK] = useState(1);
+  const [k, setK] = useState(SIZES[SIZES.length - 1]); // the largest vault first, the measured one is a click away
+  const [at, setAt] = useState(1100);
 
+  const all = useMemo(() => q.data?.scenes ?? [], [q.data]);
   const rows = useMemo(
     () =>
-      (q.data?.scenes ?? [])
+      all
         .filter((s) => s.width === width)
         .map((s) => ({
           push: s.push,
-          twinLoss: -usd(s.twinUsd) * k,
-          protectedLoss: -usd(s.protectedUsd) * k,
-          attackerTwin: usd(s.attackerTwinUsd) * k,
-          attackerProtected: usd(s.attackerProtectedUsd) * k,
-          refused: !s.approved,
+          x: pct(s.push),
+          without: usd(s.attackerTwinUsd) * k,
+          with: usd(s.attackerProtectedUsd) * k,
+          approved: s.approved,
+          reason: s.reason,
+          active: usd(s.activeUsd) * k,
         })),
-    [q.data, width, k],
+    [all, width, k],
   );
-  if (!q.data) return null;
-  const vault = usd(q.data.vaultUsd) * k;
-  const worst = rows.reduce((m, r) => (r.twinLoss > m.twinLoss ? r : m), rows[0]);
-  const maxAttacker = Math.max(...rows.map((r) => r.attackerProtected));
-  const firstPay = rows.filter((r) => r.attackerTwin > 0).map((r) => r.push).sort((a, b) => a - b)[0];
+  // the demo links here (?view=evidence#sweep): the section only exists once the data is in, so scroll then
+  useEffect(() => {
+    if (q.data && window.location.hash === "#sweep") document.getElementById("sweep")?.scrollIntoView();
+  }, [q.data]);
+  if (!q.data || !rows.length) return null;
+
+  // one scale for every vault size and range: the largest vault's extremes
+  const big = SIZES[SIZES.length - 1];
+  const top = Math.max(0, ...all.map((s) => usd(s.attackerTwinUsd))) * big;
+  const bottom = Math.min(0, ...all.map((s) => usd(s.attackerProtectedUsd))) * big;
+  // round gridlines (0, $200k, $400k) instead of the data's own extremes
+  const raw = top / 4;
+  const p10 = 10 ** Math.floor(Math.log10(Math.max(raw, 1)));
+  const step = (raw / p10 <= 1 ? 1 : raw / p10 <= 2 ? 2 : raw / p10 <= 5 ? 5 : 10) * p10;
+  const yTicks = Array.from({ length: Math.floor(top / step) + 1 }, (_, i) => i * step);
+  const measured = usd(q.data.vaultUsd);
+  const vault = measured * k;
+  const sel = rows.find((r) => r.push === at) ?? rows[rows.length - 1];
+  const share = (sel.active / vault) * 100;
+  const inBand = rows.filter((r) => r.push <= BAND_EDGE);
 
   return (
-    <section id="sweep" aria-label="The attack, swept" className="mt-16 scroll-mt-6">
-      <h2 className="font-display text-2xl font-semibold">The attack, as a chart</h2>
-      <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-muted">
-        What the attacker makes for each push size (in <Term k="bps">bps</Term>), on the compiled contracts.{" "}
-        {firstPay ? `Without the hook, with a ${width} bps range, it pays from a ${firstPay} bps push; with it, never.` : `With a ${width} bps range it doesn't pay on either pool.`}
+    <section id="sweep" aria-label="How much an attacker takes" className="mt-16 scroll-mt-6">
+      <h2 className="font-display text-2xl font-semibold">How much an attacker takes</h2>
+      <p className="mt-2 max-w-3xl text-[16px] leading-relaxed text-muted">
+        The bigger the push and the bigger the vault, the more the attack takes. Measured on the real contracts, from small pushes up to 15%. Gamma's attacker
+        pushed 11 to 12%.
       </p>
+
       <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
-        <div className="flex items-center gap-2">
-          <span className="text-muted">Allocator's range</span>
-          {[12, 30, 60].map((w) => (
-            <button
-              key={w}
-              onClick={() => setWidth(w)}
-              className={cn("rounded-lg border px-2.5 py-1 transition-colors duration-150", width === w ? "border-fg bg-fg text-bg" : "border-border hover:border-fg")}
-            >
-              {w} bps
-            </button>
-          ))}
+        <Toggle label="Vault size" options={SIZES} value={k} set={setK} show={(s) => (s === 1 ? `${millions(measured)}, measured` : millions(measured * s))} />
+        <Toggle label="Push" options={SHOWN} value={sel.push} set={setAt} show={pct} />
+        <Toggle label="Allocator's range" options={[12, 30, 60]} value={width} set={setWidth} show={(w) => `${w} bps`} />
+      </div>
+
+      <div className="mt-6 grid max-w-3xl gap-3 sm:grid-cols-2">
+        <div className={cn("rounded-2xl p-5", sel.without > 0 ? "bg-bad-bg" : "bg-card-2")}>
+          <p className="text-sm text-muted">Without the hook</p>
+          <p className={cn("font-display tabular mt-1 text-4xl font-semibold", sel.without > 0 && "text-bad")}>{sel.without > 0 ? fmtUsd(sel.without, 0) : "$0"}</p>
+          <p className="mt-1 text-sm">
+            {sel.without > 0
+              ? `taken from a ${millions(vault)} vault in one attack, after ${aPush(sel.push)}`
+              : `${aPush(sel.push, true)} doesn't pay here. Pushing costs the attacker more than it takes.`}
+          </p>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-muted">Vault size</span>
-          {SIZES.map((s) => (
-            <button
-              key={s}
-              onClick={() => setK(s)}
-              className={cn("rounded-lg border px-2.5 py-1 transition-colors duration-150", k === s ? "border-fg bg-fg text-bg" : "border-border hover:border-fg")}
-            >
-              ${((usd(q.data.vaultUsd) * s) / 1e6).toFixed(0)}M
-            </button>
-          ))}
-          <span className="font-mono text-[11px] text-muted">{k === 1 ? "measured" : `scaled ×${k}`}</span>
+        <div className="rounded-2xl bg-ok-bg p-5">
+          <p className="text-sm text-muted">With the hook</p>
+          <p className="font-display mt-1 text-4xl font-semibold text-ok">{sel.approved ? "Allowed" : "Refused"}</p>
+          <p className="mt-1 text-sm">
+            {sel.approved ? "The move was harmless. " : `Because ${WHY[sel.reason] ?? "a rule is broken"}. `}
+            The attacker loses {fmtUsd(-sel.with, 0)}.
+          </p>
         </div>
       </div>
-      <div className="mt-5 max-w-3xl">
-        <Chart
-          title="What the attacker makes"
-          rows={rows}
-          lines={[
-            { key: "attackerTwin", name: "without the hook", color: "var(--bad)" },
-            { key: "attackerProtected", name: "with the hook", color: "var(--fg)" },
-          ]}
-        />
+
+      <div className="mt-8 max-w-3xl">
+        <p className="text-sm font-medium">What the attacker makes at each push</p>
+        <div className="mt-1 flex flex-wrap gap-4 text-sm text-muted">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-0.5 w-4 bg-[var(--bad)]" /> without the hook
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-0.5 w-4 bg-[var(--fg)]" /> with the hook
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-3 w-4 rounded-sm bg-card-2" /> inside the band
+          </span>
+        </div>
+        <div className="mt-2 h-[280px]" aria-label="What the attacker makes, by how far the price was pushed">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart
+              data={rows}
+              margin={{ top: 8, right: 8, bottom: 4, left: 4 }}
+              onClick={(e: { activeLabel?: string } | null) => {
+                const r = rows.find((x) => x.x === e?.activeLabel);
+                if (r) setAt(r.push);
+              }}
+            >
+              {inBand.length > 1 && <ReferenceArea x1={inBand[0].x} x2={inBand[inBand.length - 1].x} fill="var(--card-2)" fillOpacity={1} />}
+              <CartesianGrid stroke="var(--border)" vertical={false} />
+              <XAxis dataKey="x" tick={{ fill: "var(--muted)", fontSize: 11 }} tickLine={false} axisLine={{ stroke: "var(--border)" }} interval="preserveStartEnd" />
+              <YAxis
+                domain={[bottom, top]}
+                ticks={yTicks}
+                allowDataOverflow
+                tick={{ fill: "var(--muted)", fontSize: 11 }}
+                tickLine={false}
+                axisLine={false}
+                width={64}
+                tickFormatter={(v: number) => (Math.abs(v) >= 1000 ? `${v < 0 ? "−" : ""}$${Math.round(Math.abs(v) / 1000)}k` : fmtUsd(v, 0))}
+              />
+              <ReferenceLine y={0} stroke="var(--fg)" strokeOpacity={0.3} />
+              <ReferenceLine x={sel.x} stroke="var(--fg)" strokeOpacity={0.25} />
+              <Tooltip
+                formatter={(v: number, n: string) => [fmtUsd(v, 0), n === "without" ? "without the hook" : "with the hook"]}
+                labelFormatter={(x) => aPush(rows.find((r) => r.x === x)?.push ?? 0, true)}
+                contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 13 }}
+              />
+              <Line dataKey="without" stroke="var(--bad)" strokeWidth={2.5} dot={{ r: 3 }} isAnimationActive={false} />
+              <Line dataKey="with" stroke="var(--fg)" strokeWidth={2.5} dot={{ r: 3 }} isAnimationActive={false} />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+        <p className="mt-1 text-center text-sm text-muted">How far the attacker pushed the price. Click a point to see its numbers above.</p>
       </div>
-      <p className="mt-4 max-w-3xl text-xs leading-relaxed text-muted">
-        Vault ≈ {fmtUsd(vault, 0)}, the allocator's range at the mandate's cap (1/12 of the base), 1 bp pool fee, every fee counted. Each vault is its pool's only
-        LP, so what the attacker makes is exactly what the vault loses: without the hook, up to {fmtUsd(worst?.twinLoss ?? 0)} here; with it, the attacker's best is{" "}
-        {fmtUsd(maxAttacker)}. Source: <span className="font-mono">contracts/test/unit/Sweep.t.sol</span>, which asserts both.
+
+      <p className="mt-5 max-w-3xl text-sm leading-relaxed text-muted">
+        The vault keeps about {Math.round(share)}% of its money in the allocator's range, the most its mandate allows. It is the pool's only LP, so what the
+        attacker makes is what the vault loses.{" "}
+        {k === 1
+          ? "These amounts are measured."
+          : `The ${millions(measured)} vault is measured. Bigger ones are scaled from it, which is exact because every amount grows with the money in the pool.`}{" "}
+        <a
+          href={codeUrl("contracts/test/unit/Sweep.t.sol")}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-0.5 text-fg underline decoration-border underline-offset-4 hover:decoration-fg"
+        >
+          See the test <ArrowUpRight size={13} />
+        </a>
       </p>
     </section>
-  );
-}
-
-function Chart({ title, rows, lines }: { title: string; rows: Record<string, number | boolean>[]; lines: { key: string; name: string; color: string }[] }) {
-  return (
-    <div>
-      <p className="text-sm font-medium">{title}</p>
-      <div className="mt-1 flex gap-4 text-xs text-muted">
-        {lines.map((l) => (
-          <span key={l.key} className="inline-flex items-center gap-1.5">
-            <span className="h-0.5 w-4" style={{ background: l.color }} />
-            {l.name}
-          </span>
-        ))}
-      </div>
-      <div className="mt-2 h-[240px]" aria-label={`${title}, by how far the price was pushed`}>
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={rows} margin={{ top: 8, right: 8, bottom: 4, left: 4 }}>
-            <CartesianGrid stroke="var(--border)" vertical={false} />
-            <XAxis dataKey="push" tick={{ fill: "var(--muted)", fontSize: 11 }} tickLine={false} axisLine={{ stroke: "var(--border)" }} unit=" bps" />
-            <YAxis tick={{ fill: "var(--muted)", fontSize: 11 }} tickLine={false} axisLine={false} width={64} tickFormatter={(v: number) => fmtUsd(v, 0)} />
-            <ReferenceLine y={0} stroke="var(--fg)" strokeOpacity={0.3} />
-            <ReferenceLine x={30} stroke="var(--muted)" strokeDasharray="3 3" label={{ value: "band edge", fill: "var(--muted)", fontSize: 10, position: "insideTopRight" }} />
-            <Tooltip
-              formatter={(v: number, n: string) => [fmtUsd(v), lines.find((l) => l.key === n)?.name ?? n]}
-              labelFormatter={(p) => `push ${p} bps`}
-              contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12 }}
-            />
-            {lines.map((l) => (
-              <Line key={l.key} dataKey={l.key} stroke={l.color} strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />
-            ))}
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-      <p className="mt-1 text-center text-xs text-muted">how far the attacker pushed the price</p>
-    </div>
   );
 }

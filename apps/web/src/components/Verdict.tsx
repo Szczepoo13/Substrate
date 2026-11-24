@@ -21,8 +21,8 @@ export function Verdict({ model, idx }: { model: Model; idx: number }) {
 
   return (
     <section aria-live="polite" aria-label="Last verdict">
-      <p className="text-xs text-muted">
-        The hook's latest decision <span className="hidden sm:inline">· on the <Term k="protected">protected pool</Term></span>
+      <p className="text-sm text-muted">
+        The hook's latest decision<span className="hidden sm:inline">, on the <Term k="protected">protected pool</Term></span>
       </p>
       {!latest ? (
         <p className="font-display mt-2 text-3xl font-semibold text-muted">Waiting</p>
@@ -52,18 +52,14 @@ export function Verdict({ model, idx }: { model: Model; idx: number }) {
             <p className="mt-3 text-[15px] leading-relaxed">{latest.reason ? REASON_PLAIN[latest.reason] : REASON_PLAIN.APPROVED}</p>
             <p className="tabular mt-2 text-sm text-muted">
               {latest.reason ? (
-                <>
-                  Rule broken: {plainCheck(latest, model.mandate)} <span className="ml-1 font-mono text-[11px] text-bad">{latest.reason}</span>
-                </>
+                <>Rule broken: {plainCheck(latest, model.mandate)}</>
               ) : (
                 `${checks.length} of ${checks.length} checks passed`
               )}
             </p>
             <p className="mt-2 flex items-center gap-1.5 text-sm text-muted">
               <span className="h-2 w-2 rounded-full" style={{ background: tagOf(model, latest.vault)?.color }} />
-              Proposed by {latest.allocatorLabel}
-              <span aria-hidden>·</span>
-              block {latest.blockNumber}
+              Proposed by {latest.allocatorLabel} in block {latest.blockNumber}
             </p>
             {twin && !twin.approved && (
               <p className="mt-1 text-sm text-muted">
@@ -74,7 +70,7 @@ export function Verdict({ model, idx }: { model: Model; idx: number }) {
             <button
               onClick={() => setOpen((o) => !o)}
               aria-expanded={open}
-              className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-muted transition-colors duration-150 hover:text-fg"
+              className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-muted transition-colors duration-150 hover:text-fg"
             >
               Show the numbers
               <ChevronDown size={14} className={cn("transition-transform duration-200 ease-[var(--ease-out)]", open && "rotate-180")} />
@@ -88,11 +84,11 @@ export function Verdict({ model, idx }: { model: Model; idx: number }) {
                   exit={{ height: 0, opacity: 0 }}
                   transition={{ duration: 0.2, ease: EASE }}
                 >
-                  <li className="tabular mt-2.5 font-mono text-xs text-muted">
-                    tick {latest.tick} · prev close {latest.prevClose} · EMA {latest.ema} · NAV {latest.navTick}
+                  <li className="tabular mt-2.5 font-mono text-[13px] text-muted">
+                    tick {latest.tick}, prev close {latest.prevClose}, EMA {latest.ema}, NAV {latest.navTick}
                   </li>
                   {checks.map((x, i) => (
-                    <li key={i} className="mt-1.5 flex items-start gap-2 font-mono text-xs">
+                    <li key={i} className="mt-1.5 flex items-start gap-2 font-mono text-[13px]">
                       {x.ok ? <Check size={13} className="mt-0.5 shrink-0 text-ok" /> : <X size={13} className="mt-0.5 shrink-0 text-bad" />}
                       <span className="tabular text-muted">{x.line}</span>
                     </li>

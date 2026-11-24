@@ -1,11 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
-import { DEMO_MANDATE } from "@/lib/constants";
+import { codeUrl, DEMO_MANDATE, REPO } from "@/lib/constants";
 import { chainName, explorerAddress, shortAddr, sourcifyUrl } from "@/lib/format";
 import { contractRows, Ext, useTestnetFiles } from "./OnTestnet";
 import { Term } from "./Term";
 
-const REPO = "https://github.com/Szczepoo13/Substrate";
 const th = "pb-2 pr-4 text-left text-xs font-normal text-muted";
 const td = "border-t border-border py-2.5 pr-4 align-top";
 
@@ -57,16 +56,16 @@ const TOC: [string, string][] = [
 ];
 
 const MANDATE_ROWS: [string, string, string][] = [
-  ["maxDiscountBps / premiumTolBps", `${DEMO_MANDATE.maxDiscountBps} / ${DEMO_MANDATE.premiumTolBps} bps`, "How far under / over fair value the price may be."],
-  ["maxExecDeviationBps", `${DEMO_MANDATE.maxExecDeviationBps} bps`, "Last close vs price memory: stops a just-pushed price."],
-  ["maxIntraBlockBps", `${DEMO_MANDATE.maxIntraBlockBps} bps`, "Price move inside the block: stops a sandwich."],
+  ["maxDiscountBps / premiumTolBps", `${DEMO_MANDATE.maxDiscountBps} and ${DEMO_MANDATE.premiumTolBps} bps`, "How far under and over fair value the price may be."],
+  ["maxExecDeviationBps", `${DEMO_MANDATE.maxExecDeviationBps} bps`, "Last close against the price memory. Stops a just-pushed price."],
+  ["maxIntraBlockBps", `${DEMO_MANDATE.maxIntraBlockBps} bps`, "Price move inside the block. Stops a sandwich."],
   ["emaTauSec", `${DEMO_MANDATE.emaTauSec} s`, "How fast the price memory follows the price."],
-  ["minActiveWidth / maxActiveWidth", `${DEMO_MANDATE.minActiveWidth}–${DEMO_MANDATE.maxActiveWidth} ticks`, "Allowed range width."],
+  ["minActiveWidth / maxActiveWidth", `${DEMO_MANDATE.minActiveWidth} to ${DEMO_MANDATE.maxActiveWidth} ticks`, "Allowed range width."],
   ["activeMarginTicks", `${DEMO_MANDATE.activeMarginTicks} ticks`, "The range must cover price, memory and fair value."],
   ["maxActiveRatio", `1/${DEMO_MANDATE.maxActiveRatio} of the base`, "Range size vs the vault's base."],
   ["activeCooldown", `${DEMO_MANDATE.activeCooldownSec / 3600} h`, "Time between range changes."],
   ["baseDriftTicks", `${DEMO_MANDATE.baseDriftTicks} ticks`, "Drift before the base is re-centred."],
-  ["maxOracleAge", `${DEMO_MANDATE.maxOracleAgeSec / 3600} h`, "Older fair value: moves refused, exits still work."],
+  ["maxOracleAge", `${DEMO_MANDATE.maxOracleAgeSec / 3600} h`, "If fair value is older, moves are refused. Exits still work."],
 ];
 
 /** How to use the hook: where it is, how to create a mandate pool, what the mandate says, how agents ask first. */
@@ -80,7 +79,7 @@ export function Docs() {
       <div className="mt-6 max-w-3xl">
         <h1 className="font-display text-4xl font-semibold leading-[1.05] sm:text-5xl">Use the hook</h1>
         <p className="mt-4 text-[16px] leading-relaxed text-muted">
-          The issuer creates a pool with a <Term k="mandate">mandate</Term>, vaults hold the liquidity, an <Term k="allocator">allocator</Term> moves it. Source in{" "}
+          The issuer creates a pool with a <Term k="mandate">mandate</Term>. Vaults hold the liquidity and an <Term k="allocator">allocator</Term> moves it. The code is in{" "}
           <a href={REPO} target="_blank" rel="noreferrer" className="font-medium text-fg underline decoration-border underline-offset-4 hover:decoration-fg">
             the repository
           </a>
@@ -130,7 +129,7 @@ export function Docs() {
                       <td className={td}>
                         <CopyAddress address={r.address} />
                       </td>
-                      <td className={`${td} whitespace-nowrap pr-0 text-right text-xs text-muted`}>
+                      <td className={`${td} whitespace-nowrap pr-0 text-right text-muted`}>
                         <span className="inline-flex gap-3">
                           <Ext href={explorerAddress(r.chain, r.address)}>explorer</Ext>
                           <Ext href={sourcifyUrl(r.chain, r.address)}>source</Ext>
@@ -144,7 +143,7 @@ export function Docs() {
           )}
         </Section>
 
-        <Section id="create" title="Create a mandate pool" lede="Five calls. contracts/script does exactly this.">
+        <Section id="create" title="Create a mandate pool" lede="Five calls. The deploy script in the repository makes exactly these.">
           <ol className="space-y-5">
             {[
               [
@@ -211,7 +210,7 @@ export function Docs() {
           <p className="mt-3 text-sm text-muted">Swaps and the owner's exit are never blocked.</p>
         </Section>
 
-        <Section id="reference" title="Reference prices" lede="Any INavOracle works; pick one per pool.">
+        <Section id="reference" title="Reference prices" lede="Any INavOracle works. Pick one per pool.">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm">
               <thead>
@@ -247,7 +246,7 @@ export function Docs() {
           <div className="grid gap-4 lg:grid-cols-2">
             <div>
               <p className="text-sm font-medium">From a terminal</p>
-              <Code>{"pnpm --filter @substrate/preflight check\n# defaults to the live Unichain Sepolia pool; RPC_URL / DEPLOYMENTS for another"}</Code>
+              <Code>{"pnpm --filter @substrate/preflight check\n# checks the live Unichain Sepolia pool by default\n# set RPC_URL and DEPLOYMENTS for another pool"}</Code>
             </div>
             <div>
               <p className="text-sm font-medium">As an MCP server (pool_state, suggest_range, can_rebalance)</p>
@@ -255,8 +254,11 @@ export function Docs() {
             </div>
           </div>
           <p className="mt-3 text-sm text-muted">
-            From code: <span className="font-mono text-xs">canRebalance</span>, <span className="font-mono text-xs">suggestRange</span> in{" "}
-            <span className="font-mono text-xs">packages/preflight</span>.
+            From your own code, call <span className="font-mono">canRebalance</span> and <span className="font-mono">suggestRange</span> from the{" "}
+            <a href={codeUrl("packages/preflight")} target="_blank" rel="noreferrer" className="font-medium text-fg underline decoration-border underline-offset-4 hover:decoration-fg">
+              preflight package
+            </a>
+            .
           </p>
         </Section>
 

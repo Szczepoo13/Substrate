@@ -1,7 +1,7 @@
 import { motion } from "motion/react";
 import { useState, type ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
-import { REASON_TEXT } from "@/lib/constants";
+import { REASON_PLAIN, REASON_TEXT } from "@/lib/constants";
 import { explorerTx, fmtNav, fmtPct, fmtUsdSigned, reasonsOf, shortAddr, shortHash } from "@/lib/format";
 import { num, str } from "@/lib/events";
 import { cn } from "@/lib/utils";
@@ -100,12 +100,12 @@ function Allocators({ model, idx }: { model: Model; idx: number }) {
               <td className="tabular hidden py-3 text-right sm:table-cell">{fmtPct(r.timeInBandPct)}</td>
               <td className="tabular py-3 text-right" title={reasonsOf(r.rejections)}>
                 {r.rejectionsTotal}
-                {r.rejectionsTotal > 0 && <span className="ml-1.5 hidden text-xs text-muted md:inline">{reasonsPlain(r.rejections)}</span>}
+                {r.rejectionsTotal > 0 && <span className="ml-1.5 hidden text-muted md:inline">{reasonsPlain(r.rejections)}</span>}
               </td>
               <td className="py-3 text-right">
                 <a
                   href={hrefWith({ cert: r.address, step: null, stage: null })}
-                  className="inline-flex items-center gap-0.5 text-xs text-muted transition-colors duration-150 hover:text-fg"
+                  className="inline-flex items-center gap-0.5 text-muted transition-colors duration-150 hover:text-fg"
                 >
                   Record <ArrowUpRight size={12} />
                 </a>
@@ -168,11 +168,11 @@ function Moves({ model, idx }: { model: Model; idx: number }) {
                 ) : v.mode === "SHADOW" ? (
                   <span className="text-muted">Executed, would be rejected</span>
                 ) : v.action === "REBASE" ? (
-                  <span className="text-muted">Rebase skipped: {v.reason ? REASON_TEXT[v.reason] : ""}</span>
+                  <span className="text-muted">Rebase skipped{v.reason ? `, ${REASON_TEXT[v.reason]}` : ""}</span>
                 ) : (
                   <span>
                     <span className="text-bad">Rejected</span>
-                    <span className="text-muted">: {v.reason ? REASON_TEXT[v.reason] : ""}</span>
+                    <span className="text-muted">{v.reason ? `, ${REASON_TEXT[v.reason]}` : ""}</span>
                   </span>
                 )}
               </td>
@@ -198,11 +198,11 @@ function Agent({ model, idx }: { model: Model; idx: number }) {
   return (
     <div className="max-w-2xl space-y-4">
       <div>
-        <p className="text-xs text-muted">The news it read</p>
+        <p className="text-sm text-muted">The news it read</p>
         <blockquote className="font-display mt-1 text-xl">“{cur.news}”</blockquote>
       </div>
       <div>
-        <p className="text-xs text-muted">What it decided</p>
+        <p className="text-sm text-muted">What it decided</p>
         <p className="mt-1 text-sm leading-relaxed">{cur.rationale}</p>
       </div>
       {protectedMove && (
@@ -211,13 +211,13 @@ function Agent({ model, idx }: { model: Model; idx: number }) {
             <span className="text-ok">The hook approved it.</span>
           ) : (
             <span>
-              <span className="text-bad">The hook rejected it</span>
-              <span className="text-muted">: {protectedMove.reason ? REASON_TEXT[protectedMove.reason] : ""}.</span>
+              <span className="text-bad">The hook rejected it.</span>
+              <span className="text-muted">{protectedMove.reason ? ` ${REASON_PLAIN[protectedMove.reason]}` : ""}</span>
             </span>
           )}
         </p>
       )}
-      <p className="text-xs text-muted">The agent is untrusted on purpose. It can only propose a range; the hook decides.</p>
+      <p className="text-sm text-muted">The agent is untrusted on purpose. It can only propose a range, and the hook decides.</p>
     </div>
   );
 }
@@ -258,14 +258,14 @@ function Reactive({ model, idx }: { model: Model; idx: number }) {
                   <Dot color={tag?.color} />
                   Base re-centred
                   <span className="text-muted">
-                    {tag ? `${tag.label}, ${tag.mode === "ENFORCE" ? "protected" : "twin"}` : shortAddr(e.address)} · [{num(e.args.L)}, {num(e.args.U)}) ·{" "}
+                    {tag ? `${tag.label}, ${tag.mode === "ENFORCE" ? "protected" : "twin"}` : shortAddr(e.address)}, ticks {num(e.args.L)} to {num(e.args.U)},{" "}
                     {callerOf(e)}
                   </span>
                 </>
               )}
             </span>
             <span className="flex shrink-0 items-center gap-3">
-              <span className="tabular text-xs text-muted">block {e.blockNumber.toString()}</span>
+              <span className="tabular text-muted">block {e.blockNumber.toString()}</span>
               <TxLink chainId={chainId} hash={e.txHash} />
             </span>
           </li>

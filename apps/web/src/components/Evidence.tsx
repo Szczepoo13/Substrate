@@ -1,3 +1,4 @@
+import { REPO } from "@/lib/constants";
 import { Studies } from "./Studies";
 import { Sweep } from "./Sweep";
 
@@ -13,9 +14,12 @@ export function Evidence() {
       </div>
       <Studies />
       <Sweep />
-      <p className="mt-12 text-xs text-muted">
-        Every number is reproducible from the repository: <span className="font-mono">make incidents</span>, <span className="font-mono">make lp-replay</span>,{" "}
-        <span className="font-mono">make claims</span>, <span className="font-mono">forge test</span>.
+      <p className="mt-12 text-sm text-muted">
+        Every number on this page can be rerun from the{" "}
+        <a href={REPO} target="_blank" rel="noreferrer" className="font-medium text-fg underline decoration-border underline-offset-4 hover:decoration-fg">
+          code on GitHub
+        </a>
+        .
       </p>
     </div>
   );

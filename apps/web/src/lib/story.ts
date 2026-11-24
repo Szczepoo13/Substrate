@@ -59,5 +59,5 @@ export function storyLine(label: string, outcome?: Outcome): string {
   line = line.charAt(0).toUpperCase() + line.slice(1);
   if (!/[.!?]$/.test(line)) line += ".";
   if (!outcome) return line;
-  return `${line} ${outcome.approved ? "Approved." : outcome.twinExecuted ? "Rejected; the twin executes it." : "Rejected."}`;
+  return `${line} ${outcome.approved ? "Approved." : outcome.twinExecuted ? "Rejected. The twin executes it." : "Rejected."}`;
 }

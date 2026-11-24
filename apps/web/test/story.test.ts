@@ -20,7 +20,7 @@ test("lines never claim a verdict on their own: the outcome comes from the hook'
   }
   const greedy = 'greedy MM tries a 16-tick range: ENFORCE rejects (WIDTH), SHADOW lets it through';
   assert.equal(storyLine(greedy, { approved: true, twinExecuted: true }), "The greedy market maker tries a narrow 16 bps range. Approved.");
-  assert.equal(storyLine(greedy, { approved: false, twinExecuted: true }), "The greedy market maker tries a narrow 16 bps range. Rejected; the twin executes it.");
+  assert.equal(storyLine(greedy, { approved: false, twinExecuted: true }), "The greedy market maker tries a narrow 16 bps range. Rejected. The twin executes it.");
   assert.equal(storyLine(greedy, { approved: false, twinExecuted: false }), "The greedy market maker tries a narrow 16 bps range. Rejected.");
 });
 

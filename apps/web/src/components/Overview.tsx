@@ -49,7 +49,7 @@ const Flow = () => <ArrowRight size={20} className="mx-auto shrink-0 rotate-90 s
 function Receipt() {
   return (
     <div className="rounded-3xl bg-card p-6 shadow-[var(--shadow-card)]" aria-label="A refusal on the live pool">
-      <p className="text-xs text-muted">Live example · Unichain Sepolia</p>
+      <p className="text-sm text-muted">A live example on Unichain Sepolia</p>
       <p className="mt-2 text-sm">Price pushed 28 bps. One block later a Claude agent rebalances.</p>
       <div className="mt-4 space-y-3">
         <div className="rounded-2xl bg-bad-bg p-4">
@@ -82,7 +82,8 @@ function UseCard({ who, steps, foot, cta, onClick }: { who: string; steps: [stri
           <li key={t} className="flex gap-3">
             <Num n={i + 1} />
             <p className="text-sm leading-relaxed">
-              <span className="font-medium">{t}</span> <span className="text-muted">· {d}</span>
+              <span className="font-medium">{t}</span>
+              <span className="block text-muted">{d}</span>
             </p>
           </li>
         ))}
@@ -111,7 +112,7 @@ export function Overview({ go }: { go: (p: Page) => void }) {
       {/* what it is */}
       <section className="mt-8 grid items-center gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <div>
-          <p className="text-sm text-muted">Uniswap v4 hook · live on Unichain Sepolia</p>
+          <p className="text-sm text-muted">A Uniswap v4 hook, live on Unichain Sepolia</p>
           <h1 className="font-display mt-3 text-4xl font-semibold leading-[1.05] sm:text-5xl">Rules for whoever manages your pool's liquidity.</h1>
           <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-muted">
             Token issuers hand their liquidity to market makers, vaults and AI agents. Substrate lets the issuer set the rules, and the pool refuses every move that
@@ -219,9 +220,9 @@ export function Overview({ go }: { go: (p: Page) => void }) {
           <UseCard
             who="For token issuers"
             steps={[
-              ["Pick fair value", "the token's NAV, a Reactive relay or a RedStone feed"],
-              ["Create the pool", "the factory makes it and its twin"],
-              ["Admit your operator's vault", "only approved vaults can add liquidity"],
+              ["Pick fair value", "The token's NAV, a Reactive relay or a RedStone feed."],
+              ["Create the pool", "The factory makes it and its twin."],
+              ["Admit your operator's vault", "Only approved vaults can add liquidity."],
             ]}
             foot={
               hook && (
@@ -236,9 +237,9 @@ export function Overview({ go }: { go: (p: Page) => void }) {
           <UseCard
             who="For market makers and AI agents"
             steps={[
-              ["Add the MCP server", "read-only, no key"],
-              ["Ask before you sign", <>can_rebalance tells you if the pool would refuse</>],
-              ["Send the move", "through your vault, as usual"],
+              ["Add the MCP server", "Read-only, no key needed."],
+              ["Ask before you sign", <>can_rebalance tells you if the pool would refuse.</>],
+              ["Send the move", "Through your vault, as usual."],
             ]}
             cta="Connect an agent"
             onClick={() => go("docs")}

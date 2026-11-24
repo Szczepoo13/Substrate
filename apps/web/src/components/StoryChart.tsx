@@ -47,9 +47,9 @@ export function StoryChart({ model, idx, rejectedAt, tall }: { model: Model; idx
     <div>
       <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
         <p className="text-sm font-medium">
-          Price against fair value <span className="font-normal text-muted">· in <Term k="bps">bps</Term> from <Term k="nav">NAV</Term></span>
+          Price against fair value<span className="font-normal text-muted">, in <Term k="bps">bps</Term> from <Term k="nav">NAV</Term></span>
         </p>
-        <div className="relative ml-auto flex text-xs font-medium" role="tablist" aria-label="Pool">
+        <div className="relative ml-auto flex text-sm font-medium" role="tablist" aria-label="Pool">
           {(["ENFORCE", "SHADOW"] as Mode[]).map((m) => (
             <button
               key={m}
@@ -66,7 +66,7 @@ export function StoryChart({ model, idx, rejectedAt, tall }: { model: Model; idx
           ))}
         </div>
       </div>
-      <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted">
+      <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
         <Key line="var(--chart-tick)" label="Pool price" />
         <Key line="var(--chart-ema)" label={<Term k="memory">Price memory</Term>} dashed />
         <span className="inline-flex items-center gap-1.5">
@@ -82,7 +82,7 @@ export function StoryChart({ model, idx, rejectedAt, tall }: { model: Model; idx
           <ArrowUp size={12} /> sUSDe cheaper than NAV
         </span>
       </div>
-      <p className="-mt-1 mb-3 max-w-2xl text-xs leading-relaxed text-muted">
+      <p className="-mt-1 mb-3 max-w-2xl text-sm leading-relaxed text-muted">
         Liquidity may move only while the price is inside the band and matches its memory. A price pushed a moment ago doesn't match yet.
       </p>
       <div className={cn("w-full", tall ? "h-[420px] sm:h-[520px]" : "h-[280px] sm:h-[360px]")}>
@@ -137,7 +137,7 @@ function Tip({ active, payload }: { active?: boolean; payload?: { payload: Row }
   if (!active || !r || r.price === undefined) return null;
   const vsNav = (v?: number) => (v === undefined ? "–" : v === 0 ? "at NAV" : `${Math.abs(v)} bps ${v > 0 ? "below" : "above"} NAV`);
   return (
-    <div className="rounded-lg bg-card px-3 py-2 text-xs shadow-[var(--shadow-pop)]">
+    <div className="rounded-lg bg-card px-3 py-2 text-sm shadow-[var(--shadow-pop)]">
       <div className="text-muted">Step {r.step + 1}</div>
       <div className="mt-1 tabular">
         sUSDe <span className="font-medium">{vsNav(r.price)}</span>

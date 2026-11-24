@@ -144,7 +144,7 @@ export default function App() {
   const at = Math.min(idx, Math.max(0, n - 1));
 
   const error = (live ? liveQ.error : replayQ.error) ?? reportQ.error;
-  const status = rec ? `${live ? "Live" : "Replay"} · ${chainName(rec.meta.chainId)}${synthetic ? " · illustrative data" : ""}` : "";
+  const status = rec ? `${live ? "Live" : "Replay"} on ${chainName(rec.meta.chainId)}${synthetic ? ", illustrative data" : ""}` : "";
 
   // splash progress: the recorded run, then the report recomputed from its logs (other views need neither)
   const loaded = view !== "demo" && !cert ? true : !!model || !!error;
@@ -179,7 +179,7 @@ export default function App() {
               ))}
             </nav>
           )}
-          <span className="ml-auto hidden text-xs text-muted lg:inline" title={synthetic ? "No recorded run at /recordings/demo.json; run `make demo` to record one." : undefined}>
+          <span className="ml-auto hidden text-sm text-muted lg:inline" title={synthetic ? "No recorded run at /recordings/demo.json. Run `make demo` to record one." : undefined}>
             {view === "demo" ? status : ""}
           </span>
           <div className="ml-auto flex items-center lg:ml-2">
@@ -209,7 +209,7 @@ export default function App() {
             <h1 className="font-display max-w-3xl text-4xl font-semibold leading-[1.05] sm:text-5xl">Live on testnet</h1>
             <p className="mb-10 mt-4 max-w-2xl text-[16px] leading-relaxed text-muted">
               The same contracts on public testnets: the pools on Unichain Sepolia, the fair value posted on Ethereum Sepolia, Reactive Network in between. The
-              numbers are read from the chain as you look; every claim links to a transaction you can open.
+              numbers are read from the chain as you look, and every claim links to a transaction you can open.
             </p>
             <OnTestnet onDocs={() => go("docs")} />
           </div>
@@ -232,7 +232,7 @@ export default function App() {
                   <p className="mt-4 text-[16px] leading-relaxed text-muted">
                     {live
                       ? "The local chain, as it happens."
-                      : `A recorded run${model.rec.meta.chainId === 1 ? " on a copy of Ethereum mainnet with real sUSDe and USDe" : ""}${synthetic ? " (illustrative data)" : ""}: three allocators, two attacks, ${model.rec.frames.length} steps.`}{" "}
+                      : `A recorded run${model.rec.meta.chainId === 1 ? " on a copy of Ethereum mainnet with real sUSDe and USDe" : ""}${synthetic ? " (illustrative data)" : ""}, with three allocators, two attacks and ${model.rec.frames.length} steps.`}{" "}
                     Every move goes to the protected pool and to its unprotected <Term k="twin">twin</Term>. Press play, or jump to a chapter.
                   </p>
                 </div>
@@ -259,9 +259,9 @@ export default function App() {
               </Reveal>
             )}
             {!stage && (
-              <footer className="mt-12 text-xs text-muted">
+              <footer className="mt-12 text-sm text-muted">
                 Every number here is recomputed from on-chain logs and recorded holdings.
-                <span className="sm:hidden"> {status}</span>
+                <span className="sm:hidden"> {status}.</span>
               </footer>
             )}
           </main>

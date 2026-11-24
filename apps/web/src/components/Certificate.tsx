@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Printer } from "lucide-react";
 import type { Model } from "@/lib/view";
-import { fmtPct, fmtUsd, fmtUsdSigned, reasonsOf, shortAddr, weiToNumber } from "@/lib/format";
+import { fmtPct, fmtUsd, fmtUsdSigned, shortAddr, weiToNumber } from "@/lib/format";
 import { REASON_TEXT } from "@/lib/constants";
+import { reasonsPlain } from "@/lib/glossary";
 import { cn } from "@/lib/utils";
 
 /** SHA-256 of the recorded logs: anyone re-running the export gets the same fingerprint for the same run. */
@@ -47,8 +48,8 @@ export function Certificate({ model, who }: { model: Model; who: string }) {
 
   return (
     <article className="mx-auto max-w-[760px] py-6 print:max-w-none">
-      <p className="text-xs text-muted">
-        Allocator record · {model.rec.meta.scenario} · {model.rec.meta.createdAt.slice(0, 10)}
+      <p className="text-sm text-muted">
+        Allocator record from the {model.rec.meta.scenario} run, {model.rec.meta.createdAt.slice(0, 10)}
       </p>
       <h1 className="font-display mt-2 text-4xl font-semibold">{a.label}</h1>
       <p className="mt-1 text-sm text-muted">
@@ -63,8 +64,8 @@ export function Certificate({ model, who }: { model: Model; who: string }) {
       </dl>
       {e && (
         <p className="tabular mt-4 text-sm text-muted">
-          Own depth within ±10 / ±25 bps of NAV: {fmtUsd(weiToNumber(e.depth10))} / {fmtUsd(weiToNumber(e.depth25))}. Rejected moves:{" "}
-          {e.rejectionsTotal ? `${e.rejectionsTotal} (${reasonsOf(e.rejections)})` : "none"}.
+          Its own liquidity within 10 and 25 bps of NAV: {fmtUsd(weiToNumber(e.depth10))} and {fmtUsd(weiToNumber(e.depth25))}. Moves rejected:{" "}
+          {e.rejectionsTotal ? `${e.rejectionsTotal} (${reasonsPlain(e.rejections)})` : "none"}.
         </p>
       )}
       <p className="mt-4 text-sm text-muted">
@@ -105,7 +106,7 @@ export function Certificate({ model, who }: { model: Model; who: string }) {
                 ) : (
                   <>
                     <span className={v.mode === "ENFORCE" ? "text-bad" : ""}>{v.mode === "ENFORCE" ? "Rejected" : "Executed, would be rejected"}</span>
-                    <span className="text-muted">: {v.reason ? REASON_TEXT[v.reason] : ""}</span>
+                    <span className="text-muted">{v.reason ? `, ${REASON_TEXT[v.reason]}` : ""}</span>
                   </>
                 )}
               </td>
@@ -115,14 +116,15 @@ export function Certificate({ model, who }: { model: Model; who: string }) {
       </table>
 
       <H2>Check it yourself</H2>
-      <p className="text-xs text-muted">Recording fingerprint (SHA-256 of the logs)</p>
+      <p className="text-sm text-muted">Recording fingerprint (SHA-256 of the logs)</p>
       <p className="mt-1 break-all font-mono text-xs">{fp ?? "computing…"}</p>
       <pre className="mt-4 overflow-x-auto rounded-xl bg-card-2 p-4 text-xs leading-relaxed">{`git clone --recurse-submodules https://github.com/Szczepoo13/Substrate.git && cd Substrate && pnpm install
 make fork            # terminal 1: mainnet fork, chain id 1
 make deploy && make demo
 pnpm --filter @substrate/adherence cli -- --json   # same numbers as this page`}</pre>
-      <p className="mt-4 font-mono text-[11px] text-muted">
-        allocator {a.address} · protected vault {shortAddr(a.enforceVault)} · twin {shortAddr(a.shadowVault)}
+      <p className="mt-4 break-all text-sm text-muted">
+        Allocator <span className="font-mono">{a.address}</span>. Protected vault <span className="font-mono">{shortAddr(a.enforceVault)}</span>, twin{" "}
+        <span className="font-mono">{shortAddr(a.shadowVault)}</span>.
       </p>
       <button
         onClick={() => window.print()}
@@ -137,7 +139,7 @@ pnpm --filter @substrate/adherence cli -- --json   # same numbers as this page`}
 function Stat({ label, value, bad }: { label: string; value: string; bad?: boolean }) {
   return (
     <div>
-      <dt className="text-xs text-muted">{label}</dt>
+      <dt className="text-sm text-muted">{label}</dt>
       <dd className={cn("font-display tabular mt-1 text-2xl font-semibold", bad && "text-bad")}>{value}</dd>
     </div>
   );

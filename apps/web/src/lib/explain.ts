@@ -68,8 +68,8 @@ export function plainCheck(v: V, m: MandateView): string {
       return "the range leaves the price, its memory or NAV uncovered";
     case "WIDTH":
       return v.range
-        ? `a ${v.range.tickUpper - v.range.tickLower} bps range (allowed ${m.minActiveWidth}–${m.maxActiveWidth})`
-        : `range width outside ${m.minActiveWidth}–${m.maxActiveWidth} bps`;
+        ? `a ${v.range.tickUpper - v.range.tickLower} bps range (allowed ${m.minActiveWidth} to ${m.maxActiveWidth})`
+        : `range width outside ${m.minActiveWidth} to ${m.maxActiveWidth} bps`;
     case "RATIO":
       return `the active range is bigger than 1/${m.maxActiveRatio} of the base`;
     case "COOLDOWN":

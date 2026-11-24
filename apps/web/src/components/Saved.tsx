@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
+import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { fmtUsd, fmtUsdSignedNum } from "@/lib/format";
+import { fmtUsd } from "@/lib/format";
 import { blockedAt, type Model } from "@/lib/view";
+import { useJson } from "./Studies";
 import { Term } from "./Term";
 
 function useCountUp(target: number, ms = 700) {
@@ -30,7 +32,19 @@ function useCountUp(target: number, ms = 700) {
   return v;
 }
 
-/** "$ blocked": per rejected manipulation, protected minus twin value change, counted when the replay passes it. */
+interface SweepFile {
+  vaultUsd: string;
+  scenes: { push: number; width: number; attackerTwinUsd: string }[];
+}
+const usd = (wei: string) => Number(BigInt(wei)) / 1e18;
+const GAMMA_PUSH = 1100; // bps, the size of Gamma's pushes
+const SCALE = 50; // the sweep's largest vault, as on the evidence page
+
+/**
+ * The attacks in the replay, counted once the price has settled back: how many the hook stopped, and what the twin
+ * lost to them (per rejected manipulation, protected minus twin value change). The amount is small because the
+ * demo's pushes are, so the panel says so and gives the measured amount for a Gamma-sized push next to it.
+ */
 export function Saved({ model, idx }: { model: Model; idx: number }) {
   const so = blockedAt(model, idx);
   const total = model.report.blocked.incidents.filter((i) => i.kind === "manipulation").length;
@@ -41,55 +55,49 @@ export function Saved({ model, idx }: { model: Model; idx: number }) {
   const held = model.rec.meta.allocators
     .map((a) => vaults.find((v) => v.vault.toLowerCase() === a.enforceVault.toLowerCase()))
     .map((v) => (v ? Number(v.valueAtNav) / 1e18 : 0))
-    .filter((usd) => usd > 0);
+    .filter((x) => x > 0);
   const perVault = held.length ? held.reduce((x, y) => x + y, 0) / held.length : 0;
-
-  // the amount that just settled floats off the total, only when the replay moves forward past an incident
-  const prev = useRef({ done: so.done, usd: so.usd });
-  const [pop, setPop] = useState<{ key: number; delta: number } | null>(null);
-  useEffect(() => {
-    if (so.done > prev.current.done) setPop({ key: so.done, delta: so.usd - prev.current.usd });
-    else if (so.done < prev.current.done) setPop(null);
-    prev.current = { done: so.done, usd: so.usd };
-  }, [so.done, so.usd]);
+  const push = Math.max(0, ...model.rec.frames.map((f) => Math.abs(f.enforce.tick - f.enforce.navTick)));
+  const sweep = useJson<SweepFile>("sweep.json").data;
+  const gamma = sweep?.scenes.find((s) => s.push === GAMMA_PUSH && s.width === 12);
+  const all = total > 0 && so.done === total;
 
   return (
-    <section aria-label="Saved for LPs">
-      <p className="text-xs text-muted">
-        Saved for the vaults, vs the <Term k="twin">twin</Term>
-      </p>
-      <div className="relative mt-2">
-        <AnimatePresence initial={false}>
-          {pop && (
-            <motion.span
-              key={`inc-${pop.key}`}
-              className={cn("tabular pointer-events-none absolute -top-3 right-0 text-sm font-medium", pop.delta < 0 ? "text-bad" : "text-ok")}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: [0, 1, 1, 0], y: [6, 0, -4, -14] }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 1.6, times: [0, 0.15, 0.7, 1], ease: [0.23, 1, 0.32, 1] }}
-            >
-              {fmtUsdSignedNum(pop.delta)}
-            </motion.span>
-          )}
-        </AnimatePresence>
-        <div className={cn("font-display tabular text-5xl font-semibold", so.usd < 0 && "text-bad")}>{fmtUsd(shown)}</div>
+    <section aria-label="Attacks stopped">
+      <p className="text-sm text-muted">Attacks stopped</p>
+      <div className={cn("font-display tabular mt-1 text-5xl font-semibold", all && "text-ok")}>
+        {so.done} of {total}
       </div>
-      <p className="tabular mt-1.5 text-sm text-muted">
-        {so.done} of {total} {total === 1 ? "attack" : "attacks"} counted so far
+      <p className="mt-2 text-sm leading-relaxed">
+        {so.done === 0 ? (
+          "Each attack is counted once the price has settled back."
+        ) : (
+          <>
+            The <Term k="twin">twin</Term> let {so.done === 1 ? "it" : "them"} through and ended{" "}
+            <span className={cn("tabular font-semibold", so.usd > 0 && "text-bad")}>{fmtUsd(Math.abs(shown))}</span> {so.usd >= 0 ? "behind" : "ahead"}.
+          </>
+        )}
       </p>
-      <p className="mt-1 text-xs leading-relaxed text-muted">An attack is counted once the price has settled back and both pools can be compared.</p>
       {perVault >= 1000 && (
-        <p className="mt-1 text-xs leading-relaxed text-muted">
-          Small on purpose: demo vaults of about ${(perVault / 1e6).toFixed(1)}M each and small pushes. The loss grows with the vault and the push;
-          Gamma's pushes were 11–12%.
+        <p className="mt-3 text-sm leading-relaxed text-muted">
+          The amount is small because these pushes are small: {push} bps, on vaults of about ${(perVault / 1e6).toFixed(1)}M.
+          {gamma && sweep && (
+            <>
+              {" "}
+              A push of 11%, the size of Gamma's, takes <span className="tabular font-semibold text-fg">{fmtUsd(usd(gamma.attackerTwinUsd) * SCALE, 0)}</span> from a $
+              {((usd(sweep.vaultUsd) * SCALE) / 1e6).toFixed(0)}M vault in one attack. The hook refuses that too.{" "}
+              <a href="?view=evidence#sweep" className="group inline-flex items-center gap-1 font-medium text-fg">
+                See it measured <ArrowRight size={13} className="transition-transform duration-150 group-hover:translate-x-0.5" />
+              </a>
+            </>
+          )}
         </p>
       )}
       {Math.abs(policy) >= 0.005 && ( // below a cent it would print "$0.00"
-        <p className="tabular mt-3 text-xs leading-relaxed text-muted">
+        <p className="tabular mt-3 text-sm leading-relaxed text-muted">
           {policy < 0
-            ? `Rule rejections (width, ratio, cooldown) cost ${fmtUsd(-policy)} over the run: fees the twin earned on moves the mandate refused.`
-            : `Rule rejections (width, ratio, cooldown) added ${fmtUsd(policy)} over the run vs the twin.`}
+            ? `The other rules (width, ratio, cooldown) cost ${fmtUsd(-policy)} in this run. That is the fees the twin earned on moves the mandate refused.`
+            : `The other rules (width, ratio, cooldown) left the protected vaults ${fmtUsd(policy)} ahead in this run.`}
         </p>
       )}
     </section>

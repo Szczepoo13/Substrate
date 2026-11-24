@@ -110,7 +110,7 @@ export function Splash({ target, done }: { target: number; done: boolean }) {
               </div>
               <span className="tabular w-10 font-mono text-xs">{pct}%</span>
             </div>
-            <p className="mt-3 font-mono text-[11px] text-muted">{pct < 45 ? "loading the recorded run" : pct < 95 ? "recomputing every number from the logs" : "ready"}</p>
+            <p className="mt-3 text-sm text-muted">{pct < 45 ? "Loading the recorded run" : pct < 95 ? "Recomputing every number from the logs" : "Ready"}</p>
           </motion.div>
         </motion.div>
       )}

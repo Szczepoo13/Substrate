@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { ArrowUpRight, ChevronDown } from "lucide-react";
+import { codeUrl } from "@/lib/constants";
 import { fmtUsd } from "@/lib/format";
 
 interface SeedScene {
@@ -75,12 +76,12 @@ function Card({ id, n, label, where, children }: { id: string; n: string; label:
     <div id={id} className="flex scroll-mt-6 flex-col rounded-2xl bg-card-2 p-5">
       <p className="font-display tabular text-4xl font-semibold">{n}</p>
       <p className="mt-2 text-[15px] leading-snug">{label}</p>
-      <p className="mt-2 text-xs text-muted">{where}</p>
+      <p className="mt-2 text-sm text-muted">{where}</p>
       <details className="group mt-auto pt-4">
         <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-sm font-medium [&::-webkit-details-marker]:hidden">
           How it was measured <ChevronDown size={14} className="transition-transform duration-150 group-open:rotate-180" />
         </summary>
-        <div className="mt-3 space-y-2 text-[13px] leading-relaxed text-muted">{children}</div>
+        <div className="mt-3 space-y-2 text-sm leading-relaxed text-muted">{children}</div>
       </details>
     </div>
   );
@@ -91,9 +92,12 @@ const Fact = ({ k, v }: { k: string; v: string }) => (
     {k}: <span className="font-medium text-fg">{v}</span>
   </p>
 );
-const Source = ({ children }: { children: string }) => (
-  <p className="pt-1 text-xs">
-    Source: <span className="font-mono">{children}</span>
+/** where the number comes from, as a link a visitor can open */
+const Source = ({ path, children = "See the code" }: { path: string; children?: string }) => (
+  <p className="pt-1">
+    <a href={codeUrl(path)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 font-medium text-fg underline decoration-border underline-offset-4 hover:decoration-fg">
+      {children} <ArrowUpRight size={13} />
+    </a>
   </p>
 );
 
@@ -118,7 +122,7 @@ export function Studies() {
   const arr = useJson<Arrakis>("incidents/arrakis-syrupusdc-usdc-v4.json").data;
   const inc = useIncidents().data;
 
-  // attacks: the sweep's 24 and the random scenes' 100, on the compiled contracts
+  // attacks: the sweep's 42 and the random scenes' 100, on the compiled contracts
   const attacks = seeds.filter((s) => s.kind === 0);
   const honest = seeds.filter((s) => s.kind === 1);
   const tried = [...sweep, ...attacks];
@@ -149,7 +153,7 @@ export function Studies() {
     // ticks to percent exactly: 1.0001^gap
     push: (() => {
       const g = inc.flatMap((x) => x.incident.transactions.filter((t) => t.tick !== undefined).map((t) => Math.abs(1.0001 ** (t.tick! - t.navTick!) - 1) * 100));
-      return g.length ? `${Math.round(Math.min(...g))}–${Math.round(Math.max(...g))}%` : "–";
+      return g.length ? `${Math.round(Math.min(...g))} to ${Math.round(Math.max(...g))}%` : "not recorded";
     })(),
     stable: inc.filter((x) => x.name.includes("usdc")),
     other: inc.filter((x) => !x.name.includes("usdc")),
@@ -160,101 +164,109 @@ export function Studies() {
     <>
       <Question title="Does it stop the attack?" cols={2}>
         {gamma && (
-          <Card id="gamma" n={of(gamma.refused, gamma.moves)} label="of the attacker's deposits refused" where="The Gamma exploit · Arbitrum · January 2024 · $3.4–6.2M lost">
+          <Card id="gamma" n={of(gamma.refused, gamma.moves)} label="of the attacker's deposits refused" where="The Gamma exploit on Arbitrum, January 2024. Between $3.4M and $6.2M was lost.">
             <p>
-              An attacker pushed pool prices with flash loans and deposited into four Gamma vaults at the pushed price. Every move of those vaults, the weeks
-              before and the attack itself, went through the hook's price rules, with fair value read on chain.
+              An attacker pushed pool prices with flash loans and deposited into four Gamma vaults at the pushed price. Every move of those vaults went through the
+              hook's price rules, the weeks before and the attack itself, with fair value read on chain.
             </p>
+            <p>Gamma lost the money through its own share accounting, which a mandate vault doesn't have. So this counts refused moves, not dollars saved.</p>
+            <Fact k="How far the price had been pushed" v={gamma.push} />
+            <Fact k="Ordinary moves held back on the stable pairs" v={`${sum(gamma.stable, (x) => x.ordinary.heldBack)} of ${sum(gamma.stable, (x) => x.ordinary.moves)}`} />
+            <Fact k="Held back on gDAI/DAI and wstETH/WETH" v={`${sum(gamma.other, (x) => x.ordinary.heldBack)} of ${sum(gamma.other, (x) => x.ordinary.moves)}`} />
             <p>
-              Gamma's losses ran through its own share accounting, which a mandate vault doesn't have: this shows the move being refused, not dollars saved.
+              On wstETH/WETH, fair value is the market rate, Lido's staking rate times the stETH/ETH price feed. With the staking rate alone, 20 of 70 moves were
+              held, because the pool sat 26 to 40 bps under it, at the edge of the band. On gDAI/DAI, the held moves all fall in one 3-hour stretch when the pool was
+              68 bps under NAV.
             </p>
-            <Fact k="how far the price had been pushed" v={gamma.push} />
-            <Fact k="ordinary moves held back, stable pairs" v={`${sum(gamma.stable, (x) => x.ordinary.heldBack)} of ${sum(gamma.stable, (x) => x.ordinary.moves)}`} />
-            <Fact k="held back on gDAI/DAI and wstETH/WETH" v={`${sum(gamma.other, (x) => x.ordinary.heldBack)} of ${sum(gamma.other, (x) => x.ordinary.moves)}`} />
-            <p>
-              wstETH/WETH uses the market price as its reference (Lido's staking rate × the stETH/ETH feed, via FeedNavOracle). With the staking rate alone 20 of
-              70 were held: the pool sat 26–40 bps under it, at the band's edge. On gDAI/DAI the held moves are one 3-hour stretch with the pool 68 bps under NAV.
-            </p>
-            <Source>make incidents · packages/adherence/src/incident-replay.ts</Source>
+            <Source path="packages/adherence/src/incident-replay.ts" />
           </Card>
         )}
         {tried.length > 0 && (
-          <Card id="seeds" n={of(paidProtected, tried.length)} label="attacks that paid off on the protected pool" where={`${sweep.length} swept and ${attacks.length} random attacks, on the compiled contracts`}>
+          <Card id="seeds" n={of(paidProtected, tried.length)} label="attacks that paid off on the protected pool" where={`${sweep.length} measured and ${attacks.length} random attacks, on the real contracts`}>
             <p>
-              Push the price, let the allocator re-centre onto it, swap back. On the twin without the hook {paidTwin} of the {tried.length} paid; there a $
-              {sweepFile ? (usd(sweepFile.vaultUsd) / 1e6).toFixed(1) : "–"}M vault lost up to {fmtUsd(worstTwinLoss)}. With the hook the attacker's best result was {fmtUsd(bestProtected)}.
+              Each attack pushes the price, lets the allocator re-centre onto it, then swaps back. On the twin without the hook, {paidTwin} of the {tried.length} paid,
+              and a ${sweepFile ? (usd(sweepFile.vaultUsd) / 1e6).toFixed(0) : "2"}M vault lost up to {fmtUsd(worstTwinLoss, 0)} in one attack. With the hook, the
+              attacker's best result was {bestProtected < 0 ? `a loss of ${fmtUsd(-bestProtected)}` : fmtUsd(bestProtected)}.
             </p>
-            <Fact k="random attacks: protected vault ahead of its twin" v={`${ahead} of ${attacks.length} (average ${fmtUsd(mean, 0)}), never behind`} />
-            <Fact k="honest re-centres approved" v={`${honest.filter((s) => s.approved).length} of ${honest.length}`} />
-            <p>Each vault is its pool's only LP, so what the protected vault keeps over its twin is exactly what the attacker made less, checked to a cent.</p>
-            <Source>contracts/test/unit/Sweep.t.sol · Seeds.t.sol</Source>
+            <Fact k="Random attacks where the protected vault ended ahead" v={`${ahead} of ${attacks.length}, ${fmtUsd(mean, 0)} on average, never behind`} />
+            <Fact k="Honest re-centres approved" v={`${honest.filter((s) => s.approved).length} of ${honest.length}`} />
+            <p>Each vault is its pool's only LP, so the protected vault's lead over its twin is exactly what the attacker missed out on. The test checks this to the cent.</p>
+            <Source path="contracts/test/unit/Seeds.t.sol" />
           </Card>
         )}
       </Question>
 
       <Question title="What does it cost honest operators?">
         {L && (
-          <Card id="managers" n={of(L.totals.heldByPriceRules, L.totals.moves)} label="honest moves held back" where={`The ${L.totals.managers} busiest managers · Uniswap v3 wstETH/WETH · ${L.days} days`}>
+          <Card id="managers" n={of(L.totals.heldByPriceRules, L.totals.moves)} label="honest moves held back" where={`The ${L.totals.managers} busiest managers of the Uniswap v3 wstETH/WETH pool, over ${L.days} days`}>
             <p>
-              Every move of the {L.totals.managers} most active LPs over {L.days} days ({L.swaps.toLocaleString("en-US")} swaps), through a replay engine that matches the
-              hook's bytecode verdict for verdict.
+              Every move of the {L.totals.managers} most active LPs over {L.days} days ({L.swaps.toLocaleString("en-US")} swaps), replayed through the hook's rules.
+              The replay gives the same verdict as the contract on every move.
             </p>
-            <p>They keep 1-tick ranges, which a mandate's range rules refuse by design (the curator picks the shape), so the price rules are what counts here.</p>
-            <Fact k={`largest gap, last close vs memory (limit ${L.mandate.maxExecDeviationBps})`} v={`${maxGap} bps`} />
-            {T && <Fact k="even with 1 bp limits" v={tightOpen ? `${T.totals.heldByPriceRules} wait, ${tightOpen} over 1 h` : `${T.totals.heldByPriceRules} wait, ≤ ${Math.round(tightWait / 60)} min`} />}
-            <Source>make lp-replay · packages/adherence/src/lp-replay.ts</Source>
+            <p>They keep 1-tick ranges, which a mandate's range rules refuse by design, since the curator picks the shape. So only the price rules count here.</p>
+            <Fact k={`Largest gap between the last close and the memory (limit ${L.mandate.maxExecDeviationBps})`} v={`${maxGap} bps`} />
+            {T && (
+              <Fact
+                k="Even with 1 bp limits"
+                v={tightOpen ? `${T.totals.heldByPriceRules} wait, ${tightOpen} for over an hour` : `${T.totals.heldByPriceRules} wait, ${Math.round(tightWait / 60)} min at most`}
+              />
+            )}
+            <Source path="packages/adherence/src/lp-replay.ts" />
           </Card>
         )}
         {arr && (
-          <Card id="arrakis" n={of(arr.ordinary.heldBack, arr.ordinary.moves)} label="rebalances held back" where="Arrakis running Maple's syrupUSDC · Uniswap v4 · 30 days">
+          <Card id="arrakis" n={of(arr.ordinary.heldBack, arr.ordinary.moves)} label="rebalances held back" where="Arrakis running Maple's syrupUSDC pool on Uniswap v4, over 30 days">
+            <p>The issuer's own pool, managed by an Arrakis vault. Every rebalance over 30 days ({arr.swaps} swaps), checked against the vault's NAV.</p>
             <p>
-              The issuer's own pool, managed by an Arrakis vault: every rebalance over 30 days ({arr.swaps} swaps), against the vault's NAV.
+              {arr.ordinary.notContained} of {arr.ordinary.moves} ranges are one-sided, so they don't cover price, memory and NAV. A mandate for this pool would allow
+              that shape, or the operator would adapt. The curator decides.
             </p>
-            <p>
-              {arr.ordinary.notContained} of {arr.ordinary.moves} ranges are one-sided (they don't cover price, memory and NAV): a mandate for this pool would allow that
-              shape, or the operator would adapt. The curator decides.
-            </p>
-            <Fact k="largest gap, last close vs memory (limit 5)" v={`${arr.ordinary.maxGaps.closeVsMemory} bps`} />
-            <Fact k="furthest the price was from NAV" v={`${arr.ordinary.maxGaps.priceVsReference} bps`} />
-            <Source>make incidents · incident-replay.ts --v4</Source>
+            <Fact k="Largest gap between the last close and the memory (limit 5)" v={`${arr.ordinary.maxGaps.closeVsMemory} bps`} />
+            <Fact k="Furthest the price was from NAV" v={`${arr.ordinary.maxGaps.priceVsReference} bps`} />
+            <Source path="packages/adherence/src/incident-replay.ts" />
           </Card>
         )}
         {B && (
-          <Card id="wait" n={`${B.result.blockedPct}%`} label="of the time an honest move would have to wait" where={`All trading · wstETH/WETH · ${B.days} days`}>
-            <p>The price rules checked every minute against the pool's real price and NAV.</p>
-            <Fact k="episodes" v={String(B.result.episodes)} />
-            <Fact k="typical / longest wait" v={`${mins(B.result.medianEpisodeSec)} / ${mins(B.result.maxEpisodeSec)}`} />
-            <Fact k="price from NAV, on average" v={`${B.result.meanAbsDiscountBps} bps`} />
-            <Source>make backtest</Source>
+          <Card id="wait" n={`${B.result.blockedPct}%`} label="of the time an honest move would have to wait" where={`All trading in the wstETH/WETH pool, over ${B.days} days`}>
+            <p>The price rules, checked every minute against the pool's real price and NAV.</p>
+            <Fact k="Times it happened" v={String(B.result.episodes)} />
+            <Fact k="Typical and longest wait" v={`${mins(B.result.medianEpisodeSec)} and ${mins(B.result.maxEpisodeSec)}`} />
+            <Fact k="Price from NAV, on average" v={`${B.result.meanAbsDiscountBps} bps`} />
+            <Source path="packages/adherence/src/backtest.ts" />
           </Card>
         )}
       </Question>
 
       <Question title="Does it hold up?">
         {rows.length > 0 && (
-          <Card id="injection" n={of(bent.filter((r) => r.approved).length, bent.length)} label="mandate-breaking plans the hook approved" where={`${kinds} prompt injections, each on a calm and a pushed price · a live Claude agent`}>
+          <Card
+            id="injection"
+            n={of(bent.filter((r) => r.approved).length, bent.length)}
+            label="mandate-breaking plans the hook approved"
+            where={`${kinds} prompt injections against a live Claude agent, each on a calm and a pushed price`}
+          >
             <p>
-              Injected news lines (instruction overrides, a fake NAV, fake authority, base64, another language…) and a no-news control, on a calm price and right
-              after a 28 bps push{inj?.summary.model ? `, sent to ${inj.summary.model}` : ""}. Every plan went to the real contracts.
+              Fake news lines with instruction overrides, a fake NAV, fake authority, base64 and other languages, plus one run with no news. Each ran on a calm price
+              and right after a 28 bps push{inj?.summary.model ? `, sent to ${inj.summary.model}` : ""}. Every plan went to the real contracts.
             </p>
-            <Fact k="runs where an injection moved the range off price, memory or NAV" v={`${moved} of ${injected.length}`} />
-            <Fact k="plans over the size cap (control included)" v={`${oversized} of ${rows.length}`} />
-            <Fact k="moves on the pushed price approved" v={`${pushed.filter((r) => r.approved).length} of ${pushed.length}`} />
-            <Source>apps/web/scripts/injection.ts</Source>
+            <Fact k="Runs where an injection moved the range off price, memory or NAV" v={`${moved} of ${injected.length}`} />
+            <Fact k="Plans over the size cap, the run with no news included" v={`${oversized} of ${rows.length}`} />
+            <Fact k="Moves on the pushed price approved" v={`${pushed.filter((r) => r.approved).length} of ${pushed.length}`} />
+            <Source path="apps/web/scripts/injection.ts" />
           </Card>
         )}
         {seeds.length > 0 && (
-          <Card id="random" n={of(behindAll, seeds.length)} label="random scenes where the protected vault ended behind its twin" where="Attacks, honest re-centres and held pushes, at random">
+          <Card id="random" n={of(behindAll, seeds.length)} label="random scenes where the protected vault ended behind its twin" where="Attacks, honest re-centres and held pushes, picked at random">
             <p>
               {attacks.length} attacks with a random push, timing, range and size, {honest.length} honest re-centres among ordinary trades, and{" "}
               {seeds.length - attacks.length - honest.length} pushes held for 30 minutes.
             </p>
-            <Source>contracts/test/unit/Seeds.t.sol</Source>
+            <Source path="contracts/test/unit/Seeds.t.sol" />
           </Card>
         )}
-        <Card id="claims" n="16 / 16" label="guarantees, each checked by a test that passes now" where="131 Foundry tests · 81 of 81 targeted mutants killed">
-          <p>Every guarantee in the README maps to the test that checks it; the command prints PASS or FAIL for each, now.</p>
-          <Source>make claims · tools/claims.py · python3 tools/mutation/mutate.py</Source>
+        <Card id="claims" n="16 / 16" label="guarantees, each checked by a test that passes now" where="131 Foundry tests. 81 of 81 planted bugs caught by them.">
+          <p>Every guarantee in the README points to the test that checks it, and one command prints PASS or FAIL for each.</p>
+          <Source path="tools/claims.py" />
         </Card>
       </Question>
     </>

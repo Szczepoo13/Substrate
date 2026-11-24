@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 import { createPublicClient, decodeEventLog, defineChain, fallback, http, type Address, type Hex } from "viem";
 import { mandateVaultAbi, reactiveNavOracleAbi } from "@substrate/abi";
 import { REASONS } from "@adh/types.ts";
-import { REASON_TEXT } from "@/lib/constants";
+import { REASON_PLAIN, REASON_TEXT } from "@/lib/constants";
+import { REASON_SHORT } from "@/lib/glossary";
 import { Term } from "./Term";
 import { chainName, explorerAddress, explorerTx, fmtNav, shortAddr, shortHash, sourcifyUrl } from "@/lib/format";
 
@@ -151,7 +152,7 @@ export function useTestnetFiles() {
 export function contractRows(b: Bundle): { name: string; role: string; chain: number; address: Address }[] {
   const { d, ev, beacon } = b;
   return [
-    { name: "SubstrateMandateHook (protected)", role: "Checks every add and remove; refuses what breaks the mandate", chain: UNICHAIN_SEPOLIA, address: d.enforceHook },
+    { name: "SubstrateMandateHook (protected)", role: "Checks every add and remove, and refuses what breaks the mandate", chain: UNICHAIN_SEPOLIA, address: d.enforceHook },
     { name: "SubstrateMandateHook (twin)", role: "The same hook on the twin: executes all, records what it would refuse", chain: UNICHAIN_SEPOLIA, address: d.shadowHook },
     { name: "PoolFactory", role: "Creates mandate pools, their twins and vaults", chain: UNICHAIN_SEPOLIA, address: d.factory },
     { name: "MandateVault (implementation)", role: "Vault code: the owner deposits and exits, the allocator moves ranges", chain: UNICHAIN_SEPOLIA, address: d.vaultImpl },
@@ -168,8 +169,8 @@ const td = "border-t border-border py-2.5 pr-4 align-top";
 function Card({ k, v, sub, dot }: { k: string; v: ReactNode; sub: ReactNode; dot?: "ok" | "bad" | "wait" }) {
   return (
     <div className="rounded-2xl bg-card-2 p-5">
-      <p className="flex items-center gap-2 text-xs text-muted">
-        {dot && <span className={`h-2 w-2 rounded-full ${dot === "ok" ? "bg-ok" : dot === "bad" ? "bg-bad" : "bg-muted"}`} aria-hidden />}
+      <p className="flex items-center gap-2 text-sm text-muted">
+        {dot &&<span className={`h-2 w-2 rounded-full ${dot === "ok" ? "bg-ok" : dot === "bad" ? "bg-bad" : "bg-muted"}`} aria-hidden />}
         {k}
       </p>
       <p className="font-display mt-2 text-2xl font-semibold">{v}</p>
@@ -235,7 +236,7 @@ export function OnTestnet({ onDocs }: { onDocs?: () => void }) {
             nav.data ? (
               <>
                 USDe per sUSDe, set by Reactive Network {ago(nav.data.last)}
-                {stale ? ": older than a day, so the pool refuses allocator moves until the next update (fail closed)" : ""}.
+                {stale ? ". It is more than a day old, so the pool refuses allocator moves until the next update" : ""}.
               </>
             ) : (
               " "
@@ -246,13 +247,27 @@ export function OnTestnet({ onDocs }: { onDocs?: () => void }) {
           k="The live attack"
           dot="ok"
           v={refused?.note.startsWith("REJECTED") ? "Refused on chain" : "Recorded"}
-          sub={attack ? <>a real Claude agent's rebalance, one block after a 28 bps push ({new Date(attack.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}). The twin executed it.</> : " "}
+          sub={
+            attack ? (
+              <>
+                A real Claude agent's rebalance, one block after a 28 bps push, on {new Date(attack.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}. The
+                twin executed it.
+              </>
+            ) : (
+              " "
+            )
+          }
         />
         <Card
           k="Reactive Network, no keeper"
           dot="ok"
           v={`${relay.seconds} s`}
-          sub={<>from a NAV post on Ethereum Sepolia to the hook on Unichain; when the price comes back to NAV, the vaults re-centre {ev.rebaseTrigger.seconds}–3 s after a swap.</>}
+          sub={
+            <>
+              From a NAV post on Ethereum Sepolia to the hook on Unichain. When the price comes back to NAV, the vaults re-centre{" "}
+              {ev.rebaseTrigger.seconds < 3 ? `${ev.rebaseTrigger.seconds} to 3` : ev.rebaseTrigger.seconds} s after a swap.
+            </>
+          }
         />
       </section>
 
@@ -274,15 +289,17 @@ export function OnTestnet({ onDocs }: { onDocs?: () => void }) {
             </thead>
             <tbody>
               {[
-                ["1", relay.origin.chainId, <>The NAV is posted <span className="font-mono text-[11px] text-muted">NavPosted</span></>, <Ext href={explorerTx(relay.origin.chainId, relay.origin.tx)} mono>{shortHash(relay.origin.tx)}</Ext>],
-                ["2", rc.chainId, <>Reactive picks it up <span className="font-mono text-[11px] text-muted">react()</span></>, <Ext href={explorerAddress(rc.chainId, rc.address)} mono>contract</Ext>],
-                ["3", relay.destination.chainId, <>Stored for the hook, {relay.seconds} s after step 1 <span className="font-mono text-[11px] text-muted">NavCheckpoint</span></>, <Ext href={explorerTx(relay.destination.chainId, relay.destination.tx)} mono>{shortHash(relay.destination.tx)}</Ext>],
-                ["4", UNICHAIN_SEPOLIA, <>A swap brings the price near the new NAV <span className="font-mono text-[11px] text-muted">Swap</span></>, <Ext href={explorerTx(UNICHAIN_SEPOLIA, ev.rebaseTrigger.swap.tx)} mono>{shortHash(ev.rebaseTrigger.swap.tx)}</Ext>],
-                ["5", rc.chainId, <>Reactive sees it near NAV <span className="font-mono text-[11px] text-muted">react()</span></>, <Ext href={explorerAddress(rc.chainId, rc.address)} mono>contract</Ext>],
+                ["1", relay.origin.chainId, <>The NAV is posted</>, <Ext href={explorerTx(relay.origin.chainId, relay.origin.tx)} mono>{shortHash(relay.origin.tx)}</Ext>],
+                ["2", rc.chainId, <>Reactive picks it up</>, <Ext href={explorerAddress(rc.chainId, rc.address)} mono>contract</Ext>],
+                ["3", relay.destination.chainId, <>Stored for the hook, {relay.seconds} s after step 1</>, <Ext href={explorerTx(relay.destination.chainId, relay.destination.tx)} mono>{shortHash(relay.destination.tx)}</Ext>],
+                ["4", UNICHAIN_SEPOLIA, <>A swap brings the price near the new NAV</>, <Ext href={explorerTx(UNICHAIN_SEPOLIA, ev.rebaseTrigger.swap.tx)} mono>{shortHash(ev.rebaseTrigger.swap.tx)}</Ext>],
+                ["5", rc.chainId, <>Reactive sees it near NAV</>, <Ext href={explorerAddress(rc.chainId, rc.address)} mono>contract</Ext>],
                 [
                   "6",
                   UNICHAIN_SEPOLIA,
-                  <>Each vault is asked to re-centre its base, {ev.rebaseTrigger.seconds}–3 s after step 4 <span className="font-mono text-[11px] text-muted">RebaseTrigger</span></>,
+                  <>
+                    Each vault is asked to re-centre its base, {ev.rebaseTrigger.seconds < 3 ? `${ev.rebaseTrigger.seconds} to 3` : ev.rebaseTrigger.seconds} s after step 4
+                  </>,
                   <span className="inline-flex gap-2">
                     {ev.rebaseTrigger.callbacks.map((c, i) => (
                       <Ext key={c.tx} href={explorerTx(UNICHAIN_SEPOLIA, c.tx)} mono>{`#${i + 1}`}</Ext>
@@ -395,6 +412,13 @@ export function OnTestnet({ onDocs }: { onDocs?: () => void }) {
   );
 }
 
+/** the preflight note ("would be refused (EXEC_DEVIATION): refused: …") in the page's own words */
+function preflightText(note: string): string {
+  const m = /would be refused \((\w+)\)/.exec(note);
+  if (m && m[1] in REASON_PLAIN) return `It would be refused. ${REASON_PLAIN[m[1] as keyof typeof REASON_PLAIN]}`;
+  return /would (pass|be approved)/i.test(note) ? "It would pass." : note;
+}
+
 /** The demo's attack as `make testnet-attack` recorded it: what the agent read and said, and the two verdicts. */
 function RecordedAttack({ a }: { a: Attack }) {
   const agent = a.steps.find((s) => s.step.startsWith("2 AI agent"));
@@ -406,8 +430,8 @@ function RecordedAttack({ a }: { a: Attack }) {
       <H2
         lede={
           <>
-            {new Date(a.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}: both pools pushed 28 bps; the AI agent
-            {a.agent === "live" ? " (a real Claude call)" : ""} read “{a.news}” and proposed a range. Same range, two pools.
+            On {new Date(a.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}, both pools were pushed 28 bps. Then the AI
+            agent{a.agent === "live" ? ", a real Claude call," : ""} read “{a.news}” and proposed a range. The same range went to both pools.
           </>
         }
       >
@@ -417,14 +441,14 @@ function RecordedAttack({ a }: { a: Attack }) {
         <div className="space-y-3 text-sm">
           {rationale && (
             <div>
-              <p className="text-xs text-muted">What the agent answered</p>
+              <p className="text-sm text-muted">What the agent answered</p>
               <blockquote className="mt-1 border-l-2 border-border pl-3 leading-relaxed">{rationale}</blockquote>
             </div>
           )}
           {preflight && (
             <div>
-              <p className="text-xs text-muted">What the pool told it before signing (simulated, nothing sent)</p>
-              <p className="mt-1 leading-relaxed">{preflight.note}</p>
+              <p className="text-sm text-muted">What the pool told it before signing, in a simulation with nothing sent</p>
+              <p className="mt-1 leading-relaxed">{preflightText(preflight.note)}</p>
             </div>
           )}
         </div>
@@ -445,7 +469,11 @@ function RecordedAttack({ a }: { a: Attack }) {
                     <td className={td}>{v.step.includes("twin") ? "Unprotected twin" : "Protected pool"}</td>
                     <td className={td}>
                       <span className={rejected ? "font-medium text-bad" : "font-medium text-ok"}>{rejected ? "Refused" : "Executed"}</span>
-                      {rejected && <span className="ml-2 font-mono text-[11px] text-muted">{v.note.replace(/^REJECTED\s*/, "")}</span>}
+                      {rejected && (
+                        <span className="ml-2 text-muted">
+                          {REASON_SHORT[v.note.replace(/^REJECTED\s*/, "").trim()] ?? v.note.replace(/^REJECTED\s*/, "").trim()}
+                        </span>
+                      )}
                     </td>
                     <td className={`${td} pr-0 text-right text-muted`}>
                       {v.tx && (

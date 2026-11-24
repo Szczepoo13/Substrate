@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, Check, Cpu, Loader2, Minus, X } from "lucide-react";
-import { DEMO_MANDATE, REASON_PLAIN } from "@/lib/constants";
+import { ArrowRight, ArrowUpRight, Check, Cpu, Loader2, Minus, X } from "lucide-react";
+import { codeUrl, DEMO_MANDATE, REASON_PLAIN } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import type { Chain, World, WorldState } from "@/lib/playground/engine";
 import type { Range, Result, Sample, Setup, Snap, When } from "@/lib/playground/scenario";
@@ -31,7 +31,6 @@ interface Engine {
   state: WorldState;
   Chain: typeof Chain;
   play: typeof import("@/lib/playground/scenario").play;
-  kb: { pm: number; hook: number };
   /** the world before any push: where the band really is */
   base: Snap;
 }
@@ -46,8 +45,7 @@ async function loadEngine(): Promise<Engine> {
     import("@/lib/playground/scenario"),
   ]);
   const base = await scen.snapshot(await eng.Chain.create(world, state), world);
-  const size = (a: string) => ((Object.entries(state).find(([k]) => k.toLowerCase() === a.toLowerCase())?.[1].code.length ?? 2) - 2) / 2 / 1024;
-  return { world, state, Chain: eng.Chain, play: scen.play, base, kb: { pm: size(world.poolManager), hook: size(world.enforceHook) } };
+  return { world, state, Chain: eng.Chain, play: scen.play, base };
 }
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
@@ -107,15 +105,15 @@ export default function Playground() {
         <p className="text-sm text-muted">Playground</p>
         <h1 className="font-display mt-2 text-4xl font-semibold leading-[1.05] sm:text-5xl">Try to fool the pool.</h1>
         <p className="mt-4 text-[16px] leading-relaxed text-muted">
-          You're the attacker. Answer three questions and press Rebalance: the real contracts decide, running in your browser.
+          You're the attacker. Answer three questions and press Rebalance. The real contracts decide, right here in your browser.
         </p>
-        <p className="mt-3 flex items-center gap-2 font-mono text-xs text-muted">
-          <Cpu size={13} aria-hidden />
+        <p className={cn("mt-3 flex items-center gap-2 text-sm", loadError ? "text-bad" : "text-muted")}>
+          <Cpu size={15} aria-hidden />
           {engine
-            ? `Uniswap v4 PoolManager and the Substrate hook loaded (${(engine.kb.pm + engine.kb.hook).toFixed(0)} KB of bytecode)`
+            ? "The Uniswap v4 pool and the hook are loaded and ready."
             : loadError
-              ? `couldn't load the contracts: ${loadError}`
-              : "loading the contracts…"}
+              ? `The contracts didn't load. ${loadError}`
+              : "Loading the contracts…"}
         </p>
       </div>
 
@@ -181,9 +179,16 @@ export default function Playground() {
           </AnimatePresence>
         </div>
       </div>
-      <p className="mt-4 text-xs text-muted">
-        Same contracts and calls as <span className="font-mono">contracts/test/unit/Playground.t.sol</span>, which pins the verdicts; a Node test runs this page's
-        EVM against those pins.
+      <p className="mt-4 text-sm text-muted">
+        Every answer here matches the contract tests.{" "}
+        <a
+          href={codeUrl("contracts/test/unit/Playground.t.sol")}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-0.5 font-medium text-fg underline decoration-border underline-offset-4 hover:decoration-fg"
+        >
+          See the test <ArrowUpRight size={13} />
+        </a>
       </p>
     </div>
   );
@@ -214,7 +219,7 @@ function Choice({ on, label, hint, onClick, disabled }: { on: boolean; label: st
       )}
     >
       <span className="block text-sm font-medium">{label}</span>
-      <span className={cn("mt-0.5 block text-xs", on ? "opacity-75" : "text-muted")}>{hint}</span>
+      <span className={cn("mt-0.5 block text-[13px]", on ? "opacity-75" : "text-muted")}>{hint}</span>
     </button>
   );
 }
@@ -256,13 +261,13 @@ function checks(r: Result): { q: string; detail: string; state: State }[] {
   const covers = r.plan.tickLower <= lo && r.plan.tickUpper > hi;
 
   const rows: { key: string; q: string; detail: string }[] = [
-    { key: "OUT_OF_BAND", q: "Is the price near fair value?", detail: `${off} · allowed ${under} under, ${over} over` },
-    { key: "EXEC_DEVIATION", q: "Has the price held?", detail: `${gapText} bps from its recent memory · allowed ${m.maxExecDeviationBps}` },
-    { key: "INTRA_BLOCK", q: "Calm inside this block?", detail: `moved ${Math.abs(price - close)} bps in this block · allowed ${m.maxIntraBlockBps}` },
+    { key: "OUT_OF_BAND", q: "Is the price near fair value?", detail: `${off.charAt(0).toUpperCase()}${off.slice(1)}, allowed ${under} under and ${over} over` },
+    { key: "EXEC_DEVIATION", q: "Has the price held?", detail: `${gapText} bps from its recent memory, allowed ${m.maxExecDeviationBps}` },
+    { key: "INTRA_BLOCK", q: "Calm inside this block?", detail: `Moved ${Math.abs(price - close)} bps in this block, allowed ${m.maxIntraBlockBps}` },
     {
       key: "NOT_CONTAINED",
       q: "Does the range cover price, memory and fair value?",
-      detail: covers ? "yes" : left.length ? `no: ${left.join(" and ")} left out` : "no",
+      detail: covers ? "Yes" : left.length ? `No, ${left.join(" and ")} ${left.length === 1 ? "is" : "are"} left out` : "No",
     },
   ];
   if (r.approved) return rows.map((x) => ({ ...x, state: "pass" }));
@@ -308,13 +313,13 @@ function Outcome({ r }: { r: Result }) {
             </span>
             <span className="text-sm">
               <span className="font-medium">{x.q}</span>
-              <span className="block text-muted">{x.state === "skip" ? "not reached: the hook stops at the first rule broken" : x.detail}</span>
+              <span className="block text-muted">{x.state === "skip" ? "Not checked. The hook stops at the first broken rule." : x.detail}</span>
             </span>
           </li>
         ))}
       </ul>
-      <p className="mt-4 font-mono text-[11px] text-muted">
-        {r.calls} transactions · {(Number(r.gas) / 1e6).toFixed(1)}M gas · {Math.round(r.ms)} ms in this tab
+      <p className="mt-4 text-sm text-muted">
+        Played as {r.calls} real transactions in this tab, in {Math.round(r.ms)} ms.
       </p>
     </motion.div>
   );
