@@ -1,10 +1,10 @@
 name: pages
 
 # Public replay of the recorded demo (static, no node needed): https://<owner>.github.io/Substrate/
-# One-time setup: make the repo public, then Settings -> Pages -> Source: "GitHub Actions" (free for public repos).
-# Manual until then (Pages on a private repo needs a paid plan, so a push trigger would just fail); after the setup,
-# add `push: branches: [main]` here to redeploy on every push.
+# Settings -> Pages -> Source: "GitHub Actions". Redeploys on every push to main, or by hand.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
