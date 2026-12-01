@@ -1,6 +1,6 @@
 # Substrate: a mandate for every rebalance on a Uniswap v4 pool
 
-[![ci](https://github.com/Szczepoo13/Substrate/actions/workflows/ci.yml/badge.svg)](https://github.com/Szczepoo13/Substrate/actions/workflows/ci.yml) **Try it, no install:** [dashboard and playground](https://szczepoo13.github.io/Substrate/?view=play) · **Built for** UHI11, *Active Management & Curation* · **Partner:** Reactive Network (live)
+[![ci](https://github.com/Szczepoo13/Substrate/actions/workflows/ci.yml/badge.svg)](https://github.com/Szczepoo13/Substrate/actions/workflows/ci.yml) **Try it, no install:** [dashboard and playground](https://szczepoo13.github.io/Substrate/?view=play) · **Built for** UHI11, *Active Management & Curation* · **Partners:** Reactive Network (live, cross-chain) · Unichain (deployed on Unichain Sepolia) · Chainlink (Data Feeds as a reference price)
 
 **For token issuers whose DEX liquidity someone else runs.** A yield stablecoin, a liquid staking token or a tokenized fund hands its pool liquidity to a market maker, a bot or an AI agent. Today the pool accepts any rebalance that operator makes, even onto a price an attacker pushed one block earlier. Substrate is a Uniswap v4 hook that checks every liquidity move against the issuer's rules (the **mandate**) and refuses the bad ones before they execute. Swaps are never blocked, and the owner can always withdraw.
 
@@ -224,6 +224,16 @@ From code: `canRebalance`, `suggestRange`, `maxLiquidity`, `checkRange` in `pack
 - `contracts/src/reactive/ReactiveNavOracle.sol` and `RebaseTrigger.sol`: destination (Unichain Sepolia) `AbstractCallback` receivers, authenticated by the callback proxy **and** the address of our SubstrateReactive on Lasna (reactive-lib-omni).
 - Tests: `contracts/test/unit/Reactive.t.sol` (receiver auth, `react()` logic, end-to-end against a real vault). Fork stand-in: `packages/scenarios/src/reactive-sim.ts`.
 - Deploy: `make testnet-origin`, `make testnet`, `make reactive`, `make reactive-poke` (proxy addresses from the Reactive docs).
+
+**Unichain**: the protected pool, its twin, both hooks, the factory, the vaults and the Reactive receivers are deployed and source-verified on Unichain Sepolia since 18.11.2026; the live attack with a real Claude agent (refused on chain, the twin executed it) and Reactive's callbacks ran there. The price memory is time-weighted (τ = 10 min), so Unichain's 1-second blocks don't make it easier to drag. In code:
+- `contracts/script/DeployTestnet.s.sol` (`make testnet`): the Unichain Sepolia deployment, with the canonical v4 PoolManager there; addresses in `contracts/deployments/unichain-sepolia.json` and `docs/TESTNET.md`.
+- `contracts/src/libraries/LocalEma.sol`: the time-weighted price memory the hook keeps per pool.
+- `apps/web/src/components/OnTestnet.tsx`: the dashboard's *Live* view, which reads the Unichain Sepolia contracts.
+
+**Chainlink**: a Chainlink Data Feed can be a pool's reference price, with no change to the hook. `FeedNavOracle` reads the feed's `latestRoundData`, optionally multiplies it by a base rate (for example Lido's staking rate times the market stETH/ETH price), and fails closed on a stale, zero, negative or out-of-order answer. Tested on a mainnet fork against Chainlink's live STETH/ETH and BTC/USD feeds. The Gamma wstETH replay's market reference is Chainlink's STETH/ETH feed. The testnet pool uses Reactive's relay instead, so Chainlink is not part of the live testnet deployment. In code:
+- `contracts/src/FeedNavOracle.sol`: the feed reader (`IPriceFeed`, Chainlink's AggregatorV3 interface).
+- `contracts/test/fork/FeedNavOracleFork.t.sol`: the live Chainlink feeds on a mainnet fork; `contracts/test/unit/FeedNavOracle.t.sol`: every way a feed can misbehave.
+- `packages/adherence/src/nav-series.ts`: the STETH/ETH series read from Chainlink's feed for the replay.
 
 ## Run it
 
