@@ -4,6 +4,13 @@
 
 **For token issuers whose DEX liquidity someone else runs.** A yield stablecoin, a liquid staking token or a tokenized fund hands its pool liquidity to a market maker, a bot or an AI agent. Today the pool accepts any rebalance that operator makes, even onto a price an attacker pushed one block earlier. Substrate is a Uniswap v4 hook that checks every liquidity move against the issuer's rules (the **mandate**) and refuses the bad ones before they execute. Swaps are never blocked, and the owner can always withdraw.
 
+| | |
+|---|---|
+| **A Uniswap v4 hook** | [`SubstrateMandateHook`](https://github.com/Szczepoo13/Substrate/blob/main/contracts/src/SubstrateMandateHook.sol#L29) extends OpenZeppelin's `BaseHook` and uses four callbacks: [`beforeInitialize`, `beforeSwap`, `beforeAddLiquidity`, `beforeRemoveLiquidity`](https://github.com/Szczepoo13/Substrate/blob/main/contracts/src/SubstrateMandateHook.sol#L94-L111). No return deltas and a static fee, so routers quote the pool like any other. The address is mined for exactly those flags (it ends in `…2A80`). It runs on the canonical v4 PoolManager: live on Unichain Sepolia ([the hook](https://sepolia.uniscan.xyz/address/0xf2A209a1A5761307c998274450324B51EB312A80)), and on a mainnet fork in the tests. |
+| **Partner integrations** | **Reactive Network**: the NAV relay and automatic re-centring, live and cross-chain. **Unichain**: the pool, hooks and vaults are deployed there. **Chainlink**: a Data Feed can be the pool's fair value. [What each does, and where it is in the code](#partner-integrations). |
+| **Tests** | **158 Foundry tests** (unit, mainnet forks, 7 invariants on a closed and an open pool) · **91/91** planted bugs caught (mutation testing) · **76 TypeScript tests** · **18 guarantees**, each checked by a named test (`make claims`) · CI on every push. [Details](#tests). |
+| **Try it** | [The dashboard](https://szczepoo13.github.io/Substrate/), no install: the real compiled contracts run in your browser. [Run it locally, connect an agent](#try-it-yourself). |
+
 - **Refused on chain, live.** An attacker pushed the price on Unichain Sepolia, a real Claude agent proposed a range anyway, and the hook refused it ([tx](https://sepolia.uniscan.xyz/tx/0x50535f7763329527c3c16d73d457bb11b2e43c012e38c244ac91693f12601f1e)). The unprotected twin pool executed the same move ([tx](https://sepolia.uniscan.xyz/tx/0x231ff7de9df0f0c8b3a0b75d8d42edc238301b46b619975e470fa7a3b2392d61)). The fair value came over from Ethereum through Reactive Network in 3 seconds.
 - **A real exploit.** All 32 deposits the Gamma attacker made into four vaults on 4 January 2024 would have been refused. Each came right after a flash-loan push of 11 to 12% ([replay](docs/RESULTS.md#a-real-exploit-replayed-gamma-arbitrum-4-january-2024)).
 - **What a push like that takes.** Without the hook, one 11% push takes **$310,343** from a $100M vault, measured on the compiled contracts. With the hook it is refused and the attacker loses money.
@@ -38,6 +45,18 @@ flowchart LR
 | Off-chain | TypeScript and viem: KPIs, "$ blocked", and the Mandate Replay engine, which reproduces the hook's verdicts on real pool history |
 | AI | Claude as an allocator (`apps/agent-server`), and an MCP server any agent can use to ask the pool before signing |
 | Dashboard | React, Vite, Tailwind, Recharts. The real compiled contracts run in the browser (`@ethereumjs/evm`) |
+
+## Partner integrations
+
+**Reactive Network**: the NAV relay and the automatic re-centring, live and cross-chain on testnet. NAV posted on Ethereum Sepolia reaches Unichain in 3 to 6 seconds; a swap near the new NAV makes Reactive re-centre every vault's base, with no keeper (transactions in [docs/TESTNET.md](docs/TESTNET.md)).
+- `contracts/src/reactive/NavBeacon.sol` (Ethereum Sepolia), `SubstrateReactive.sol` (Lasna: subscribes to `NavPosted`, the pool's `Swap` and the vaults' `BaseRebased`), `ReactiveNavOracle.sol` and `RebaseTrigger.sol` (Unichain Sepolia callback receivers, authenticated by the callback proxy and our reactive contract's address).
+- Tests: `contracts/test/unit/Reactive.t.sol`. Deploy: `make testnet-origin`, `make testnet`, `make reactive`.
+
+**Unichain**: the pool, its twin, both hooks, the factory, the vaults and the Reactive receivers are deployed and source-verified on Unichain Sepolia. The live attack with a real Claude agent and Reactive's callbacks ran there. The price memory is time-weighted, so 1-second blocks don't make it easier to drag.
+- `contracts/script/DeployTestnet.s.sol` (`make testnet`), addresses in `contracts/deployments/unichain-sepolia.json`; `contracts/src/libraries/LocalEma.sol`; the dashboard's *Live* view, `apps/web/src/components/OnTestnet.tsx`.
+
+**Chainlink**: a Chainlink Data Feed can be a pool's fair value with no change to the hook. `FeedNavOracle` reads `latestRoundData`, optionally times a base rate, and fails closed on a stale or invalid answer. Tested on a mainnet fork against Chainlink's live STETH/ETH and BTC/USD feeds; the Gamma wstETH replay uses Chainlink's STETH/ETH as its market reference. Not part of the testnet deployment, which uses Reactive's relay.
+- `contracts/src/FeedNavOracle.sol`, `contracts/test/fork/FeedNavOracleFork.t.sol`, `contracts/test/unit/FeedNavOracle.t.sol`, `packages/adherence/src/nav-series.ts`.
 
 ## The problem
 
@@ -144,18 +163,6 @@ All measured, on the compiled contracts or on real chain data. Full write-up and
 </details>
 
 **Gas**, next to the same pool without a hook: the first swap of each block writes the price memory, +35,876 gas (+34%), about **$0.0001 on Unichain** and 2 cents on Ethereum at the prices of 24.11.2026. Later swaps in the block: +7,828 (+7%). The trader pays it. Measured with `forge test --match-contract GasVsHookless --isolate -vv`.
-
-## Partner integrations
-
-**Reactive Network**: the NAV relay and the automatic re-centring, live and cross-chain on testnet. NAV posted on Ethereum Sepolia reaches Unichain in 3 to 6 seconds; a swap near the new NAV makes Reactive re-centre every vault's base, with no keeper (transactions in [docs/TESTNET.md](docs/TESTNET.md)).
-- `contracts/src/reactive/NavBeacon.sol` (Ethereum Sepolia), `SubstrateReactive.sol` (Lasna: subscribes to `NavPosted`, the pool's `Swap` and the vaults' `BaseRebased`), `ReactiveNavOracle.sol` and `RebaseTrigger.sol` (Unichain Sepolia callback receivers, authenticated by the callback proxy and our reactive contract's address).
-- Tests: `contracts/test/unit/Reactive.t.sol`. Deploy: `make testnet-origin`, `make testnet`, `make reactive`.
-
-**Unichain**: the pool, its twin, both hooks, the factory, the vaults and the Reactive receivers are deployed and source-verified on Unichain Sepolia. The live attack with a real Claude agent and Reactive's callbacks ran there. The price memory is time-weighted, so 1-second blocks don't make it easier to drag.
-- `contracts/script/DeployTestnet.s.sol` (`make testnet`), addresses in `contracts/deployments/unichain-sepolia.json`; `contracts/src/libraries/LocalEma.sol`; the dashboard's *Live* view, `apps/web/src/components/OnTestnet.tsx`.
-
-**Chainlink**: a Chainlink Data Feed can be a pool's fair value with no change to the hook. `FeedNavOracle` reads `latestRoundData`, optionally times a base rate, and fails closed on a stale or invalid answer. Tested on a mainnet fork against Chainlink's live STETH/ETH and BTC/USD feeds; the Gamma wstETH replay uses Chainlink's STETH/ETH as its market reference. Not part of the testnet deployment, which uses Reactive's relay.
-- `contracts/src/FeedNavOracle.sol`, `contracts/test/fork/FeedNavOracleFork.t.sol`, `contracts/test/unit/FeedNavOracle.t.sol`, `packages/adherence/src/nav-series.ts`.
 
 ## Try it yourself
 
