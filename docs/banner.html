@@ -1,0 +1,70 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: transparent; }
+  .b {
+    width: 1280px; height: 400px; border-radius: 22px; overflow: hidden; position: relative;
+    background: radial-gradient(900px 420px at 85% 10%, rgba(255,79,0,0.16), transparent 60%), #0c0e12;
+    color: #e8eaee; font-family: Inter, system-ui, sans-serif;
+  }
+  .grid { position: absolute; inset: 0; opacity: .5;
+    background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+    background-size: 40px 40px; }
+  .left { position: absolute; left: 64px; top: 50px; width: 720px; }
+  .brand { display: flex; align-items: center; gap: 14px; font-family: "Space Grotesk"; font-weight: 600; font-size: 30px; letter-spacing: -0.01em; }
+  h1 { margin-top: 30px; font-family: "Space Grotesk"; font-weight: 600; font-size: 42px; line-height: 1.04; letter-spacing: -0.025em; }
+  h1 em { font-style: normal; color: #ff4f00; }
+  p.sub { margin-top: 16px; font-size: 17px; line-height: 1.45; color: #a6acb8; max-width: 600px; }
+  .chips { position: absolute; left: 64px; bottom: 44px; display: flex; gap: 10px; }
+  .chip { border: 1px solid rgba(255,255,255,.14); border-radius: 999px; padding: 7px 14px; font-size: 14px; font-weight: 500; color: #d3d7de; background: rgba(255,255,255,.03); }
+  .chip.hl { border-color: rgba(255,79,0,.55); color: #ffd2bf; background: rgba(255,79,0,.08); }
+  .chart { position: absolute; right: 56px; top: 64px; width: 420px; height: 272px; }
+  .lbl { font-family: Inter; font-size: 13px; fill: #8b92a0; }
+</style>
+</head>
+<body>
+<div class="b" id="banner">
+  <div class="grid"></div>
+  <div class="left">
+    <div class="brand">
+      <svg width="40" height="40" viewBox="0 0 32 32"><rect x="5" y="6" width="22" height="5" rx="1.5" fill="#ff4f00"/><rect x="5" y="13.5" width="22" height="5" rx="1.5" fill="#e8eaee"/><rect x="5" y="21" width="22" height="5" rx="1.5" fill="#e8eaee" opacity=".4"/></svg>
+      Substrate
+    </div>
+    <h1>A mandate for every rebalance<br/>on a <em>Uniswap v4</em> pool.</h1>
+    <p class="sub">A hook that refuses a liquidity move onto a pushed price, before it executes. Swaps are never blocked, and the owner can always exit.</p>
+  </div>
+  <div class="chips">
+    <span class="chip hl">UHI11 · Active Management &amp; Curation</span>
+    <span class="chip">Uniswap v4 hook</span>
+    <span class="chip">Reactive Network · Unichain · Chainlink</span>
+  </div>
+  <svg class="chart" viewBox="0 0 420 272">
+    <!-- the allowed band around fair value -->
+    <rect x="0" y="92" width="420" height="96" rx="10" fill="rgba(255,255,255,.05)" stroke="rgba(255,255,255,.10)"/>
+    <text x="12" y="84" class="lbl">allowed band</text>
+    <line x1="0" y1="140" x2="420" y2="140" stroke="rgba(255,255,255,.18)" stroke-dasharray="2 5"/>
+    <text x="364" y="132" class="lbl">fair value</text>
+    <!-- price memory (dashed) and the price, pushed then back -->
+    <path d="M0 142 C 80 141, 150 139, 230 138 S 330 136, 420 138" fill="none" stroke="#f5a524" stroke-width="2.5" stroke-dasharray="7 6"/>
+    <path d="M0 146 L 70 140 L 120 144 L 170 139 L 214 141 L 222 44 L 262 44 L 268 140 L 320 137 L 370 142 L 420 138" fill="none" stroke="#e8eaee" stroke-width="3" stroke-linejoin="round"/>
+    <text x="232" y="30" class="lbl" fill="#d3d7de">pushed</text>
+    <!-- the refused move -->
+    <circle cx="246" cy="44" r="15" fill="#ff4f00" opacity=".22"/>
+    <circle cx="246" cy="44" r="7" fill="#ff4f00" stroke="#0c0e12" stroke-width="3"/>
+    <g transform="translate(276 58)">
+      <rect width="96" height="30" rx="15" fill="rgba(255,79,0,.14)" stroke="rgba(255,79,0,.6)"/>
+      <text x="48" y="20" text-anchor="middle" font-family="Inter" font-size="14" font-weight="600" fill="#ffb595">Refused</text>
+    </g>
+    <g transform="translate(12 236)">
+      <line x1="0" y1="0" x2="22" y2="0" stroke="#e8eaee" stroke-width="3"/><text x="30" y="5" class="lbl">price</text>
+      <line x1="92" y1="0" x2="114" y2="0" stroke="#f5a524" stroke-width="2.5" stroke-dasharray="7 6"/><text x="122" y="5" class="lbl">price memory</text>
+    </g>
+  </svg>
+</div>
+</body>
+</html>

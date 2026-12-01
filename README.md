@@ -1,4 +1,4 @@
-# Substrate: a mandate for every rebalance on a Uniswap v4 pool
+<p align="center"><img src="docs/banner.png" alt="Substrate: a mandate for every rebalance on a Uniswap v4 pool. A hook that refuses a liquidity move onto a pushed price, before it executes. UHI11, Active Management and Curation." width="100%"></p>
 
 [![ci](https://github.com/Szczepoo13/Substrate/actions/workflows/ci.yml/badge.svg)](https://github.com/Szczepoo13/Substrate/actions/workflows/ci.yml) **Try it, no install:** [dashboard and playground](https://substrate.sgurgul.dev/?view=play) · **Built for** UHI11, *Active Management & Curation*
 
