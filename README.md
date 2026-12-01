@@ -235,7 +235,7 @@ packages/scenarios   the demo: arb bot, attacker, three allocators, Reactive sta
 packages/agent       prompt, Plan schema, replay fixtures, live Claude call
 apps/agent-server    Node HTTP endpoint (the only place with the LLM key)
 apps/web             the dashboard: Overview, Demo, Playground and mandate builder, Evidence, Live, Docs
-docs/                RESULTS, TESTNET, MUTATION, SPEC, lp-interface
+docs/                RESULTS, TESTNET, MUTATION, KNOWN_LIMITATIONS, lp-interface
 ```
 
 ## Credits

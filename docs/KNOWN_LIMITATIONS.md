@@ -1,12 +1,12 @@
 # Known limitations and spec deviations
 
-Every deviation from `docs/SPEC.md` is listed here with the reason. All of them are conservative (they reject more, never less) unless noted.
+Every deviation from the implementation spec the code was built against is listed here with the reason. All of them are conservative (they reject more, never less) unless noted.
 
 ## Process
 
 | # | Item | Why |
 |---|---|---|
-| P1 | The design document (v3.8) that `docs/SPEC.md` refers to is not in the repository; the implementation follows `docs/SPEC.md`, and every deviation from it is listed below. | The spec is the complete coding reference. |
+| P1 | The implementation follows a coding spec written before the code, kept with the team. Every deviation from it is listed below. | The spec is the complete coding reference. |
 | P2 | Node 23.11 in the dev environment (spec says Node 24). | Installed version. `engines` is set to `>=23`. |
 | P3 | Local unit tests (chain 31337) use hookmate's **pre-built canonical PoolManager bytecode** (`V4PoolManagerDeployer`). | Fast tests without an RPC. We never compile `PoolManager.sol`. Fork tests and `make deploy` use the canonical `0x0000…4444c5` on chain id 1. |
 
