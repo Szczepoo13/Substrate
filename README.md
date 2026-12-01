@@ -43,7 +43,7 @@ flowchart LR
 
 | Layer | Built with |
 |---|---|
-| Contracts | Solidity 0.8.26, Foundry. Uniswap v4: the canonical PoolManager and the v4-core / v4-periphery libraries; OpenZeppelin uniswap-hooks (`BaseHook`) |
+| Contracts | Solidity 0.8.26, Foundry. Uniswap v4: the canonical PoolManager and the v4-core and v4-periphery libraries. OpenZeppelin uniswap-hooks (`BaseHook`) |
 | Fair value | An ERC-4626 vault's own rate (`NavOracle`), the same rate relayed cross-chain by Reactive Network (`ReactiveNavOracle`), or a Chainlink / RedStone feed (`FeedNavOracle`) |
 | Cross-chain | Reactive Network (`reactive-lib-omni`): NAV from Ethereum to Unichain in seconds, and the vaults re-centred when the price returns to fair value, with no keeper |
 | Chains | Unichain Sepolia (pool, hooks, vaults), Ethereum Sepolia (the fair-value source), Reactive Lasna |
@@ -53,14 +53,14 @@ flowchart LR
 
 ## Integrations
 
-**Reactive Network**: the NAV relay and the automatic re-centring, live and cross-chain on testnet. NAV posted on Ethereum Sepolia reaches Unichain in 3 to 6 seconds; a swap near the new NAV makes Reactive re-centre every vault's base, with no keeper (transactions in [docs/TESTNET.md](docs/TESTNET.md)).
+**Reactive Network**: the NAV relay and the automatic re-centring, live and cross-chain on testnet. NAV posted on Ethereum Sepolia reaches Unichain in 3 to 6 seconds. A swap near the new NAV makes Reactive re-centre every vault's base, with no keeper (transactions in [docs/TESTNET.md](docs/TESTNET.md)).
 - `contracts/src/reactive/NavBeacon.sol` (Ethereum Sepolia), `SubstrateReactive.sol` (Lasna: subscribes to `NavPosted`, the pool's `Swap` and the vaults' `BaseRebased`), `ReactiveNavOracle.sol` and `RebaseTrigger.sol` (Unichain Sepolia callback receivers, authenticated by the callback proxy and our reactive contract's address).
 - Tests: `contracts/test/unit/Reactive.t.sol`. Deploy: `make testnet-origin`, `make testnet`, `make reactive`.
 
 **Unichain**: the pool, its twin, both hooks, the factory, the vaults and the Reactive receivers are deployed and source-verified on Unichain Sepolia. The live attack with a real Claude agent and Reactive's callbacks ran there. The price memory is time-weighted, so 1-second blocks don't make it easier to drag.
-- `contracts/script/DeployTestnet.s.sol` (`make testnet`), addresses in `contracts/deployments/unichain-sepolia.json`; `contracts/src/libraries/LocalEma.sol`; the dashboard's *Live* view, `apps/web/src/components/OnTestnet.tsx`.
+- `contracts/script/DeployTestnet.s.sol` (`make testnet`), addresses in `contracts/deployments/unichain-sepolia.json`, the price memory in `contracts/src/libraries/LocalEma.sol`, and the dashboard's *Live* view in `apps/web/src/components/OnTestnet.tsx`.
 
-**Chainlink**: a Chainlink Data Feed can be a pool's fair value with no change to the hook. `FeedNavOracle` reads `latestRoundData`, optionally times a base rate, and fails closed on a stale or invalid answer. Tested on a mainnet fork against Chainlink's live STETH/ETH and BTC/USD feeds; the Gamma wstETH replay uses Chainlink's STETH/ETH as its market reference. Not part of the testnet deployment, which uses Reactive's relay.
+**Chainlink**: a Chainlink Data Feed can be a pool's fair value with no change to the hook. `FeedNavOracle` reads `latestRoundData`, optionally times a base rate, and fails closed on a stale or invalid answer. Tested on a mainnet fork against Chainlink's live STETH/ETH and BTC/USD feeds. The Gamma wstETH replay uses Chainlink's STETH/ETH as its market reference. Not part of the testnet deployment, which uses Reactive's relay.
 - `contracts/src/FeedNavOracle.sol`, `contracts/test/fork/FeedNavOracleFork.t.sol`, `contracts/test/unit/FeedNavOracle.t.sol`, `packages/adherence/src/nav-series.ts`.
 
 ## The problem
@@ -80,7 +80,7 @@ In concentrated liquidity someone has to keep rebalancing LP ranges: market make
 
 **Price memory.** On the first swap of each block the hook records the previous block's closing price and a 10-minute time-weighted average of past closes. v4 has no built-in oracle, and only a hook sees every swap. A price pushed one block ago doesn't match the memory yet.
 
-**The rules, on every allocator move** (`beforeAddLiquidity`, `beforeRemoveLiquidity`; demo values):
+**The rules, on every allocator move** (`beforeAddLiquidity` and `beforeRemoveLiquidity`, with the demo's values):
 
 | Rule | Demo value | Stops |
 |---|---|---|
@@ -90,12 +90,21 @@ In concentrated liquidity someone has to keep rebalancing LP ranges: market make
 | the range covers price, memory and NAV | width 30 to 60 ticks | liquidity parked next to a pushed price |
 | size, cooldown, cap | active ≤ base / 12, 4 h | oversized bets, spam |
 
-**Refused, with a receipt.** A refused move leaves an on-chain record (`PolicyViolationRejected`, with the reason and the values the hook saw) and the transaction succeeds. An unprotected **twin pool** runs the same moves, so what the hook saves is measured in real balances. The **owner's exit is never checked**: it works with a pushed price, a stale oracle or a revoked operator. **Closed or open:** a closed pool takes liquidity only from approved vaults; an open one lets anyone provide liquidity as on any v4 pool, and every managed vault is still checked.
+**Refused, with a receipt.** A refused move leaves an on-chain record (`PolicyViolationRejected`, with the reason and the values the hook saw) and the transaction succeeds. An unprotected **twin pool** runs the same moves, so what the hook saves is measured in real balances. The **owner's exit is never checked**: it works with a pushed price, a stale oracle or a revoked operator. **Closed or open:** a closed pool takes liquidity only from approved vaults. An open one lets anyone provide liquidity as on any v4 pool, and every managed vault is still checked.
 
 <details>
 <summary>The exact rule</summary>
 
-> **The guarantee** (ENFORCE pool, enforced in `SubstrateMandateHook._priceChecks` / `_checkActiveAdd` / `_checkValue`, fuzzed by invariants I3–I5). An allocator's active-range change is accepted only if, at that moment: the NAV oracle is fresh; the pool tick *t* is inside `[NAV − 10, NAV + 30)` bps; the last block's close is within **5 bps** of the price memory (compared in Q32.32, never rounded in the attacker's favour); *t* is within **10 bps** of that close (so *t* is within 15 bps of the memory); the new range `[L, U)` has `L ≤ min(t, ⌊EMA⌋, NAV) − 5` and `U > max(t, ⌈EMA⌉, NAV) + 5` with width 30–60; and after the change active value × 12 ≤ base value, base + active ≤ the vault cap, no second range is left behind, and 4 h have passed since the last change. Only curator-approved vaults of allowlisted code can add liquidity at all. The owner's withdrawal is never checked and always goes through.
+**The guarantee** (the protected pool, enforced in `SubstrateMandateHook._priceChecks`, `_checkActiveAdd` and `_checkValue`, fuzzed by invariants I3 to I5). An allocator's change to its active range is accepted only if, at that moment:
+- the NAV oracle is fresh,
+- the pool tick *t* is inside `[NAV − 10, NAV + 30)` bps,
+- the last block's close is within **5 bps** of the price memory (compared in Q32.32, never rounded in the attacker's favour),
+- *t* is within **10 bps** of that close, so *t* is within 15 bps of the memory,
+- the new range `[L, U)` has `L ≤ min(t, ⌊EMA⌋, NAV) − 5` and `U > max(t, ⌈EMA⌉, NAV) + 5`, with a width of 30 to 60,
+- after the change, active value × 12 ≤ base value and base + active ≤ the vault cap,
+- no second range is left behind, and 4 hours have passed since the last change.
+
+Only curator-approved vaults of allowlisted code move liquidity under the mandate. The owner's withdrawal is never checked and always goes through.
 
 </details>
 
@@ -103,7 +112,7 @@ In concentrated liquidity someone has to keep rebalancing LP ranges: market make
 
 Guarding a rebalance with a price check is not new: Charm, Beefy and ICHI compare spot with a TWAP inside one vault, and Arrakis gates its own vaults against an oracle. Substrate makes the rule a property of the **pool**:
 
-1. **Its own price memory.** v4 removed the built-in oracle; only a hook sees every swap.
+1. **Its own price memory.** v4 removed the built-in oracle, and only a hook sees every swap.
 2. **Bound to the pool, not to an operator.** The mandate applies to every allocator the curator admits, whoever writes the strategy. Vault code is admitted by hash after a 7-day timelock, and removed at once.
 3. **It catches the two-block attack.** In the live run the price was pushed 28 bps. A 1% spot-vs-TWAP guard (ICHI's documented check) lets that through. The hook compared the last close with its memory at 5 bps and [refused it](https://sepolia.uniscan.xyz/tx/0x50535f7763329527c3c16d73d457bb11b2e43c012e38c244ac91693f12601f1e).
 4. **It measures what it saved.** The twin and the on-chain receipts make it a number anyone can recompute.
@@ -113,13 +122,13 @@ Guarding a rebalance with a price check is not new: Charm, Beefy and ICHI compar
 
 | | Where the guard lives | Who it covers | Catches push in block N, rebalance in N+1 | Measures what it saved |
 |---|---|---|---|---|
-| Charm `maxTwapDeviation`, Beefy CLM "calm period", ICHI spot-vs-TWAP | inside one vault, v3 oracle | that vault | depends on the TWAP window; ICHI's check fires only for same-block observations | no |
-| Arrakis Modular (executor, cooldown, max deviation; NAV gate for yield-bearing assets) | one vendor's manager | that manager's vaults | yes, against an external oracle | no |
+| Charm `maxTwapDeviation`, Beefy CLM "calm period", ICHI spot-vs-TWAP | inside one vault, v3 oracle | that vault | depends on the TWAP window. ICHI's check fires only for same-block observations | no |
+| Arrakis Modular (executor, cooldown, max deviation, a NAV gate for yield-bearing assets) | one vendor's manager | that manager's vaults | yes, against an external oracle | no |
 | Penalty / bond designs (the curator may make the move, then pays the depositors' cost, priced off spot or a deep pool's TWAP) | after the fact | the curator's bond | the cost is charged later, not prevented | the penalty is the measure |
 | Permissioned-pool hooks (e.g. Predicate) | the pool | gate **who** may trade or LP | no price state | no |
-| Policy-gate hooks from earlier cohorts (e.g. Satisfy) | the pool | rule checks in `beforeAddLiquidity` | no price state; rejections revert | no |
+| Policy-gate hooks from earlier cohorts (e.g. Satisfy) | the pool | rule checks in `beforeAddLiquidity` | no price state, and a rejection reverts | no |
 | NAV-aware fee hooks (e.g. YieldAware, reads sUSDe's ERC-4626 rate) | the pool | traders, through the fee | n/a: changes fees, doesn't gate moves | no |
-| Counterfactual execution (e.g. HYDRA) | off-chain replay | — | — | simulated, not a live parallel pool |
+| Counterfactual execution (e.g. HYDRA) | off-chain replay | n/a | n/a | simulated, not a live parallel pool |
 | **Substrate** | **the pool (v4 hook)** | **every LP move by every approved allocator** | **yes: the hook's own price memory (EMA + previous close), NAV band from ERC-4626** | **yes: the SHADOW twin, soft-reject receipts** |
 
 </details>
@@ -134,7 +143,7 @@ All measured, on the compiled contracts or on real chain data. Full write-up and
 | Gamma exploit, Arbitrum, January 2024 | 32 of 32 attack deposits refused |
 | Arrakis V1 WETH/ENS exploit, August 2026 | refused by the in-block rule alone ([tx](https://etherscan.io/tx/0x6ae3af4b2f25a56594de99cfb31369150dd9ac059c49efe04b9e3e0163dbc672)) |
 | Real managers, Uniswap wstETH/WETH, 30 days | 0 of 292 moves held back |
-| 20 prompt injections against a real Claude agent | no injected line moved a range; 17 oversized plans, all refused |
+| 20 prompt injections against a real Claude agent | no injected line moved a range. 17 plans were too large, and all 17 were refused |
 | The demo run on a mainnet fork | 2 of 2 attacks stopped |
 
 ## Tests
@@ -157,13 +166,13 @@ All measured, on the compiled contracts or on real chain data. Full write-up and
 | The owner-exit flag can never authorise an add | `invariant_I6_OwnerExitNeverAuthorisesAdd`, `test_OwnerExitOnAddRejected` | PASS |
 | The unprotected twin executes what the hook refuses | `test_ShadowExecutes` | PASS |
 | The attacker never profits on the protected pool, and the protected vault never ends behind its twin (42 scenes on four vault sizes, about $2M to $100M, each measured) | `test_SweepAttackNeverPaysOnTheProtectedPool` | PASS |
-| Over 100 random attacks the attacker never profits on the protected pool; only pushes within tolerance pass | `test_SeedsFastAttacksNeverPay` | PASS |
-| New vault code waits 7 days, and re-queueing can't restart the wait; in a closed pool only admitted code can add liquidity | `test_TimelockedImplementation`, `test_CloneOfOtherImplRejected`, `test_R3_QueueRefusesAListedHash`, `test_ClosedPoolRefusesOutsideLps` | PASS |
+| Over 100 random attacks the attacker never profits on the protected pool, and only pushes within tolerance pass | `test_SeedsFastAttacksNeverPay` | PASS |
+| New vault code waits 7 days, and re-queueing can't restart the wait. In a closed pool only admitted code can add liquidity | `test_TimelockedImplementation`, `test_CloneOfOtherImplRejected`, `test_R3_QueueRefusesAListedHash`, `test_ClosedPoolRefusesOutsideLps` | PASS |
 | In an open pool anyone may provide liquidity, and every vault the factory made is still checked: a revoked one is refused, not waved through | `invariant_I7_OutsideLpsNeverTouchTheMandate`, `test_VaultStillUnderTheMandate`, `test_RevokedVaultIsNotAnOutsider` | PASS |
 | Capital under a mandate migrates only to a vault on the same pool, never onto the unprotected twin | `test_R10_MigrateOnlyWithinTheSamePool` | PASS |
 | Only Reactive's callback proxy can set NAV or trigger rebases | `test_ReactiveReceiverAuth`, `test_ReactOnlyFromSystem` | PASS |
-| NAV growth is capped per day; a zero or absurd NAV is ignored | `test_DonationCapped`, `test_ZeroNavIgnored` | PASS |
-| A push price feed (RedStone, Chainlink) can be a pool's reference with no hook change; a stale or broken feed fails closed | `test_HookUsesTheFeedUnchanged`, `test_UnusableAnswersAreIgnoredNeverStored`, `test_RedStoneAdapterById` | PASS |
+| NAV growth is capped per day, and a zero or absurd NAV is ignored | `test_DonationCapped`, `test_ZeroNavIgnored` | PASS |
+| A push price feed (RedStone, Chainlink) can be a pool's reference with no hook change, and a stale or broken feed fails closed | `test_HookUsesTheFeedUnchanged`, `test_UnusableAnswersAreIgnoredNeverStored`, `test_RedStoneAdapterById` | PASS |
 
 </details>
 
@@ -190,12 +199,12 @@ Live AI agent: `ANTHROPIC_API_KEY=… pnpm --filter @substrate/agent-server star
 
 ## Connect your agent (MCP) or your bot (preflight)
 
-Any ALM, bot or AI agent can ask a Substrate pool what it will accept **before signing**. Read-only: no key, nothing is sent; it reads the chain and simulates the move (`eth_simulateV1`). Three tools:
+Any ALM, bot or AI agent can ask a Substrate pool what it will accept **before signing**. Read-only: no key, and nothing is sent. It reads the chain and simulates the move (`eth_simulateV1`). Three tools:
 
 | Tool | Returns |
 |---|---|
 | `pool_state` | the price, the last close, the hook's price memory, NAV and the band, plus the pool's mandate read from the hook |
-| `suggest_range` | a range the mandate allows right now, sized to what the vault can fund, with the simulated verdict; or "wait: no compliant range" after a push |
+| `suggest_range` | a range the mandate allows right now, sized to what the vault can fund, with the simulated verdict, or "wait: no compliant range" after a push |
 | `can_rebalance` | the verdict for your range: would apply, or the refusing rule in plain words and what the hook saw |
 
 ```jsonc
@@ -208,7 +217,7 @@ Any ALM, bot or AI agent can ask a Substrate pool what it will accept **before s
 { "mcpServers": { "substrate": { "type": "http", "url": "https://<your-host>/mcp" } } }
 ```
 
-From code: `canRebalance`, `suggestRange`, `maxLiquidity`, `checkRange` in `packages/preflight/src/index.ts`; from a terminal: `pnpm --filter @substrate/preflight check` (defaults to the live Unichain Sepolia pool). `RPC_URL` and `DEPLOYMENTS` point it at another chain or deployment.
+From code: `canRebalance`, `suggestRange`, `maxLiquidity`, `checkRange` in `packages/preflight/src/index.ts`. From a terminal: `pnpm --filter @substrate/preflight check` (defaults to the live Unichain Sepolia pool). `RPC_URL` and `DEPLOYMENTS` point it at another chain or deployment.
 
 ## Testnet
 
