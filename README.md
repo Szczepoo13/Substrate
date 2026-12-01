@@ -15,31 +15,18 @@
 
 ```mermaid
 flowchart LR
-  subgraph ETH["Ethereum Sepolia"]
-    YT["sUSDe vault, ERC-4626<br/>fair value = convertToAssets"] --> NB["NavBeacon<br/>emits NavPosted"]
+  A["Allocator<br/>bot, MM or Claude agent"] -- "setActive(plan)" --> V
+  O["Owner"] -- "deposit, withdraw<br/>(never blocked)" --> V
+  C["Curator<br/>token issuer"] -- "writes the mandate" --> H
+  E["sUSDe fair value<br/>ERC-4626 on Ethereum"] --> R["Reactive Network<br/>relays it in ~3 s"]
+  subgraph U["Unichain"]
+    V["MandateVault"] -- "add / remove<br/>liquidity" --> P[("Uniswap v4<br/>PoolManager")]
+    P -- "every swap and<br/>every LP move" --> H{{"Substrate hook<br/>price memory + mandate"}}
+    N["NAV oracle"] --> H
+    V -. "same plan,<br/>no rules" .-> T[("Unprotected<br/>twin pool")]
   end
-  subgraph RN["Reactive Network (Lasna)"]
-    SR["SubstrateReactive<br/>react()"]
-  end
-  subgraph UNI["Unichain Sepolia"]
-    NO["ReactiveNavOracle<br/>the pool's fair value"]
-    HK{{"SubstrateMandateHook<br/>price memory + mandate"}}
-    PM[("Uniswap v4 PoolManager<br/>protected pool + unprotected twin")]
-    V["MandateVaults<br/>one per allocator"]
-    RT["RebaseTrigger"]
-  end
-  subgraph OFF["Off-chain"]
-    AL["Allocators<br/>range bot, Claude agent, MM"]
-    MCP["Preflight SDK + MCP server"]
-    WEB["Dashboard<br/>replay, in-browser EVM, live reads"]
-  end
-  CL["Chainlink Data Feed<br/>(another fair-value source)"] -.-> HK
-  NB -- NAV --> SR -- callback --> NO --> HK
-  PM -- swaps near NAV --> SR -- callback --> RT -- re-centre --> V
-  AL -- "setActive(plan)" --> V -- add / remove liquidity --> PM
-  PM <-- every swap and LP move --> HK
-  MCP -. simulate before signing .-> HK
-  WEB -. reads .-> PM
+  R --> N
+  R -. "re-centres the vaults<br/>when price is back at NAV" .-> V
 ```
 
 | Layer | Built with |
