@@ -50,7 +50,7 @@ function Receipt() {
   return (
     <div className="rounded-3xl bg-card p-6 shadow-[var(--shadow-card)]" aria-label="A refusal on the live pool">
       <p className="text-sm text-muted">A live example on Unichain Sepolia</p>
-      <p className="mt-2 text-sm">Price pushed 28 bps. One block later a Claude agent rebalances.</p>
+      <p className="mt-2 text-sm">Price pushed 28 bps. Seconds later a Claude agent rebalances.</p>
       <div className="mt-4 space-y-3">
         <div className="rounded-2xl bg-bad-bg p-4">
           <p className="font-display flex items-center gap-2 text-2xl font-semibold text-bad">

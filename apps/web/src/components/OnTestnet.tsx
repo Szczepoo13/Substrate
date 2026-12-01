@@ -250,7 +250,7 @@ export function OnTestnet({ onDocs }: { onDocs?: () => void }) {
           sub={
             attack ? (
               <>
-                A real Claude agent's rebalance, one block after a 28 bps push, on {new Date(attack.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}. The
+                A real Claude agent's rebalance, seconds after a 28 bps push, on {new Date(attack.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}. The
                 twin executed it.
               </>
             ) : (
