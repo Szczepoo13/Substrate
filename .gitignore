@@ -14,3 +14,6 @@ __pycache__/
 
 # Mandate Replay raw mainnet logs (rebuilt by packages/adherence/src/lp-data.ts)
 packages/adherence/data/cache/
+
+# internal notes, kept local only
+docs/VIDEO.md
