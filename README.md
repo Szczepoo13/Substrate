@@ -1,6 +1,11 @@
 # Substrate: a mandate for every rebalance on a Uniswap v4 pool
 
-[![ci](https://github.com/Szczepoo13/Substrate/actions/workflows/ci.yml/badge.svg)](https://github.com/Szczepoo13/Substrate/actions/workflows/ci.yml) **Try it, no install:** [dashboard and playground](https://substrate.sgurgul.dev/?view=play) · **Built for** UHI11, *Active Management & Curation* · **Partners:** Reactive Network (live, cross-chain) · Unichain (deployed on Unichain Sepolia) · Chainlink (Data Feeds as a reference price)
+[![ci](https://github.com/Szczepoo13/Substrate/actions/workflows/ci.yml/badge.svg)](https://github.com/Szczepoo13/Substrate/actions/workflows/ci.yml) **Try it, no install:** [dashboard and playground](https://substrate.sgurgul.dev/?view=play) · **Built for** UHI11, *Active Management & Curation*
+
+**Integrations:**
+- Reactive Network (live, cross-chain)
+- Unichain (deployed on Unichain Sepolia)
+- Chainlink (Data Feeds as a reference price)
 
 **For token issuers whose DEX liquidity someone else runs.** A yield stablecoin, a liquid staking token or a tokenized fund hands its pool liquidity to a market maker, a bot or an AI agent. Today the pool accepts any rebalance that operator makes, even onto a price an attacker pushed one block earlier. Substrate is a Uniswap v4 hook that checks every liquidity move against the issuer's rules (the **mandate**) and refuses the bad ones before they execute. Swaps are never blocked, and the owner can always withdraw.
 
