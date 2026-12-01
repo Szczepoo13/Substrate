@@ -1,6 +1,6 @@
 name: pages
 
-# Public replay of the recorded demo (static, no node needed): https://<owner>.github.io/Substrate/
+# Public replay of the recorded demo (static, no node needed): https://<owner>.github.io/Substrate/ or a custom domain
 # Settings -> Pages -> Source: "GitHub Actions". Redeploys on every push to main, or by hand.
 on:
   push:
@@ -29,9 +29,9 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: build the dashboard for /<repo>/
+      - name: build the dashboard with relative paths (works at /<repo>/ and on a custom domain's root)
         env:
-          VITE_BASE: /${{ github.event.repository.name }}/
+          VITE_BASE: ./
         run: pnpm --filter @substrate/web build
       - name: SPA fallback + no secrets in the bundle
         run: |
