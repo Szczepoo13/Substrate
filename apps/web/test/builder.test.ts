@@ -45,6 +45,16 @@ test("builder pool: a loose memory rule lets push-then-rebalance through", async
   assert.equal(r.approved, true, `refused ${r.reason}`);
 });
 
+// every slider at its loosest: the attacks get through, and no scene fails on the vault's funds (0xe450d38c)
+const LOOSE: PriceRules = { maxDiscountBps: 2000, premiumTolBps: 2000, maxExecDeviationBps: 5000, maxIntraBlockBps: 5000 };
+for (const [name, setup] of SCENES) {
+  test(`builder pool with every rule loosened: ${name} executes`, async () => {
+    const r = await onContracts(LOOSE, setup);
+    assert.equal(r.approved, true, `refused ${r.reason}`);
+    assert.equal(r.twinExecuted, true);
+  });
+}
+
 test("builder on real history: the published counts at the published rules", () => {
   const inputs: Record<string, BuilderInput> = {};
   for (const f of BUILDER_FILES) inputs[f] = JSON.parse(readFileSync(new URL(`../../../packages/adherence/data/builder/${f}.json`, import.meta.url), "utf8"));

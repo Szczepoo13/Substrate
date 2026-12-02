@@ -3,8 +3,9 @@
  * (where each preset's verdict is pinned): push both pools, let time pass, then the allocator proposes one range
  * to its protected vault and to the vault's unprotected twin.
  */
-import { decodeEventLog, type Abi, type Address, type Hex } from "viem";
+import { decodeEventLog, erc20Abi, type Abi, type Address, type Hex } from "viem";
 import { mandateVaultAbi, substrateMandateHookAbi, swapHelperAbi } from "@substrate/abi";
+import { liquidityForAmounts, sqrtPriceAtTick } from "@adh/math.ts";
 import { REASONS } from "@adh/types.ts";
 import type { Chain, World } from "./engine";
 
@@ -97,6 +98,21 @@ export async function maxActiveLiq(c: Chain, w: World, l: number, u: number): Pr
   return (((baseVal * 10n ** 18n) / unitVal / BigInt(m.maxActiveRatio)) * 95n) / 100n;
 }
 
+/** The most liquidity both vaults' idle tokens can pay for on this range right now. A wide base (a wide band) leaves
+ *  less idle than the ratio allows, and a plan past it would fail on funds, not on the mandate. */
+async function fundableLiq(c: Chain, w: World, tick: number, l: number, u: number): Promise<bigint> {
+  let min: bigint | undefined;
+  for (const v of [w.enforceVault, w.shadowVault]) {
+    const [a0, a1] = [await c.read<bigint>(w.currency0, erc20Abi as Abi, "balanceOf", [v]), await c.read<bigint>(w.currency1, erc20Abi as Abi, "balanceOf", [v])];
+    // the pool's price is somewhere inside this tick: take the tighter end
+    for (const t of [tick, tick + 1]) {
+      const x = liquidityForAmounts(sqrtPriceAtTick(t), l, u, a0, a1);
+      if (min === undefined || x < min) min = x;
+    }
+  }
+  return ((min ?? 0n) * 99n) / 100n;
+}
+
 async function planFor(c: Chain, w: World, range: Range): Promise<PlanT> {
   const s = await snapshot(c, w);
   let tickLower: number;
@@ -115,10 +131,12 @@ async function planFor(c: Chain, w: World, range: Range): Promise<PlanT> {
     tickLower = lo - Math.trunc((width - need) / 2);
     tickUpper = tickLower + width;
   }
+  const byRatio = await maxActiveLiq(c, w, tickLower, tickUpper);
+  const byFunds = await fundableLiq(c, w, s.tick, tickLower, tickUpper);
   return {
     tickLower,
     tickUpper,
-    liquidity: await maxActiveLiq(c, w, tickLower, tickUpper),
+    liquidity: byFunds < byRatio ? byFunds : byRatio,
     expectedTick: s.tick,
     maxTickSlippage: 50,
     deadline: c.time + 3600n,

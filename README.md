@@ -13,7 +13,7 @@
 |---|---|
 | **A Uniswap v4 hook** | [`SubstrateMandateHook`](https://github.com/Szczepoo13/Substrate/blob/main/contracts/src/SubstrateMandateHook.sol#L29) extends OpenZeppelin's `BaseHook` and uses four callbacks: [`beforeInitialize`, `beforeSwap`, `beforeAddLiquidity`, `beforeRemoveLiquidity`](https://github.com/Szczepoo13/Substrate/blob/main/contracts/src/SubstrateMandateHook.sol#L94-L111). No return deltas and a static fee, so routers quote the pool like any other. The address is mined for exactly those flags (it ends in `…2A80`). It runs on the canonical v4 PoolManager: live on Unichain Sepolia ([the hook](https://sepolia.uniscan.xyz/address/0xf2A209a1A5761307c998274450324B51EB312A80)), and on a mainnet fork in the tests. |
 | **Integrations** | **Reactive Network**: the NAV relay and automatic re-centring, live and cross-chain. **Unichain**: the pool, hooks and vaults are deployed there. **Chainlink**: a Data Feed can be the pool's fair value. [What each does, and where it is in the code](#integrations). |
-| **Tests** | **158 Foundry tests** (unit, mainnet forks, 7 invariants on a closed and an open pool) · **91/91** planted bugs caught (mutation testing) · **76 TypeScript tests** · **18 guarantees**, each checked by a named test (`make claims`) · CI on every push. [Details](#tests). |
+| **Tests** | **158 Foundry tests** (unit, mainnet forks, 7 invariants on a closed and an open pool) · **91/91** planted bugs caught (mutation testing) · **80 TypeScript tests** · **18 guarantees**, each checked by a named test (`make claims`) · CI on every push. [Details](#tests). |
 | **Try it** | [The dashboard](https://substrate.sgurgul.dev/), no install: the real compiled contracts run in your browser. [Run it locally, connect an agent](#try-it-yourself). |
 
 - **Refused on chain, live.** On Unichain Sepolia we pushed the price as an attacker would, and seconds later a real Claude agent proposed a range anyway. The hook refused it ([tx](https://sepolia.uniscan.xyz/tx/0x50535f7763329527c3c16d73d457bb11b2e43c012e38c244ac91693f12601f1e)). The unprotected twin pool executed the same move ([tx](https://sepolia.uniscan.xyz/tx/0x231ff7de9df0f0c8b3a0b75d8d42edc238301b46b619975e470fa7a3b2392d61)). The fair value came over from Ethereum through Reactive Network in 3 seconds.
@@ -148,7 +148,7 @@ All measured, on the compiled contracts or on real chain data. Full write-up and
 
 ## Tests
 
-**158 Foundry tests** (unit, mainnet forks, 7 invariants run on a closed and an open pool) · **91/91 targeted mutants killed** ([docs/MUTATION.md](docs/MUTATION.md)) · **76 TypeScript tests** · **18 guarantees, each checked by a named test** (`make claims`, run by CI on every push).
+**158 Foundry tests** (unit, mainnet forks, 7 invariants run on a closed and an open pool) · **91/91 targeted mutants killed** ([docs/MUTATION.md](docs/MUTATION.md)) · **80 TypeScript tests** · **18 guarantees, each checked by a named test** (`make claims`, run by CI on every push).
 
 <details>
 <summary>The 18 guarantees and the tests that check them</summary>

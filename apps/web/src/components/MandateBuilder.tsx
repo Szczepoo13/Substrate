@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, Check, Loader2, Play, RotateCcw, X } from "lucide-react";
+import { ArrowUpRight, Check, Loader2, Minus, Play, RotateCcw, X } from "lucide-react";
 import type { BuilderInput } from "@adh/builder-input.ts";
 import { codeUrl, REASON_PLAIN } from "@/lib/constants";
 import { BUILDER_FILES, scoreRules, type BuilderResult } from "@/lib/builder";
@@ -197,7 +197,7 @@ export function MandateBuilder({ engine }: { engine?: Engine }) {
                       !done ? "bg-card-2 text-muted" : good ? "bg-ok-bg text-ok" : "bg-bad-bg text-bad",
                     )}
                   >
-                    {!done ? <Loader2 size={12} className={cn(r === "running" && "animate-spin")} /> : r.approved ? <Check size={12} strokeWidth={3} /> : <X size={12} strokeWidth={3} />}
+                    {!done ? r === "running" ? <Loader2 size={12} className="animate-spin" /> : <Minus size={12} strokeWidth={3} /> : r.approved ? <Check size={12} strokeWidth={3} /> : <X size={12} strokeWidth={3} />}
                   </span>
                   <span className="text-sm">
                     <span className="font-medium">{s.label}</span>
