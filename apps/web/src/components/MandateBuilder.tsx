@@ -206,7 +206,7 @@ export function MandateBuilder({ engine }: { engine?: Engine }) {
                         ? "Playing on the contracts…"
                         : typeof r === "string"
                           ? `The EVM stopped: ${r}`
-                          : `${r.approved ? "Executed" : "Refused"}. ${r.reason ? REASON_PLAIN[r.reason as keyof typeof REASON_PLAIN] : REASON_PLAIN.APPROVED}${
+                          : `${r.approved ? "Executed" : "Refused"}. ${r.reason ? REASON_PLAIN[r.reason as keyof typeof REASON_PLAIN] : "These rules allow it."}${
                               s.attack === r.approved ? (s.attack ? " The attack gets through." : " An honest move waits.") : ""
                             }`}
                     </span>
