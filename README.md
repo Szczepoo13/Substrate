@@ -2,7 +2,7 @@
 
 [![ci](https://github.com/Szczepoo13/Substrate/actions/workflows/ci.yml/badge.svg)](https://github.com/Szczepoo13/Substrate/actions/workflows/ci.yml) **Try it, no install:** [dashboard and playground](https://substrate.sgurgul.dev/?view=play) · **Built for** UHI11, *Active Management & Curation*
 
-**Integrations:**
+**Partner integrations:**
 - Reactive Network (live, cross-chain)
 - Unichain (deployed on Unichain Sepolia)
 - Chainlink (Data Feeds as a reference price)
@@ -12,7 +12,7 @@
 | | |
 |---|---|
 | **A Uniswap v4 hook** | [`SubstrateMandateHook`](https://github.com/Szczepoo13/Substrate/blob/main/contracts/src/SubstrateMandateHook.sol#L29) extends OpenZeppelin's `BaseHook` and uses four callbacks: [`beforeInitialize`, `beforeSwap`, `beforeAddLiquidity`, `beforeRemoveLiquidity`](https://github.com/Szczepoo13/Substrate/blob/main/contracts/src/SubstrateMandateHook.sol#L94-L111). No return deltas and a static fee, so routers quote the pool like any other. The address is mined for exactly those flags (it ends in `…2A80`). It runs on the canonical v4 PoolManager: live on Unichain Sepolia ([the hook](https://sepolia.uniscan.xyz/address/0xf2A209a1A5761307c998274450324B51EB312A80)), and on a mainnet fork in the tests. |
-| **Integrations** | **Reactive Network**: the NAV relay and automatic re-centring, live and cross-chain. **Unichain**: the pool, hooks and vaults are deployed there. **Chainlink**: a Data Feed can be the pool's fair value. [What each does, and where it is in the code](#integrations). |
+| **Partner integrations** | **Reactive Network**: the NAV relay and automatic re-centring, live and cross-chain. **Unichain**: the pool, hooks and vaults are deployed there. **Chainlink**: a Data Feed can be the pool's fair value. [What each does, and where it is in the code](#partner-integrations). |
 | **Tests** | **158 Foundry tests** (unit, mainnet forks, 7 invariants on a closed and an open pool) · **91/91** planted bugs caught (mutation testing) · **80 TypeScript tests** · **18 guarantees**, each checked by a named test (`make claims`) · CI on every push. [Details](#tests). |
 | **Try it** | [The dashboard](https://substrate.sgurgul.dev/), no install: the real compiled contracts run in your browser. [Run it locally, connect an agent](#try-it-yourself). |
 
@@ -51,7 +51,7 @@ flowchart LR
 | AI | Claude as an allocator (`apps/agent-server`), and an MCP server any agent can use to ask the pool before signing |
 | Dashboard | React, Vite, Tailwind, Recharts. The real compiled contracts run in the browser (`@ethereumjs/evm`) |
 
-## Integrations
+## Partner integrations
 
 **Reactive Network**: the NAV relay and the automatic re-centring, live and cross-chain on testnet. NAV posted on Ethereum Sepolia reaches Unichain in 3 to 6 seconds. A swap near the new NAV makes Reactive re-centre every vault's base, with no keeper (transactions in [docs/TESTNET.md](docs/TESTNET.md)).
 - `contracts/src/reactive/NavBeacon.sol` (Ethereum Sepolia), `SubstrateReactive.sol` (Lasna: subscribes to `NavPosted`, the pool's `Swap` and the vaults' `BaseRebased`), `ReactiveNavOracle.sol` and `RebaseTrigger.sol` (Unichain Sepolia callback receivers, authenticated by the callback proxy and our reactive contract's address).
